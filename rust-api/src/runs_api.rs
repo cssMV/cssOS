@@ -4442,8 +4442,22 @@ pub async fn runs_create(
                 creative_external_audio_adapter
             ));
         }
-        fallback_lines.push("Verse 1: 云阙之上风起，心火未央。".to_string());
-        fallback_lines.push("Chorus: 凌霄宝殿，万象成章。".to_string());
+        // W1824 — 这两行原先是硬编码的国风中文("云阙之上风起，心火未央。"/
+        // "凌霄宝殿，万象成章。"), 两条都犯:
+        //   1. 违反「English is the single source of truth」—— 源码里不许有
+        //      非英文字面量;
+        //   2. 不看 run_state.ui_lang —— 日语/西语/阿拉伯语的 run 拿到的也是
+        //      这两句中文, 还带着唐风语域, 跟人家的文明毫无关系。
+        // 不是死数据: engines/vocals.rs 的 build_vocal_cues 会把 lines 里的
+        // 裸字符串当成唱词 cue, 交给 extract_phrase_units 去驱动人声分句。
+        //
+        // 占位行改用 cssl(作品标题)。标题是用户自己写的, 天然就是这条 run 该有
+        // 的语言 —— 比任何写死的字面量都更符合文明智能联动, 也不需要一张 16 语
+        // 言的占位词表。真歌词由 lyrics 阶段按 ui_lang 生成后覆写这里。
+        // 保留 "Verse 1:" / "Chorus:" 前缀: build_vocal_cues 靠冒号前缀切分
+        // section, 换掉会连带丢掉段落结构。
+        fallback_lines.push(format!("Verse 1: {}", cssl));
+        fallback_lines.push(format!("Chorus: {}", cssl));
         fallback_lines
     };
     if lyric_lines.is_empty() {

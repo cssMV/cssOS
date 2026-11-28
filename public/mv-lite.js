@@ -196,11 +196,86 @@ async function pollTask(card) {
 }
 
 // 送给生成接口的兜底提示词 —— 这是 API 载荷不是界面文案, 保持英文常量,
-// 不随界面语言变化(歌词语言由后端的文明智能联动决定, 不由这里的 UI locale 决定)。
+// 不随界面语言变化(歌词语言由下面的 resolveLyricLang 单独决定)。
 const FALLBACK_PROMPT = "a random song";
+
+// ── 文明智能联动 (Civilization Smart Linkage) ──────────────────────────
+// W1823 — 本页是 MV 入口, 按宪法必须表态走哪条路径。
+//
+//   mv-lite = 【常规路径】: 歌词语言跟随 UI locale;
+//             语言面板里的显式选择(localStorage cssos.locale)优先。
+//   人物路径(跟随 person.civilization 母语)与本页无关 —— 本页没有人物卡入口。
+//
+// 在此之前 handleGenerate 只发 { prompt }, 两条路径都没走: 后端
+// normalize_version_matrix 的 langs 默认死写 ["en"](rust-api/src/orchestrator/
+// normalize.rs), 所以日语用户拿回的永远是英文歌 —— 不是后端猜错, 是根本没得猜。
+//
+// 零门槛是这页的命根子, 所以不新增任何输入框: 两项信息都是现成的。
+const SUPPORTED_LANGS = new Set([
+  "ar", "de", "en", "es", "fr", "hi", "id", "it",
+  "ja", "ko", "pt", "ru", "th", "tr", "vi", "zh",
+]);
+
+const LOCALE_KEY = (window.CSSOS_I18N_CONSTANTS || {}).LOCALE_KEY || "cssos.locale";
+
+// 只按字符集判定 —— 无依赖、无网络、无误伤。拉丁字母系(en/de/es/fr/it/pt/id/tr)
+// 靠字符集分不开, 一律判为"测不出", 交给 UI locale 兜底; 越南语有独占的
+// Latin Extended Additional 区段, 所以能测。假名必须排在汉字前面(日文混汉字)。
+const SCRIPT_LANGS = [
+  [/[぀-ゟ゠-ヿ]/, "ja"], // 平假名 / 片假名
+  [/[가-힯ᄀ-ᇿ]/, "ko"], // 谚文
+  [/[Ạ-ỹ]/, "vi"],              // 越南语独占的 Latin Extended Additional
+  [/[一-鿿㐀-䶿]/, "zh"], // 汉字(排在假名之后)
+  [/[฀-๿]/, "th"],              // 泰文
+  [/[؀-ۿݐ-ݿ]/, "ar"], // 阿拉伯文
+  [/[ऀ-ॿ]/, "hi"],              // 天城文
+  [/[Ѐ-ӿ]/, "ru"],              // 西里尔文
+];
+
+function normalizeLang(value) {
+  // "zh-CN" / "pt_BR" / "JA" 一律归到 registry 里的两字母基码。
+  const base = String(value || "").trim().toLowerCase().split(/[-_]/)[0];
+  return SUPPORTED_LANGS.has(base) ? base : "";
+}
+
+function detectTextLang(text) {
+  const sample = String(text || "");
+  if (!sample.trim()) return "";
+  const hit = SCRIPT_LANGS.find(([pattern]) => pattern.test(sample));
+  return hit ? hit[1] : "";
+}
+
+function explicitLocale() {
+  // localStorage 里有值 = 用户在语言面板里显式选过。没有值时 getCurrentLocale()
+  // 会回落到 DEFAULT_LOCALE("en"), 那个 "en" 是默认值不是选择, 不能当显式意图用。
+  try {
+    return normalizeLang(localStorage.getItem(LOCALE_KEY));
+  } catch (_) {
+    return ""; // 隐私模式下 localStorage 会抛
+  }
+}
+
+function resolveLyricLang(promptText) {
+  // 1) 语言面板的显式选择 —— 宪法规定它压倒一切。
+  const chosen = explicitLocale();
+  if (chosen) return chosen;
+
+  // 2) 没显式选过(比如直接打开 /mv-lite 的首访用户, UI 还是英文兜底):
+  //    用户敲进去的那句话本身就是最强的语言信号。
+  const typed = detectTextLang(promptText);
+  if (typed) return typed;
+
+  // 3) 都没有 → 当前 UI locale(实际就是 DEFAULT_LOCALE)。
+  const mod = I18N();
+  const current = mod && typeof mod.getCurrentLocale === "function"
+    ? normalizeLang(mod.getCurrentLocale())
+    : "";
+  return current || "en";
+}
 
 async function handleGenerate() {
   const prompt = String(input.value || "").trim();
+  const lang = resolveLyricLang(prompt);
   button.disabled = true;
   setHint("mvlite.hint.creating");
 
@@ -213,6 +288,7 @@ async function handleGenerate() {
       },
       body: JSON.stringify({
         prompt: prompt || FALLBACK_PROMPT,
+        lang,
       }),
     });
     if (!response.ok) {

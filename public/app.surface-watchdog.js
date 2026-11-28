@@ -42,7 +42,12 @@
   var YELLOW_MB = 150;
   var RED_MB = 300;
   var TICK_MS = 20000;          // 20s 一次; 不跟探针 2s 的 tick 走, 别让闸自己变成病灶
-  var BUDGET_MS = 20;           // 单次扫描时间预算
+  /* W2398b — 预算从 20ms 提到 40ms。实测首页整轮扫描(2676 个元素)只要 7.3ms,
+   * 20ms 本该绰绰有余 —— 之所以每次都 truncated, 是我把 protectedEl() 里的
+   * el.closest("#watch-panel") 放在了【每个元素】上跑, 逐元素向上走树把预算吃光,
+   * 结果一个都没处理到(sweepNow(0.1) 实测 parked:0 / truncated:true)。
+   * 真修法是下面把昂贵判据挪到便宜判据【之后】; 预算提一倍只是护栏。 */
+  var BUDGET_MS = 40;
   var MAX_EL = 4000;
   var MIN_MB_YELLOW = 2.0;      // yellow 只收拾大块
   var MIN_MB_RED = 0.5;         // red 连小块一起收
@@ -62,13 +67,24 @@
     return null;                // 探针没装/后台不可见 → 不猜, 不动手
   }
 
-  function protectedEl(el) {
+  /* 便宜的排除(属性读取, O(1)) —— 可以对每个元素跑。 */
+  function cheapSkip(el) {
     try {
-      if (el.hasAttribute(PARK_ATTR)) return true;            // 已处理
-      if (el.hasAttribute("data-no-surface-degrade")) return true;
-      if (el.closest && el.closest("#watch-panel")) return true;   // 媒体框宪法红线
       var t = el.tagName;
       if (t === "HTML" || t === "BODY" || t === "HEAD") return true;
+      if (el.hasAttribute(PARK_ATTR)) return true;                  // 已处理
+      if (el.hasAttribute("data-no-surface-degrade")) return true;
+    } catch (_) { return true; }
+    return false;
+  }
+
+  /* 昂贵的排除(closest 要逐级向上走树) —— 只能对【已经通过全部便宜判据的少数候选】跑。
+   * W2398b: 原来把这一条放在每个元素上, 2676 次走树直接吃光时间预算 → 每次 truncated、
+   * 一个都没处理到。实测提升为合成层的只有 55 个, 真正离屏的 2 个 —— 挪到后面之后
+   * closest 的调用次数从 2676 降到个位数。 */
+  function protectedEl(el) {
+    try {
+      if (el.closest && el.closest("#watch-panel")) return true;    // 媒体框宪法红线
     } catch (_) { return true; }
     return false;
   }
@@ -85,7 +101,7 @@
       if ((i % 200) === 0 && performance && performance.now &&
           (performance.now() - t0) > BUDGET_MS) { truncated = true; break; }
       var el = all[i];
-      if (protectedEl(el)) continue;
+      if (cheapSkip(el)) continue;
       var cs; try { cs = getComputedStyle(el); } catch (_) { continue; }
       if (!cs || cs.display === "none") continue;
       if (cs.contentVisibility && cs.contentVisibility !== "visible") continue;  // 已经不渲染了
@@ -104,6 +120,7 @@
       if (!offscreen) continue;
       var mb = (r.width * r.height * dpr * dpr * 4) / 1048576;
       if (mb < minMB) continue;
+      if (protectedEl(el)) continue;   // 昂贵判据放最后, 只对少数候选跑
       try {
         el.setAttribute(PARK_ATTR, "1");
         /* auto 尺寸记忆: 跳过渲染时用上次真实尺寸占位, 布局不塌。 */
@@ -114,6 +131,51 @@
       } catch (_) {}
     }
     return { parked: parked, savedMB: savedMB, truncated: truncated };
+  }
+
+  /* W2398b — 过线时【点名谁在占】, 哪怕一个都降级不了。
+   *
+   * 为什么必须有这一条: 实测首页 2676 个元素里, 提升为合成层的 55 个, 而【完全离屏】的
+   * 只有 2 个、合计 0.11MB —— 本闸的动作(只收离屏层)在真实页面上几乎无事可做。
+   * 真正的面全在屏幕上(实测三个 .bg-blob 各 11.4MB = 34.2MB, 占当时 52MB 的三分之二),
+   * 那些是看得见的东西, 看门狗不该擅自动, 得由人决定。
+   * 所以这道闸的实际价值一半在"降级"、一半在"报告": 过线时把前 8 名打出来并随 beacon
+   * 上报, 下次就不用再从零摸排。报告不要钱, 猜要命。 */
+  function topLayers(limit) {
+    var dpr = Math.max(1, Number(globalThis.devicePixelRatio) || 1);
+    var by = {};
+    var all = document.getElementsByTagName("*");
+    var n = Math.min(all.length, MAX_EL);
+    for (var i = 0; i < n; i++) {
+      var el = all[i], cs;
+      try { cs = getComputedStyle(el); } catch (_) { continue; }
+      if (!cs || cs.display === "none" || cs.visibility === "hidden") continue;
+      if (cs.contentVisibility && cs.contentVisibility !== "visible") continue;
+      var promoted =
+        (cs.filter && cs.filter !== "none") ||
+        (cs.backdropFilter && cs.backdropFilter !== "none") ||
+        (cs.willChange && cs.willChange !== "auto") ||
+        (cs.transform && cs.transform !== "none" && !IDENT.test(cs.transform)) ||
+        /^(VIDEO|CANVAS|IFRAME)$/.test(el.tagName);
+      if (!promoted) continue;
+      var r; try { r = el.getBoundingClientRect(); } catch (_) { continue; }
+      if (r.width < 1 || r.height < 1) continue;
+      var w = r.width, h = r.height, blur = 0;
+      var fm = (cs.filter || "").match(/(?:blur|drop-shadow)\([^)]*/g) || [];
+      for (var k = 0; k < fm.length; k++) {
+        var px = parseFloat((fm[k].match(/([\d.]+)px/) || [])[1] || 0);
+        if (px > blur) blur = px;
+      }
+      if (blur) { w += blur * 6; h += blur * 6; }   // 模糊按包围盒外扩算面
+      var key = el.tagName.toLowerCase() + (el.id ? "#" + el.id : "");
+      var cls = String(el.className || "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
+      if (cls.length) key += "." + cls.join(".");
+      by[key] = (by[key] || 0) + (w * h * dpr * dpr * 4) / 1048576;
+    }
+    return Object.keys(by)
+      .map(function (k) { return { sel: k, mb: Math.round(by[k] * 10) / 10 }; })
+      .sort(function (a, b) { return b.mb - a.mb; })
+      .slice(0, limit || 8);
   }
 
   function unparkAll() {
@@ -149,18 +211,18 @@
       state.savedMB = Math.round((state.savedMB + res.savedMB) * 10) / 10;
       state.truncated = res.truncated;
       state.runs++;
-      if (res.parked) {
-        try {
-          console.info("[surface-watchdog] " + level + " @" + Math.round(mb) +
-            "MB → 降级 " + res.parked + " 层, 约省 " + Math.round(res.savedMB) + "MB" +
-            (res.truncated ? " (扫描超预算, 只处理了一部分)" : ""));
-        } catch (_) {}
-        /* 让这次动作进遥测, 否则无从判断闸有没有真的救过场。 */
-        try {
-          var p = globalThis.cssmemProbe;
-          if (p && typeof p.beacon === "function") p.beacon("surface_watchdog");
-        } catch (_) {}
-      }
+      /* 过线就报, 不管降级成不成功 —— 降不了更要报(见 topLayers 的注释)。 */
+      state.top = topLayers(8);
+      try {
+        console.info("[surface-watchdog] " + level + " @" + Math.round(mb) + "MB → 降级 " +
+          res.parked + " 层/约省 " + Math.round(res.savedMB) + "MB" +
+          (res.truncated ? " (扫描超预算, 只处理了一部分)" : "") +
+          " | 占面前列: " + state.top.map(function (t) { return t.sel + " " + t.mb + "MB"; }).join(", "));
+      } catch (_) {}
+      try {
+        var p = globalThis.cssmemProbe;
+        if (p && typeof p.beacon === "function") p.beacon("surface_watchdog");
+      } catch (_) {}
     } catch (_) { /* 看门狗绝不能因为自己抛错把页面拖下水 */ }
   }
 
@@ -178,5 +240,6 @@
     sweepNow: sweep,
     unparkAll: unparkAll,
     thresholds: { yellow: YELLOW_MB, red: RED_MB },
+    topLayers: topLayers,   // W2398b — 随时问"现在是谁在占面"
   };
 })();

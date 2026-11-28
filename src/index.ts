@@ -641,6 +641,23 @@ const CSSOS_INTERNAL_TOKEN = (
 ).trim();
 const RUST_MV_HOST = (process.env.RUST_MV_HOST || "127.0.0.1").trim();
 
+/* CSSOS_WAVE_1814 20260810 — 官方账号 id, 全仓唯一定义处。
+ *
+ * 这一个 uuid 同时扮演三个角色, 而且它是【Jing 本人的真实账号】, 不是合成的系统账号:
+ *   ① 系统作品的 owner —— 周年/节日 cron 产出的作品都挂在它名下(历史 610 部已由
+ *      /tmp/reassign-system-works.sql 迁移到这里);
+ *   ② 文明旗舰作品的归属账户;
+ *   ③ 硬删除(30 天宽限期后)的 curator。
+ * 换值需要 owner 点头 —— 610 部存量作品的归属会跟着动。
+ *
+ * 之前这个字面量在代码里散落 9 处、用了 4 个不同的局部名(SYSTEM_ADMIN_USER_ID /
+ * SYSTEM_POOL_USER_ID / CSSOS_FLAGSHIP_OWNER / HARD_PURGE_CURATOR_ID), 谁也看不出它们是
+ * 同一个账号, 想改还得先找全。现在只有这一处定义, 各处保留原来的局部名做别名以保持可读性。
+ *
+ * 注意它【不再】用于系统开销记账 —— 那部分 W1814 已搬去 system_spend_ledger(迁移 115):
+ * 平台运营开销记进一个真人的信用流水, 会出现在他的信用历史 UI 和个人数据导出里。 */
+const CSSOS_SYSTEM_ACCOUNT_ID = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+
 // CSSOS_WAVE_444 20260525 — Jing「铁律：屏幕宽高比」
 // IRON RULE: NEVER output 16:9 or 9:16 (stretched).
 //   Desktop / landscape → Anamorphic 2.39:1 (classic cinema scope)
@@ -2939,12 +2956,14 @@ async function loadIFilmGraph(workId: string): Promise<IFilmGraph> {
 }
 
 // 实时导演: 在铁轨内选下一 beat + 生成人物微反应; 护栏强制不越轨。
-async function directIFilm(graph: IFilmGraph, currentBeatId: string, interaction: { gaze?: string; gesture?: string; utterance?: string }): Promise<{ next_beat: string; reaction: string; rail_enforced: boolean; is_ending: boolean; ending_label?: string }> {
+/* W1807 — 多回一个 llm_ok: 本函数把 LLM 失败吞掉、改走「钉回第一个合法候选」的兜底, 调用方
+ * 看不出这次到底调成没调成。计费必须区分 —— 兜底是纯本地逻辑, 一分钱没花, 不能收钱。 */
+async function directIFilm(graph: IFilmGraph, currentBeatId: string, interaction: { gaze?: string; gesture?: string; utterance?: string }): Promise<{ next_beat: string; reaction: string; rail_enforced: boolean; is_ending: boolean; ending_label?: string; llm_ok: boolean }> {
   const lbl = (l?: string) => (l ? { ending_label: l } : {});
   const cur = graph.beats[currentBeatId] || graph.beats[graph.start];
-  if (!cur) return { next_beat: graph.start, reaction: "", rail_enforced: false, is_ending: false };
+  if (!cur) return { next_beat: graph.start, reaction: "", rail_enforced: false, is_ending: false, llm_ok: false };
   const candidates = graph.edges.filter((e) => e.from === cur.id);
-  if (!candidates.length) return { next_beat: cur.id, reaction: "", rail_enforced: false, is_ending: !!cur.is_ending, ...lbl(cur.ending_label) };
+  if (!candidates.length) return { next_beat: cur.id, reaction: "", rail_enforced: false, is_ending: !!cur.is_ending, ...lbl(cur.ending_label), llm_ok: false };
   const sys = [
     "你是 cssOS 3D 互动电影的【实时导演】。用户是'神'视角观察者, 可有限参与但绝不能改变结局或做根本改变。",
     "铁律(绝不可违反):", ...graph.rails.map((r, i) => `  ${i + 1}. ${r}`),
@@ -2966,15 +2985,422 @@ async function directIFilm(graph: IFilmGraph, currentBeatId: string, interaction
     let next = String(j.next_beat || "");
     if (!validTos.has(next)) next = candidates[0]!.to;          // 护栏: 越界 → 钉回合法候选
     const nb = graph.beats[next];
-    return { next_beat: next, reaction: String(j.reaction || "").slice(0, 80), rail_enforced: !!j.rail_enforced, is_ending: !!nb?.is_ending, ...lbl(nb?.ending_label) };
+    return { next_beat: next, reaction: String(j.reaction || "").slice(0, 80), rail_enforced: !!j.rail_enforced, is_ending: !!nb?.is_ending, ...lbl(nb?.ending_label), llm_ok: !!resp.ok };
   } catch (e) {
     const next = candidates[0]!.to; const nb = graph.beats[next];
-    return { next_beat: next, reaction: "", rail_enforced: false, is_ending: !!nb?.is_ending, ...lbl(nb?.ending_label) };
+    return { next_beat: next, reaction: "", rail_enforced: false, is_ending: !!nb?.is_ending, ...lbl(nb?.ending_label), llm_ok: false };
   }
+}
+
+/* CSSOS_WAVE_1801 20260810 — Jing「付费端点白嫖烧钱」门禁 + 限流。
+ *
+ * 病灶: /api/ifilm/* 整片区 + 紧邻的平台 3D 端点【零鉴权】。每个端点在【新参数】上都是一次
+ * 真实厂商付费调用——
+ *   /ifilm/:id/next        → callLlm(写 beat) + ElevenLabs TTS + 点火 seedance 视频
+ *   /ifilm/:id/beat-video  → callVideoGen(kie bytedance/seedance-2, 最贵的一档)
+ *   /ifilm/:id/avatar      → callImageGen(肖像) + imageToUsdzBytes(FAL Hyper3D/Rodin, 更贵)
+ *   /ifilm/:id/touch       → callLlm + TTS
+ *   /ifilm/:id/{threads,direct,constitution} → callLlm
+ *   /3d/ensure             → imageToUsdzBytes(replicate/TripoSR/FAL), 且 image_url 由调用方
+ *                            任意指定 → 哈希空间无穷, 换个 URL 就是一次全新付费渲染
+ *   /users/:id/avatar-3d   → 同上, image_url 取自库(哈希空间=用户数), 但可遍历全站 user id 逐个点火
+ * 结果按【内容哈希】寻址缓存, 所以重复参数命中缓存不花钱, 但攻击者每次改一个字符
+ * 就是一次全新的厂商调用。2026-08-10 实测: 匿名 POST {"video_prompt":"__probe__"}
+ * 真的渲染并落了 R2([ifilm-beat] rendered …)。
+ *
+ * 命名: 门禁/限流表叫 paidMedia* 而非 ifilm*, 因为它同时管 ifilm 片区和平台 3D 端点。
+ * 以后再有【调厂商就花钱】的新端点, 直接进 PAID_MEDIA_RATE + 一行 paidMediaGuard 即可。
+ *
+ * 门禁与 /api/mv/* 同级(见 docs: Rust API 内部令牌分层):
+ *   ① x-cssos-internal-token === CSSOS_INTERNAL_TOKEN → 本机 ops / Rust 侧放行(令牌不出机器)
+ *   ② 否则必须有 Express 会话(唯一权威的 session of record); 无会话 → 401, 一分钱不花
+ * 注意: 这里是【登录门】不是【owner 门】——ifilm 作品(如《时间帝国》demo id)是共享放映的,
+ * 按 owner 收会直接锁死 TV/Vision 的公共放映。要收紧到 owner 需要 Jing 单独发话。
+ *
+ * 限流分两层, 因为「请求数」≠「花钱数」:
+ *   A. 端点层(PAID_MEDIA_RATE): 按用户 + 按 IP 的滑窗, 挡住登录后狂刷。轮询型端点(beat-video/
+ *      avatar)配额放宽(客户端 4s 一轮询, ≈15 次/分), 真花钱的靠 B 层拦。
+ *   B. 点火层(PAID_MEDIA_SPEND_RATE): 只在【缓存未命中、即将真调厂商】的那一刻计数。轮询命中
+ *      缓存免费, 不占配额; 新提示词才扣。这才是钱的闸门。 */
+const PAID_MEDIA_RATE: Record<string, { max: number; windowMs: number }> = {
+  graph:        { max: 60, windowMs: 60_000 },   // 纯读库, 宽松
+  constitution: { max: 30, windowMs: 60_000 },   // 缓存未命中会调 LLM 生成宪法
+  direct:       { max: 30, windowMs: 60_000 },   // LLM
+  next:         { max: 30, windowMs: 60_000 },   // LLM + TTS + 点火视频
+  touch:        { max: 30, windowMs: 60_000 },   // LLM + TTS
+  threads:      { max: 10, windowMs: 60_000 },   // LLM(一次开场调一次即可)
+  "beat-video": { max: 60, windowMs: 60_000 },   // 轮询型(4s/次)
+  avatar:       { max: 60, windowMs: 60_000 },   // 轮询型
+  "3d-ensure":  { max: 60, windowMs: 60_000 },   // 轮询型(平台通用 3D)
+  "avatar-3d":  { max: 60, windowMs: 60_000 },   // 轮询型(用户 3D 头像)
+};
+// 同一路由的 IP 配额 = 用户配额 × 此倍数(同一 NAT/家庭/校园出口下多人共用一个 IP,
+// 按用户配额直接卡 IP 会误伤; 但仍给出一个上限, 挡住换号不换机器的刷子)。
+const PAID_MEDIA_IP_RATE_MULTIPLIER = 4;
+// 点火层: 真调厂商的次数上限(每用户)。分钟窗挡爆刷, 小时窗挡慢速持续放血。
+const PAID_MEDIA_SPEND_RATE: Record<string, Array<{ max: number; windowMs: number }>> = {
+  "beat-video": [{ max: 6, windowMs: 60_000 }, { max: 40, windowMs: 3_600_000 }],   // seedance ≈$0.60/6s
+  avatar:       [{ max: 3, windowMs: 60_000 }, { max: 12, windowMs: 3_600_000 }],   // FAL Rodin, 更贵
+  // 平台 3D: 主路是自家免费 TripoSR(零厂商成本, 但吃 atelier 算力), 兜底才落 replicate/FAL。
+  // 所以配额比 ifilm-avatar 略松, 但仍要有——否则一台机器就能把 atelier 打满。
+  "3d-ensure":  [{ max: 5, windowMs: 60_000 }, { max: 30, windowMs: 3_600_000 }],
+  "avatar-3d":  [{ max: 5, windowMs: 60_000 }, { max: 30, windowMs: 3_600_000 }],
+};
+
+/* CSSOS_WAVE_1807 20260810 — Jing: 给 ifilm + 平台 3D 接【钱包】。
+ *
+ * W1801 只装了闸门(登录 + 限流), 钱还是白花的 —— 一个余额 $0 的登录用户仍能在配额内
+ * 烧真实厂商钱。这一层按 CLAUDE.md 计费宪法补齐两件事:
+ *   预检: 调厂商【之前】要求余额 ≥ 该动作的最坏天花板, 不够就当场拒, 一分钱不烧;
+ *   实扣: 调厂商【成功之后】按 estimateEngineCostCents 扣真实分。失败不扣, 缓存命中不扣。
+ * staff(admin / @cssstudio.app / jingdudc@gmail.com)由 debitCredits/isCreditExempt 内部豁免,
+ * 且预检也一并跳过, 免得余额 0 的官方号被自己的门挡住。
+ *
+ * 为什么【不】复用 MV_STAGE_CEILING_CENTS: 那个对象被 GET /api/mv/stage-rates 整体枚举成
+ * 公开响应, 往里加 ifilm/3d 键会悄悄改掉一个已发布的 API 契约。故另起一张表。
+ *
+ * 两种拒付姿态, 按端点性质分:
+ *   ① 内容型(constitution/direct/next/touch/threads)—— 这一次调用【就是】用户要的东西,
+ *      没有可降级的东西, 余额不足 → 硬 402(同 mvStagePreflight 的载荷形状)。
+ *   ② 点火型(beat-video/avatar/3d-ensure/avatar-3d)—— 端点本身只是轮询, 真花钱的是背后那次
+ *      异步渲染。门口天花板设 0 不 402(否则轮询会被打断), 预检下沉到点火处, 余额不足返回
+ *      status:"unpaid" 优雅降级: 电影继续演, 只是这一拍没有画面/这个角色暂时没有 3D 模型。
+ *      这与 W1801 的 "throttled" 是同一套降级通道, 前端不用新增分支。 */
+const PAID_MEDIA_CEILING_CENTS: Record<string, number> = {
+  graph:        0,    // 纯读库, 零厂商成本 → 不预检不扣费
+  constitution: 5,    // 缓存未命中时一次 LLM(写宪法)
+  direct:       5,    // 一次 LLM
+  threads:      5,    // 一次 LLM
+  touch:        8,    // 一次 LLM + 一句短 TTS
+  next:         12,   // 一次 LLM + 一句 TTS(视频不在此, 见点火型)
+  "beat-video": 0,    // ↓ 点火型: 门口不拦, 预检在 PAID_MEDIA_IGNITION_CEILING_CENTS
+  avatar:       0,
+  "3d-ensure":  0,
+  "avatar-3d":  0,
+};
+// ifilm beat 视频的固定时长(ensureBeatVideo 里写死 duration_secs: 6)。天花板由它算出来,
+// 不写死数字 —— 改时长时天花板自动跟着走, 不会漂。
+const IFILM_BEAT_VIDEO_SECS = 6;
+/* image→3D 一次的计价。主路 TripoSR 跑在自家 atelier(无厂商账单, 但真烧我们的 GPU/算力),
+ * 兜底 replicate/FAL 才有外部账单。按「自家算力也是成本」的口径给一个统一的保守单价 —— 这与
+ * estimateEngineCostCents 里 serverFloor 的思路一致(平摊 GCE + 带宽 + 存储)。 */
+const PAID_MEDIA_3D_COMPUTE_CENTS = 8;
+/* 点火型路由的天花板: 在【即将真调厂商】那一刻要求的余额。 */
+function paidMediaIgnitionCeilingCents(route: string): number {
+  switch (route) {
+    // seedance 10¢/s × 6s = 60¢(estimateEngineCostCents 是同一口径, 见 W1801 的 video 分支)
+    case "beat-video": return estimateEngineCostCents("video", "seedance", IFILM_BEAT_VIDEO_SECS);
+    // 肖像图 + image→3D。图按 cover 最坏(4¢), 3D 主路是自家免费 TripoSR, 兜底才落 FAL/replicate。
+    case "avatar":     return estimateEngineCostCents("cover", "openai") + PAID_MEDIA_3D_COMPUTE_CENTS;
+    case "3d-ensure":
+    case "avatar-3d":  return PAID_MEDIA_3D_COMPUTE_CENTS;
+    default:           return 0;
+  }
+}
+
+function paidMediaClientIp(req: any): string {
+  const raw = String(
+    req.headers?.["x-forwarded-for"] || req.ip || req.socket?.remoteAddress || "",
+  ).split(",")[0]!.trim();
+  return raw || "anon";
+}
+
+/* (W1807 的 paidMediaPreflight 已删: W1809 之后内容型和点火型都走 paidMediaReserve 的原子预扣,
+ *  「只读余额」的预检没有任何调用方了 —— 留着只会诱导下一个人再用回那条不安全的老路。) */
+
+/** 实扣: 厂商调用【成功之后】按真实分扣。永不抛(计费故障绝不能吃掉已经产出的内容)。 */
+async function paidMediaCharge(
+  userId: string | undefined, route: string, cents: number, payload: Record<string, any> = {},
+): Promise<void> {
+  try {
+    const c = Math.max(0, Math.round(Number(cents) || 0));
+    if (!userId || userId === "internal" || c <= 0) return;
+    await debitCredits(userId, c, `paid_media_${route.replace(/-/g, "_")}`, { route, ...payload });
+  } catch (e) {
+    console.error(`[paid-media-billing] debit failed route=${route}`, (e as Error)?.message);
+  }
+}
+
+/* ── 点火型的【预扣—结算】 ────────────────────────────────────────────────
+ * 为什么不能只用 paidMediaPreflight 读一下余额就点火: 预检只是【读】, 实扣发生在几十秒后的
+ * 后台渲染完成时。于是同一分钟内并发点火的 N 次调用会读到同一个还没被扣过的余额, 全部通过 ——
+ * 一个余额 60¢ 的用户能在限流允许的 6 次/分内点着 6 段 seedance($3.60 的厂商账单), 最后只收到
+ * 60¢。限流把窟窿收敛到「每小时 40 次 × 60¢」, 但那仍然是每用户每小时二十几美元的敞口。
+ * 正确做法是【先占钱再干活】: 点火那一刻用 debitCredits 原子性地扣住天花板(余额不足它自己会
+ * 拒), 渲染完成后按真实成本结算多退少补, 厂商失败则原路全额退回。debitCredits 的
+ * `WHERE balance >= $2` 是数据库层的原子判断, 并发点火不可能同时通过。 */
+type PaidMediaReserve =
+  | { ok: true; reserved: number; reservationId?: number | null }
+  | { ok: false; body: any };
+
+async function paidMediaReserve(
+  spender: string | undefined, route: string, cents: number, payload: Record<string, any> = {},
+): Promise<PaidMediaReserve> {
+  const need = Math.max(0, Math.round(Number(cents) || 0));
+  if (!spender || spender === "internal" || need <= 0) return { ok: true, reserved: 0 };
+  const reason = `paid_media_${route.replace(/-/g, "_")}_reserve`;
+  // staff 豁免: 不真扣, reserved 记 0(后面也就没有可退的)。但仍然过一趟 debitCredits ——
+  // 它的豁免分支会写一条 delta=0 的 `staff_exempt:` 审计行(含 would_have_charged), 与平台
+  // 其它付费路径口径一致。少了这一行, staff 用掉的钱在 credit_events 里就完全查不到。
+  if (await isCreditExempt(spender)) {
+    await debitCredits(spender, need, reason, { route, part: "reserve", ...payload });
+    return { ok: true, reserved: 0 };
+  }
+  const d = await debitCredits(spender, need, reason, { route, part: "reserve", ...payload });
+  if (!d.ok) {
+    /* W1808 — 区分【真的没钱】和【计费系统故障】。debitCredits 对两者都回 ok:false, 但对用户
+     * 是两件完全不同的事: 前者该去充值, 后者是我们的锅。之前一律报 insufficient_balance +
+     * balance $0.00 —— 钱包库一抖, 一个余额 $50 的用户会被告知"你的余额是 $0.00, 请充值",
+     * 这既是假话, 也会把他推去做一次并不需要的充值。
+     * 两者都仍然【拒绝点火】(fail-closed: 计费不确定时绝不烧厂商的钱), 只是说法要诚实。 */
+    const infra = d.error !== "insufficient_credit";
+    if (infra) {
+      console.error(`[paid-media-billing] reserve failed on infra error route=${route} user=${String(spender).slice(0, 8)} err=${d.error}`);
+      return { ok: false, body: {
+        ok: false, error: "billing_unavailable", stage: route,
+        hint: "Billing is temporarily unavailable — nothing was charged. Please try again shortly.",
+      } };
+    }
+    return { ok: false, body: {
+      ok: false, error: "insufficient_balance", stage: route,
+      need_cents: need, need_usd: fmtUsd(need),
+      balance_cents: d.balance, balance_usd: fmtUsd(d.balance),
+      hint: `This ${route} step costs up to ${fmtUsd(need)}. Your balance is ${fmtUsd(d.balance)}. Top up in Settings → Subscription.`,
+    } };
+  }
+  /* CSSOS_WAVE_1812 — 预扣落一行 open 台账。钱已经从用户账上扣走了, 从这一刻起【必须】有人
+   * 负责把它结掉; 进程要是在结算前死掉, 清扫器靠这行把钱退回去。写台账失败不回滚预扣, 但要
+   * 刺眼地喊 —— 那意味着这笔钱进入了无人认领状态, 只能靠人工对账。 */
+  const reservationId = await paidMediaOpenReservation(spender, route, need);
+  return { ok: true, reserved: need, reservationId };
+}
+
+/** 记一行 open 预扣, 返回它的 id(失败返回 null —— 调用方照常干活, 只是失去自动兜底)。 */
+async function paidMediaOpenReservation(userId: string, route: string, cents: number): Promise<number | null> {
+  try {
+    const r = await withClient((c) => c.query<{ id: string }>(
+      `INSERT INTO paid_media_reservations (user_id, route, reserved_cents)
+       VALUES ($1::uuid, $2, $3) RETURNING id`,
+      [userId, route, cents],
+    ));
+    const id = Number(r.rows[0]?.id);
+    return Number.isFinite(id) ? id : null;
+  } catch (e) {
+    console.error(`[paid-media-billing] RESERVATION LEDGER WRITE FAILED route=${route} user=${String(userId).slice(0, 8)} cents=${cents} — 这笔预扣没有自动兜底, 需人工对账`, (e as Error)?.message);
+    return null;
+  }
+}
+
+/** 退款(厂商失败 / 结算多退)。走 W1808 的 refundCredits —— 撤销扣款语义, 不污染 lifetime_earned。 */
+async function paidMediaRefund(spender: string | undefined, route: string, cents: number, payload: Record<string, any> = {}): Promise<void> {
+  try {
+    const c = Math.max(0, Math.round(Number(cents) || 0));
+    if (!spender || spender === "internal" || c <= 0) return;
+    const r = await refundCredits(spender, c, `paid_media_${route.replace(/-/g, "_")}_refund`, { route, part: "refund", ...payload });
+    // 退款失败是【真事故】: 钱已经扣了、东西没给出去, 用户凭空少钱。必须刺眼地记下来。
+    if (!r.ok) console.error(`[paid-media-billing] REFUND FAILED route=${route} user=${String(spender).slice(0, 8)} cents=${c} err=${r.error}`);
+  } catch (e) {
+    console.error(`[paid-media-billing] refund threw route=${route}`, (e as Error)?.message);
+  }
+}
+
+/* W1812 — 认领一笔 open 预扣。返回 true 表示【本次调用赢得了处置权】, 只有赢家能动钱。
+ * 结算与清扫器可能同时盯上同一行(渲染跑了 31 分钟才回来, 清扫器已经先退了), 用
+ * `WHERE status='open'` 的原子状态跃迁分出胜负 —— 输的一方一分钱都不动, 杜绝双重退款。
+ * reservationId 为 null(台账没写成)时返回 true: 退化成 W1809 的行为, 结算照常, 只是没兜底。 */
+async function paidMediaClaimReservation(reservationId: number | null | undefined, next: "settled" | "recovered"): Promise<boolean> {
+  if (reservationId == null) return true;
+  try {
+    const r = await withClient((c) => c.query(
+      `UPDATE paid_media_reservations SET status = $2, settled_at = now()
+        WHERE id = $1 AND status = 'open'`,
+      [reservationId, next],
+    ));
+    return ((r as any).rowCount || 0) > 0;
+  } catch (e) {
+    // 认领查询本身失败 → 保守地【不动钱】。宁可留给清扫器, 也不冒双重退款的险。
+    console.error(`[paid-media-billing] claim failed id=${reservationId}`, (e as Error)?.message);
+    return false;
+  }
+}
+
+/* 结算(关账): 预扣 reserved, 实际 actual → 多退少补, 并把台账行标记 settled。
+ * W1812 起这是【唯一】的关账口 —— 成功、失败、请求结束三条路都走它, 保证「动钱」和
+ * 「改台账状态」永远成对发生。 */
+async function paidMediaSettle(
+  spender: string | undefined, route: string, reserved: number, actual: number,
+  payload: Record<string, any> = {}, reservationId?: number | null,
+): Promise<void> {
+  if (!spender || spender === "internal" || reserved <= 0) return;
+  if (!(await paidMediaClaimReservation(reservationId, "settled"))) {
+    console.warn(`[paid-media-billing] reservation ${reservationId} already closed (清扫器先手) — 跳过结算 route=${route}`);
+    return;
+  }
+  const diff = Math.round(actual) - Math.round(reserved);
+  if (diff > 0) await paidMediaCharge(spender, route, diff, { ...payload, part: "settle_extra" });
+  else if (diff < 0) await paidMediaRefund(spender, route, -diff, { ...payload, part: "settle_refund" });
+}
+
+/* CSSOS_WAVE_1812 — 未结算预扣清扫器。
+ *
+ * 谁会留下 open 行: 预扣落库之后、结算之前进程没了(部署重启 / OOM / kill)。点火型的窗口是
+ * 整个渲染时长(分钟级), 一次部署撞上完全现实。留下的后果是用户凭空少钱且无人负责。
+ *
+ * 超时阈值必须【明显长过最慢的正常流程】, 否则会把还在正常渲染的活儿误退:
+ *   · seedance 视频: 分钟级, callVideoGen 自带 240s 超时 + 最多 2 次重试;
+ *   · avatar: 图 + FAL Rodin 轮询上限 240s;
+ *   · 内容型: 秒级。
+ * 取 30 分钟, 比最慢路径(≈12 分钟的极端重试链)还宽一倍有余。宁可晚退, 不可误退 ——
+ * 误退是把钱送给还在正常干活的请求, 那才是真漏洞。 */
+const PAID_MEDIA_RESERVATION_STALE_MIN = 30;
+
+async function sweepStalePaidMediaReservations(): Promise<{ recovered: number; cents: number }> {
+  const out = { recovered: 0, cents: 0 };
+  if (!DATABASE_URL) return out;
+  let rows: Array<{ id: string; user_id: string; route: string; reserved_cents: number }> = [];
+  try {
+    const r = await withClient((c) => c.query<any>(
+      `SELECT id, user_id::text, route, reserved_cents
+         FROM paid_media_reservations
+        WHERE status = 'open'
+          AND created_at < now() - ($1 || ' minutes')::interval
+        ORDER BY created_at
+        LIMIT 200`,
+      [String(PAID_MEDIA_RESERVATION_STALE_MIN)],
+    ));
+    rows = (r as any).rows || [];
+  } catch (e) {
+    console.warn("[paid-media-sweep] scan failed:", (e as Error)?.message);
+    return out;
+  }
+  for (const row of rows) {
+    // 认领成功才退钱 —— 万一结算这一刻正好回来了, 让它赢, 我们不动。
+    if (!(await paidMediaClaimReservation(Number(row.id), "recovered"))) continue;
+    await paidMediaRefund(row.user_id, row.route, row.reserved_cents, {
+      reservation_id: Number(row.id), reason: "stale_reservation_recovered",
+    });
+    out.recovered += 1;
+    out.cents += Number(row.reserved_cents) || 0;
+  }
+  if (out.recovered > 0) {
+    console.warn(`[paid-media-sweep] 退回 ${out.recovered} 笔滞留预扣, 共 ${out.cents}¢ —— 说明有请求在结算前就断了(部署/崩溃?), 值得查一下`);
+  }
+  return out;
+}
+
+/* ── CSSOS_WAVE_1809 20260810 — 内容型端点也上原子预扣 ──────────────────────
+ * W1807 给内容型端点留的是【读余额再扣】, 当时判断敞口小所以没上预扣。复算之后这个判断是错的:
+ * 余额 12¢ 的用户并发打 30 次 /next, 30 次都读到同一个 12¢ 全部放行, 每次事后扣 2¢ 只有前 6 次
+ * 扣得动 —— 30 次 LLM 只收到 12¢。按限流 30 次/分算, 约 $29/小时/用户, 与点火型那个窟窿同一量级。
+ * 差别只是单价低, 不是机制上更安全。
+ *
+ * 结算挂在【响应生命周期】上, 不在 handler 里手写: handler 有 return、有 throw、有 catch 里的
+ * 500 分支, 任何一条漏掉结算就等于让用户为没拿到的东西付钱。挂 res 的 finish/close, 所有出口
+ * (含异常)必然经过, 且只结算一次。 */
+type PaidMediaBill = { spender: string; route: string; reserved: number; actual: number; reservationId: number | null | undefined };
+
+function paidMediaBindSettlement(req: any, res: any, spender: string, route: string, reserved: number, reservationId?: number | null): void {
+  if (reserved <= 0) return;                       // staff / 免费路由: 没预扣, 也就没什么可结算
+  const bill: PaidMediaBill = { spender, route, reserved, actual: 0, reservationId };
+  req.__pmBill = bill;
+  let done = false;
+  const settle = () => {
+    if (done) return; done = true;
+    void paidMediaSettle(bill.spender, bill.route, bill.reserved, bill.actual, { at: "request_end" }, bill.reservationId);
+  };
+  res.on("finish", settle);
+  res.on("close", settle);
+}
+
+/** 把一笔真实成本记进本次请求的累计(由上面的钩子在响应结束时统一落账)。 */
+function paidMediaAccrue(req: any, cents: number): void {
+  const b = req?.__pmBill as PaidMediaBill | undefined;
+  if (!b) return;
+  b.actual += Math.max(0, Math.round(Number(cents) || 0));
+}
+
+/* 记一次 LLM 的账。LLM 失败 → 不记。
+ * biller 两种形态:
+ *   express req  → 同步端点, 累加进本次请求的结算(W1809)
+ *   spender 字符串 → 后台异步路径(ensureCharacterAvatar 里的宪法生成), 没有请求生命周期可挂, 直接扣
+ * 计价口径沿用仓里【数字演员「问」】的先例(estimateEngineCostCents("ask", …) = 2¢/条): ifilm 这几处
+ * 都是 120–500 max_tokens 的短调用, 与「问」同量级。用固定档而非按 provider 反算, 是因为
+ * directIFilm/directIFilmNext/proposeIFilmThreads 会在内部吞掉 LlmResponse; 但 resp 拿得到时仍把
+ * provider 记进 payload, 便于事后对账。 */
+async function paidMediaBillLlm(biller: any, route: string, resp?: { ok?: boolean; provider?: string } | null): Promise<void> {
+  if (resp && resp.ok === false) return;
+  const cents = estimateEngineCostCents("ask", "kie", 1);
+  if (biller && typeof biller === "object") paidMediaAccrue(biller, cents);
+  else await paidMediaCharge(biller, route, cents, { part: "llm", provider: resp?.provider || null });
+}
+
+/* 记一句 TTS 的账。没出声 / 命中哈希缓存 → 不记(缓存那次的钱, 当初已经由点火的人付过了)。 */
+async function paidMediaBillTts(biller: any, route: string, text: string, spoken?: { cached: boolean } | null): Promise<void> {
+  if (!spoken || spoken.cached) return;
+  const chars = String(text || "").length;
+  const cents = estimateEngineCostCents("voice", "elevenlabs", chars);
+  if (biller && typeof biller === "object") paidMediaAccrue(biller, cents);
+  else await paidMediaCharge(biller, route, cents, { part: "tts", chars });
+}
+
+type PaidMediaGuardPass = { userId: string; internal: boolean };
+
+/** 通过 → 返回 {userId,internal}; 拒绝 → 已写好 401/429 响应并返回 null(调用方直接 return)。 */
+async function paidMediaGuard(req: any, res: any, route: string): Promise<PaidMediaGuardPass | null> {
+  // ① 内部令牌(本机 ops / Rust) —— 同 /api/system-media/* 的分层写法。
+  const internalToken = String(req.header?.("x-cssos-internal-token") || "").trim();
+  if (CSSOS_INTERNAL_TOKEN && internalToken && internalToken === CSSOS_INTERNAL_TOKEN) {
+    return { userId: String((req.session as any)?.user_id || "internal"), internal: true };
+  }
+  // ② Express 会话。没有 → 401, 在任何厂商调用之前就返回。
+  const userId = (req.session as any)?.user_id;
+  if (!userId) return (res.status(401).json({ ok: false, error: "sign_in_required" }), null);
+  // ③ 端点层限流: 用户桶 + IP 桶。
+  const cfg = PAID_MEDIA_RATE[route] || { max: 30, windowMs: 60_000 };
+  const buckets: Array<{ key: string; max: number }> = [
+    { key: `paid-media:${route}:u:${userId}`, max: cfg.max },
+    { key: `paid-media:${route}:ip:${paidMediaClientIp(req)}`, max: cfg.max * PAID_MEDIA_IP_RATE_MULTIPLIER },
+  ];
+  for (const b of buckets) {
+    const rl = await rateLimitCheck({ key: b.key, windowMs: cfg.windowMs, max: b.max });
+    if (!rl.ok) {
+      const retry = Math.max(1, Math.ceil((rl.retryAfterMs || 1000) / 1000));
+      res.setHeader("Retry-After", String(retry));
+      res.status(429).json({ ok: false, code: "RATE_LIMITED", error: "rate_limited", retry_after: retry });
+      return null;
+    }
+  }
+  /* ④ W1809 钱包【预扣】(内容型端点)。天花板 0 = 点火型/免费路由 → 门口不动钱, 预扣下沉到点火处。
+   * 放在限流之后: 被限流挡掉的请求不该占用户的钱。 */
+  const ceiling = PAID_MEDIA_CEILING_CENTS[route] ?? 0;
+  if (ceiling > 0) {
+    const rsv = await paidMediaReserve(String(userId), route, ceiling, { at: "guard" });
+    if (!rsv.ok) {
+      // 计费系统故障 → 503(是我们的锅, 可重试); 真的余额不足 → 402(该去充值)。
+      const status = rsv.body?.error === "billing_unavailable" ? 503 : 402;
+      return (res.status(status).json(rsv.body), null);
+    }
+    paidMediaBindSettlement(req, res, String(userId), route, rsv.reserved, rsv.reservationId);
+  }
+  return { userId: String(userId), internal: false };
+}
+
+/** 点火闸门: 只在【即将真调厂商】那一刻问一次。内部令牌(ops/Rust)豁免。 */
+async function paidMediaSpendAllowed(route: string, spender?: string): Promise<boolean> {
+  if (!spender || spender === "internal") return true;
+  for (const w of PAID_MEDIA_SPEND_RATE[route] || []) {
+    const rl = await rateLimitCheck({ key: `paid-media-spend:${route}:${w.windowMs}:${spender}`, windowMs: w.windowMs, max: w.max });
+    if (!rl.ok) {
+      console.warn(`[paid-media-spend] throttled route=${route} user=${String(spender).slice(0, 8)} window=${w.windowMs}ms max=${w.max}`);
+      return false;
+    }
+  }
+  return true;
 }
 
 // visionOS 拉整张图(占位摆 N 块银幕 + 知道铁轨/结局集)。
 app.get("/api/ifilm/:id/graph", async (req, res) => {
+  if (!(await paidMediaGuard(req, res, "graph"))) return;
   const id = String(req.params.id || "").trim();
   try { return res.json({ ok: true, graph: await loadIFilmGraph(id) }); }
   catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
@@ -2982,13 +3408,17 @@ app.get("/api/ifilm/:id/graph", async (req, res) => {
 
 // 实时导演: visionOS 每个交互/转场点调一次 → 返回下一 beat + 角色微反应。
 app.post("/api/ifilm/:id/direct", express.json({ limit: "4kb" }), async (req, res) => {
+  const g = await paidMediaGuard(req, res, "direct"); if (!g) return;
   const id = String(req.params.id || "").trim();
   const b = (req.body && typeof req.body === "object") ? (req.body as any) : {};
   try {
     const graph = await loadIFilmGraph(id);
     const out = await directIFilm(graph, String(b.current_beat || graph.start),
       { gaze: b.gaze, gesture: b.gesture, utterance: b.utterance });
-    return res.json({ ok: true, ...out });
+    await paidMediaBillLlm(req, "direct", { ok: out.llm_ok });
+    // llm_ok 是计费内部状态, 不进对外契约(它只是为了「兜底不收钱」而加的)。
+    const { llm_ok: _llmOk, ...pub } = out;
+    return res.json({ ok: true, ...pub });
   } catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
 
@@ -3094,7 +3524,10 @@ async function generateIFilmConstitution(workId: string): Promise<IFilmConstitut
   finally { _ifilmConstInflight.delete(workId); }
 }
 
-async function loadIFilmConstitution(workId: string): Promise<IFilmConstitution> {
+/* W1807/W1809 — biller: 宪法【缓存未命中时会现调 LLM 生成】, 那一次是真花钱, 谁触发谁付。
+ * 传 express req(同步端点, 记进本次请求的结算) 或 spender 字符串(后台异步路径, 直接扣);
+ * 传 undefined / "internal" = 不计费, 给 ops/内部路径用。生成一次即入库, 之后所有人白拿。 */
+async function loadIFilmConstitution(workId: string, biller?: string | any): Promise<IFilmConstitution> {
   if (/^[0-9a-f-]{36}$/i.test(workId)) {                            // 真实作品 → 查库, 没有就自动生成
     try {
       const r = await getPool().query<{ meta: any }>(
@@ -3103,7 +3536,7 @@ async function loadIFilmConstitution(workId: string): Promise<IFilmConstitution>
       if (c && c.endings && c.rails) return bindIFilmCharacters(c as IFilmConstitution);
     } catch { /* fall through */ }
     const gen = await generateIFilmConstitution(workId).catch(() => null);
-    if (gen) return bindIFilmCharacters(gen);
+    if (gen) { await paidMediaBillLlm(biller, "constitution"); return bindIFilmCharacters(gen); }
   }
   return bindIFilmCharacters(IFILM_CONST_TIMEEMPIRE);              // demo id / 生成失败 → 样例兜底
 }
@@ -3114,7 +3547,8 @@ function ifilmVoiceForSpeaker(c: IFilmConstitution, speaker: string): string {
 }
 
 async function directIFilmNext(c: IFilmConstitution, s: IFilmSession, interaction: { gaze?: string; gesture?: string; utterance?: string }):
-  Promise<{ beat: { thread: string; speaker: string; line: string; synopsis: string; video_prompt: string }; reaction: string; tension: number; rail_enforced: boolean; converged: boolean; ending_id?: string; ending_label?: string }> {
+  // W1807 llm_ok: 同 directIFilm —— 失败时走的是本地「(导演暂歇)」兜底, 没花钱, 不能收钱。
+  Promise<{ beat: { thread: string; speaker: string; line: string; synopsis: string; video_prompt: string }; reaction: string; tension: number; rail_enforced: boolean; converged: boolean; ending_id?: string; ending_label?: string; llm_ok: boolean }> {
   const mustConverge = s.step >= c.max_beats - 1 || s.tension >= 0.95;
   const sys = [
     `你是 cssOS 3D 互动电影《${c.title}》的【实时编剧+导演】。每一次都现场写出一段【从未有过的】剧情, 让这部电影对每个用户每一次都独一无二。`,
@@ -3150,15 +3584,18 @@ async function directIFilmNext(c: IFilmConstitution, s: IFilmSession, interactio
       rail_enforced: !!j.rail_enforced,
       converged,
       ...(converged ? { ending_id: endId, ending_label: end?.label || "" } : {}),
+      llm_ok: !!resp.ok,
     };
   } catch (e) {
-    return { beat: { thread: "main", speaker: "", line: "", synopsis: "(导演暂歇)", video_prompt: "" }, reaction: "", tension: s.tension, rail_enforced: false, converged: false };
+    return { beat: { thread: "main", speaker: "", line: "", synopsis: "(导演暂歇)", video_prompt: "" }, reaction: "", tension: s.tension, rail_enforced: false, converged: false, llm_ok: false };
   }
 }
 
 // visionOS: 拉宪法(铁律 + 固定结局集 + 人物)→ 摆场、知道边界。
 app.get("/api/ifilm/:id/constitution", async (req, res) => {
-  try { return res.json({ ok: true, constitution: await loadIFilmConstitution(String(req.params.id || "")) }); }
+  // W1801 — 不只是读: 库里没宪法时 loadIFilmConstitution 会调 LLM 现生成 → 也是花钱端点。
+  const g = await paidMediaGuard(req, res, "constitution"); if (!g) return;
+  try { return res.json({ ok: true, constitution: await loadIFilmConstitution(String(req.params.id || ""), req) }); }
   catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
 
@@ -3210,7 +3647,10 @@ function emoToVoice(emotion?: string): { vs: Record<string, unknown>; tag: strin
   if (!p) return { vs: { stability: 0.4, similarity_boost: 0.8 }, tag: "" };
   return { vs: { stability: p.stability, similarity_boost: 0.8, style: p.style, use_speaker_boost: true }, tag: e };
 }
-async function ifilmSpeakTimed(text: string, character: string, tension: number, voiceOverride?: string, emotion?: string): Promise<{ voice_url: string; subtitle: IFilmSubLine } | null> {
+/* W1807 — 多回一个 cached: 同一句台词按 (voice_id|text|emotion) 哈希缓存, 命中时【没有】调
+ * ElevenLabs, 调用方就不该扣钱。之前返回值不区分, 谁也看不出这次到底花没花钱。
+ * 注意: 本函数被数字演员 /say 等自带计费的路径共用, 所以计费一律留给调用方, 不写在这里面。 */
+async function ifilmSpeakTimed(text: string, character: string, tension: number, voiceOverride?: string, emotion?: string): Promise<{ voice_url: string; subtitle: IFilmSubLine; cached: boolean } | null> {
   const t = String(text || "").trim(); if (!t) return null;
   const key = (process.env.ELEVENLABS_API_KEY || "").trim(); if (!key) return null;
   const voiceId = voiceOverride || IFILM_VOICE[character] || "EXAVITQu4vr4xnSDxMaL";
@@ -3220,7 +3660,7 @@ async function ifilmSpeakTimed(text: string, character: string, tension: number,
   const mp3url = `https://cdn.cssstudio.app/${mp3}`;
   try {
     const pj = await fetch(`https://cdn.cssstudio.app/${jsn}`);
-    if (pj.ok) { const a = await pj.json() as any; return { voice_url: mp3url, subtitle: buildIfilmSubLine(a.chars || [], a.starts || [], a.ends || [], tension) }; }
+    if (pj.ok) { const a = await pj.json() as any; return { voice_url: mp3url, subtitle: buildIfilmSubLine(a.chars || [], a.starts || [], a.ends || [], tension), cached: true }; }
   } catch { /* not cached */ }
   try {
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`, {
@@ -3236,7 +3676,7 @@ async function ifilmSpeakTimed(text: string, character: string, tension: number,
     const ends: number[] = al.character_end_times_seconds || [];
     await uploadBufferToR2(audio, mp3, "audio/mpeg").catch(() => null);
     await uploadBufferToR2(Buffer.from(JSON.stringify({ chars, starts, ends })), jsn, "application/json").catch(() => null);
-    return { voice_url: mp3url, subtitle: buildIfilmSubLine(chars, starts, ends, tension) };
+    return { voice_url: mp3url, subtitle: buildIfilmSubLine(chars, starts, ends, tension), cached: false };
   } catch (e) { console.warn("[ifilm-tts] ts err", e instanceof Error ? e.message : String(e)); return null; }
 }
 // 简版(/touch 短反应用): 只要音频 url。
@@ -3250,33 +3690,55 @@ async function ifilmSpeak(text: string, character: string): Promise<string | nul
  * 点火即返回 pending, 前端轮询到 ready 换画面。同 prompt 哈希缓存复用(每人走同一情节
  * 段时秒回)。voice 走独立 TTS(§2), 故视频不要原生音(native_audio:false)。 */
 const _ifilmVidInflight = new Set<string>();
-async function ensureBeatVideo(prompt: string): Promise<{ status: "ready" | "pending" | "skip"; video_url?: string }> {
+// W1801 — spender = 点火者 user_id(点火层限流的计数主体)。缓存命中/已在渲染中都【不】计数,
+// 只有真要调 seedance 的那一刻才扣配额; 超配额返回 "throttled", 前端按无视频兜底(封面+台词)。
+async function ensureBeatVideo(prompt: string, spender?: string): Promise<{ status: "ready" | "pending" | "skip" | "throttled" | "unpaid"; video_url?: string; billing?: any }> {
   const p = String(prompt || "").trim(); if (!p) return { status: "skip" };
   const hash = crypto.createHash("sha1").update(p).digest("hex").slice(0, 24);
   const remote = `artifacts/ifilm-beat/${hash}.mp4`;
   const url = `https://cdn.cssstudio.app/${remote}`;
+  // 缓存命中 = 别人已经渲染过这段, 内容寻址复用 → 不预检不扣费(这正是哈希缓存的价值)。
   try { const h = await fetch(url, { method: "HEAD" }); if (h.ok) return { status: "ready", video_url: url }; } catch { /* not ready */ }
   if (_ifilmVidInflight.has(hash)) return { status: "pending", video_url: url };
+  if (!(await paidMediaSpendAllowed("beat-video", spender))) return { status: "throttled" };
+  // W1807 预扣: 余额不足 → 不点火, 优雅降级(这一拍没画面, 电影照演), 一分钱不烧。
+  const rsv = await paidMediaReserve(spender, "beat-video", paidMediaIgnitionCeilingCents("beat-video"), { hash });
+  if (!rsv.ok) return { status: "unpaid", billing: rsv.body };
+  const reserved = rsv.reserved, resvId = rsv.reservationId;
   _ifilmVidInflight.add(hash);
   (async () => {
+    let settled = false;
     try {
-      const vr = await callVideoGen({ prompt: p + ", cinematic, 2.39 ultra-wide, atmospheric depth", duration_secs: 6,
+      const vr = await callVideoGen({ prompt: p + ", cinematic, 2.39 ultra-wide, atmospheric depth", duration_secs: IFILM_BEAT_VIDEO_SECS,
         aspect_ratio: "2.39:1", native_audio: false, prefer: ["seedance"], exclusive: true, retries: 2 });
       if (vr.ok && vr.video_url) {
         const dl = await fetch(vr.video_url);
-        if (dl.ok) { await uploadBufferToR2(Buffer.from(await dl.arrayBuffer()), remote, "video/mp4").catch(() => null);
-          console.log(`[ifilm-beat] rendered ${hash} <- ${p.slice(0, 40)}`); }
+        if (dl.ok) {
+          await uploadBufferToR2(Buffer.from(await dl.arrayBuffer()), remote, "video/mp4").catch(() => null);
+          console.log(`[ifilm-beat] rendered ${hash} <- ${p.slice(0, 40)}`);
+          // 结算: 按【实际 provider】计价(引擎兜底换了别家也算得准), 与预扣多退少补。
+          await paidMediaSettle(spender, "beat-video", reserved,
+            estimateEngineCostCents("video", vr.provider, IFILM_BEAT_VIDEO_SECS), { provider: vr.provider, hash }, resvId);
+          settled = true;
+        }
       } else { console.warn("[ifilm-beat] video failed:", vr.error); }
     } catch (e) { console.warn("[ifilm-beat] err", e instanceof Error ? e.message : String(e)); }
-    finally { _ifilmVidInflight.delete(hash); }
+    finally {
+      /* 没成片(引擎失败 / 下载失败 / 抛异常)→ 实际成本 0 → 预扣原路全额退回。
+       * W1812: 走 paidMediaSettle(actual=0) 而不是裸 refund —— 关账必须同时把台账行认领掉,
+       * 否则清扫器过一会儿会看见一行 open 再退一次。 */
+      if (!settled) await paidMediaSettle(spender, "beat-video", reserved, 0, { hash, reason: "render_failed" }, resvId);
+      _ifilmVidInflight.delete(hash);
+    }
   })();
   return { status: "pending", video_url: url };
 }
 
 // 前端轮询 beat 视频备料状态(ready→换银幕画面; pending→继续等/先显占位)。
 app.post("/api/ifilm/:id/beat-video", express.json({ limit: "2kb" }), async (req, res) => {
+  const g = await paidMediaGuard(req, res, "beat-video"); if (!g) return;
   const b = (req.body && typeof req.body === "object") ? (req.body as any) : {};
-  try { return res.json({ ok: true, ...(await ensureBeatVideo(String(b.video_prompt || ""))) }); }
+  try { return res.json({ ok: true, ...(await ensureBeatVideo(String(b.video_prompt || ""), g.internal ? "internal" : g.userId)) }); }
   catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
 
@@ -3391,39 +3853,71 @@ async function imageToUsdzBytes(imageUrl: string): Promise<Buffer | null> {
   return usdzBytes;
 }
 const _ensure3dInflight = new Set<string>();
-async function ensure3DModel(imageUrl: string, prefix = "3d"): Promise<{ status: "ready" | "pending" | "skip"; model_url?: string }> {
+// W1801 — route/spender 同 ensureBeatVideo: 缓存命中 / 正在渲染都不计数, 只有【真要跑
+// image→3D】那一刻才扣点火配额。route 分开计("3d-ensure" vs "avatar-3d"), 两个端点各有各的桶。
+async function ensure3DModel(imageUrl: string, prefix = "3d", route = "3d-ensure", spender?: string): Promise<{ status: "ready" | "pending" | "skip" | "throttled" | "unpaid"; model_url?: string; billing?: any }> {
   const u = String(imageUrl || "").trim(); if (!u) return { status: "skip" };
   const hash = crypto.createHash("sha1").update(u).digest("hex").slice(0, 24);
   const remote = `artifacts/${prefix}/${hash}.usdz`;
   const url = `https://cdn.cssstudio.app/${remote}`;
   try { const h = await fetch(url, { method: "HEAD" }); if (h.ok) return { status: "ready", model_url: url }; } catch { /* not ready */ }
   if (_ensure3dInflight.has(hash)) return { status: "pending", model_url: url };
+  if (!(await paidMediaSpendAllowed(route, spender))) return { status: "throttled" };
+  // W1807 预扣: 余额不足 → 不跑 image→3D, 返回 unpaid(前端拿不到 model_url 就用 2D 兜底)。
+  const rsv = await paidMediaReserve(spender, route, paidMediaIgnitionCeilingCents(route), { prefix, hash });
+  if (!rsv.ok) return { status: "unpaid", billing: rsv.body };
+  const reserved = rsv.reserved, resvId = rsv.reservationId;
   _ensure3dInflight.add(hash);
   (async () => {
-    try { const bytes = await imageToUsdzBytes(u); if (bytes) { await uploadBufferToR2(bytes, remote, "model/vnd.usdz+zip").catch(() => null); console.log(`[3d] cached ${url}`); } }
+    let ok = false;
+    try {
+      const bytes = await imageToUsdzBytes(u);
+      if (bytes) {
+        await uploadBufferToR2(bytes, remote, "model/vnd.usdz+zip").catch(() => null);
+        console.log(`[3d] cached ${url}`);
+        ok = true;   // 预扣即为实价(3D 单价固定), 差额为 0
+      }
+    }
     catch (e) { console.warn("[3d] err", e instanceof Error ? e.message : String(e)); }
-    finally { _ensure3dInflight.delete(hash); }
+    finally {
+      // W1812: 成功也要关账(差额 0, 不动钱, 但要把台账行认领掉); 失败则 actual=0 全额退。
+      await paidMediaSettle(spender, route, reserved, ok ? reserved : 0,
+        { prefix, hash, ...(ok ? {} : { reason: "all_engines_failed" }) }, resvId);
+      _ensure3dInflight.delete(hash);
+    }
   })();
   return { status: "pending", model_url: url };
 }
-async function ensureCharacterAvatar(workId: string, characterName: string): Promise<{ status: "ready" | "pending" | "skip"; model_url?: string; format?: string }> {
-  const c = await loadIFilmConstitution(workId);
+// W1801 — spender 同 ensureBeatVideo: 已有 model_url / 正在生成都不计数, 只有真要调
+// callImageGen + FAL Hyper3D 那一刻才扣配额(这条是 ifilm 片区最贵的一路)。
+async function ensureCharacterAvatar(workId: string, characterName: string, spender?: string): Promise<{ status: "ready" | "pending" | "skip" | "throttled" | "unpaid"; model_url?: string; format?: string; billing?: any }> {
+  const c = await loadIFilmConstitution(workId, spender);
   const ch = (c.characters || []).find((x) => x.name === characterName);
   if (!ch) return { status: "skip" };
   if (ch.model_url) return { status: "ready", model_url: ch.model_url, format: ch.model_url.endsWith(".glb") ? "glb" : "usdz" };
   const hash = crypto.createHash("sha1").update(workId + "|" + characterName + "|v4").digest("hex").slice(0, 24);   // v3 = GLB 顶点色材质
   if (_ifilmAvatarInflight.has(hash)) return { status: "pending" };
+  if (!(await paidMediaSpendAllowed("avatar", spender))) return { status: "throttled" };
+  // W1807 预扣: 余额不足 → 不生成, 返回 unpaid(角色暂时没有 3D 模型, 其余照常)。
+  const rsvA = await paidMediaReserve(spender, "avatar", paidMediaIgnitionCeilingCents("avatar"), { character: characterName, hash });
+  if (!rsvA.ok) return { status: "unpaid", billing: rsvA.body };
+  const reservedA = rsvA.reserved, resvIdA = rsvA.reservationId;
   _ifilmAvatarInflight.add(hash);
   (async () => {
+    // 实际花掉的钱逐段累加, 最后与预扣结算(肖像成了但 3D 没成 → 只收肖像那份, 其余退回)。
+    let actual = 0;
     try {
       // ① 生成角色肖像(全身, 干净背景利于 3D 重建)。
       const portrait = await callImageGen({ prompt: `full-body character portrait of ${ch.name}, ${ch.role}, ${c.title} cinematic universe, neutral A-pose, front view, clean plain studio background, beautiful refined aesthetic, highly detailed`, size: "1024x1024" });
+      // 肖像图已经真花了钱(不管后面 3D 成不成), 计入实际成本。
+      if (portrait.image_url || portrait.image_b64) actual += estimateEngineCostCents("cover", (portrait as any).provider);
       let imgUrl = portrait.image_url || null;
       if (!imgUrl && portrait.image_b64) imgUrl = await uploadBufferToR2(Buffer.from(portrait.image_b64, "base64"), `artifacts/ifilm-avatar/${hash}-src.png`, "image/png").catch(() => null);
       if (!imgUrl) { console.warn("[ifilm-avatar] no portrait"); return; }
       // ② image → 3D USDZ(平台通用原语 imageToUsdzBytes: 自家免费 TripoSR 主路 + 兜底)。
       const usdzBytes = await imageToUsdzBytes(imgUrl);
       if (!usdzBytes) { console.warn("[ifilm-avatar] no usdz (all engines failed)"); return; }
+      actual += PAID_MEDIA_3D_COMPUTE_CENTS;
       // ③ 落 R2(统一 .usdz)+ 绑定 model_url。
       const remote = `artifacts/ifilm-avatar/${hash}.usdz`;
       const finalUrl = `https://cdn.cssstudio.app/${remote}`;
@@ -3431,7 +3925,11 @@ async function ensureCharacterAvatar(workId: string, characterName: string): Pro
       await persistIFilmAvatarUrl(workId, characterName, finalUrl);
       console.log(`[ifilm-avatar] ${characterName} -> ${finalUrl} (usdz)`);
     } catch (e) { console.warn("[ifilm-avatar] err", e instanceof Error ? e.message : String(e)); }
-    finally { _ifilmAvatarInflight.delete(hash); }
+    finally {
+      // W1807 结算: actual 是这一趟真花的(0 = 全失败 → 预扣全退)。
+      await paidMediaSettle(spender, "avatar", reservedA, actual, { character: characterName, hash }, resvIdA);
+      _ifilmAvatarInflight.delete(hash);
+    }
   })();
   return { status: "pending" };
 }
@@ -3450,8 +3948,9 @@ async function persistIFilmAvatarUrl(workId: string, characterName: string, mode
 
 // 前端进场为每个角色调一次(或后台批量): 现没 3D 模型就现生成。ready→拿 model_url 加载 USDZ。
 app.post("/api/ifilm/:id/avatar", express.json({ limit: "2kb" }), async (req, res) => {
+  const g = await paidMediaGuard(req, res, "avatar"); if (!g) return;
   const b = (req.body && typeof req.body === "object") ? (req.body as any) : {};
-  try { return res.json({ ok: true, character: String(b.character || ""), ...(await ensureCharacterAvatar(String(req.params.id || ""), String(b.character || ""))) }); }
+  try { return res.json({ ok: true, character: String(b.character || ""), ...(await ensureCharacterAvatar(String(req.params.id || ""), String(b.character || ""), g.internal ? "internal" : g.userId)) }); }
   catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
 
@@ -3459,37 +3958,46 @@ app.post("/api/ifilm/:id/avatar", express.json({ limit: "2kb" }), async (req, re
  * 所有用到 3D 的地方都调它: 用户头像 / 作品封面 / codex 立像 / 商品 / 节日场景…
  * 点火 pending → 轮询 ready 拿 model_url。 */
 app.post("/api/3d/ensure", express.json({ limit: "2kb" }), async (req, res) => {
+  // W1801 — image_url 完全由调用方指定 ⇒ 哈希空间无穷 ⇒ 换个 URL 就是一次全新付费渲染。
+  // 这条比 ifilm 的还敞: 之前匿名任何人都能连点。登录门 + 双层限流。
+  const g = await paidMediaGuard(req, res, "3d-ensure"); if (!g) return;
   const b = (req.body && typeof req.body === "object") ? (req.body as any) : {};
   const prefix = String(b.prefix || "3d").replace(/[^a-z0-9-]/gi, "").slice(0, 32) || "3d";
-  try { return res.json({ ok: true, ...(await ensure3DModel(String(b.image_url || ""), prefix)) }); }
+  try { return res.json({ ok: true, ...(await ensure3DModel(String(b.image_url || ""), prefix, "3d-ensure", g.internal ? "internal" : g.userId)) }); }
   catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
 
 // 用户 3D 头像: 拿用户 avatar_url → 3D USDZ(缓存)。Vision Pro / 任意端展示立体头像。
 app.post("/api/users/:id/avatar-3d", async (req, res) => {
+  // W1801 — image_url 取自库(哈希空间=用户数), 但匿名者可遍历全站 user id 逐个点火 ⇒ 同样要门。
+  // 注意这是【登录门】不是【本人门】: 看别人的立体头像是正常公开功能, 配额按【调用者】算。
+  const g = await paidMediaGuard(req, res, "avatar-3d"); if (!g) return;
   const id = String(req.params.id || "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: "invalid_user_id" });
   try {
     const r = await getPool().query<{ avatar_url: string | null }>(`SELECT avatar_url FROM users WHERE id=$1::uuid LIMIT 1`, [id]);
     const av = r.rows[0]?.avatar_url;
     if (!av) return res.json({ ok: false, error: "no_avatar" });
-    return res.json({ ok: true, ...(await ensure3DModel(av, "user-avatar-3d")) });
+    return res.json({ ok: true, ...(await ensure3DModel(av, "user-avatar-3d", "avatar-3d", g.internal ? "internal" : g.userId)) });
   } catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
 
 // 触碰/凝视即时微反应: 触碰主角 → 角色秒回一个有意志的小反应(不推进剧情, 不改结局)。
 // 这正是 3D 里"伸手碰主角、他瞥你一眼"那层——轻量、快、有边界。
 app.post("/api/ifilm/:id/touch", express.json({ limit: "2kb" }), async (req, res) => {
+  const g = await paidMediaGuard(req, res, "touch"); if (!g) return;
   const b = (req.body && typeof req.body === "object") ? (req.body as any) : {};
   const character = String(b.character || "Ethan").slice(0, 20);
   const touch = String(b.touch || "轻轻触碰").slice(0, 40);
   try {
-    const c = await loadIFilmConstitution(String(req.params.id || ""));
+    const c = await loadIFilmConstitution(String(req.params.id || ""), req);
     const sys = `你是《${c.title}》里的角色【${character}】, 有自己的意志。用户(电影外的"神")刚刚${touch}你。给一个【即时、微小、有边界】的真实反应: 可以瞥他一眼/微表情/一句短话, 但绝不改变剧情或你的处境, 绝不打破第四面墙太多。只输出 JSON: {"line":"<≤20字台词,可空>","motion":"<≤12字动作:如 转头看你/后退半步/微微一笑>","emotion":"<一个情绪词>"}`;
     const resp = await callLlm({ messages: [{ role: "system", content: sys }, { role: "user", content: `${touch}` }], temperature: 0.9, max_tokens: 120 });
+    await paidMediaBillLlm(req, "touch", resp);   // 这条 resp 拿得到, 直接用它的 ok/provider
     const m = String(resp.content || "").match(/\{[\s\S]*\}/); const j = m ? JSON.parse(m[0]) : {};
     const line = String(j.line || "").slice(0, 40);
     const spoken = line ? await ifilmSpeakTimed(line, character, 0.3, ifilmVoiceForSpeaker(c, character)).catch(() => null) : null;
+    await paidMediaBillTts(req, "touch", line, spoken);
     return res.json({ ok: true, character, line, motion: String(j.motion || "").slice(0, 24), emotion: String(j.emotion || "").slice(0, 12), voice_url: spoken?.voice_url || null });
   } catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
@@ -3497,7 +4005,8 @@ app.post("/api/ifilm/:id/touch", express.json({ limit: "2kb" }), async (req, res
 /* CSSOS_WAVE_1478 — ② 多线程并行: 协调地播种 N 条平行线程(同一宇宙不同视角/支线),
  * 前端为每条线程在一块环绕银幕上各跑独立 /next session(各自 seed/beats/thread)。
  * 线程互不相同、各自现写, 但最终都坠入【同一个结局集】(可落不同结局)。 */
-async function proposeIFilmThreads(c: IFilmConstitution, count: number): Promise<Array<{ id: string; name: string; premise: string; focus: string; seed: number; angle_degrees: number }>> {
+// W1807 llm_ok: 失败时下面返回的是「线程1/线程2…」的本地占位, 没调 LLM, 不计费。
+async function proposeIFilmThreads(c: IFilmConstitution, count: number): Promise<{ threads: Array<{ id: string; name: string; premise: string; focus: string; seed: number; angle_degrees: number }>; llm_ok: boolean }> {
   const n = Math.max(1, Math.min(count || 3, 6));
   const angles = [0, -62, 62, -124, 124, 186];
   const sys = [
@@ -3512,35 +4021,39 @@ async function proposeIFilmThreads(c: IFilmConstitution, count: number): Promise
     const resp = await callLlm({ messages: [{ role: "system", content: sys }, { role: "user", content: `开 ${n} 条线程` }], temperature: 1.0, max_tokens: 600 });
     const m = String(resp.content || "").match(/\[[\s\S]*\]/);
     const arr: any[] = m ? JSON.parse(m[0]) : [];
-    return Array.from({ length: n }, (_, i) => ({
+    return { llm_ok: !!resp.ok, threads: Array.from({ length: n }, (_, i) => ({
       id: `t${i + 1}`,
       name: String(arr[i]?.name || `线程${i + 1}`).slice(0, 16),
       premise: String(arr[i]?.premise || "").slice(0, 60),
       focus: String(arr[i]?.focus || c.characters[0]?.name || "").slice(0, 24),
       seed: (i + 1) * 9173 + (c.title.length * 31),
       angle_degrees: angles[i] ?? (i * 60),
-    }));
+    })) };
   } catch {
-    return Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, name: `线程${i + 1}`, premise: "", focus: c.characters[0]?.name || "", seed: (i + 1) * 9173, angle_degrees: angles[i] ?? i * 60 }));
+    return { llm_ok: false, threads: Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, name: `线程${i + 1}`, premise: "", focus: c.characters[0]?.name || "", seed: (i + 1) * 9173, angle_degrees: angles[i] ?? i * 60 })) };
   }
 }
 
 // visionOS 进场调一次: 拿 N 条线程的播种(名/切入点/聚焦角色/seed/环绕角度)→ 摆 N 块银幕,
 //   每块跑独立 /next session(用该线程 seed + 把 premise 塞进首个 beats 摘要)。
 app.post("/api/ifilm/:id/threads", express.json({ limit: "2kb" }), async (req, res) => {
+  const g = await paidMediaGuard(req, res, "threads"); if (!g) return;
   const b = (req.body && typeof req.body === "object") ? (req.body as any) : {};
   try {
-    const c = await loadIFilmConstitution(String(req.params.id || ""));
-    const threads = await proposeIFilmThreads(c, Number(b.count) || 3);
-    return res.json({ ok: true, threads });
+    const c = await loadIFilmConstitution(String(req.params.id || ""), req);
+    const tr = await proposeIFilmThreads(c, Number(b.count) || 3);
+    await paidMediaBillLlm(req, "threads", { ok: tr.llm_ok });
+    return res.json({ ok: true, threads: tr.threads });
   } catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
 
 // 生成式导演: 每个转场/交互点调一次, 现写下一 beat。visionOS 自己持有 session 状态逐次回传。
 app.post("/api/ifilm/:id/next", express.json({ limit: "8kb" }), async (req, res) => {
+  const g = await paidMediaGuard(req, res, "next"); if (!g) return;
+  const spender = g.internal ? "internal" : g.userId;
   const b = (req.body && typeof req.body === "object") ? (req.body as any) : {};
   try {
-    const c = await loadIFilmConstitution(String(req.params.id || ""));
+    const c = await loadIFilmConstitution(String(req.params.id || ""), req);
     const s: IFilmSession = {
       beats: Array.isArray(b.beats) ? b.beats.slice(-8).map((x: any) => String(x).slice(0, 120)) : [],
       step: Math.max(0, Math.min(Number(b.step) || 0, 99)),
@@ -3548,13 +4061,17 @@ app.post("/api/ifilm/:id/next", express.json({ limit: "8kb" }), async (req, res)
       seed: Number(b.seed) || ((String(req.params.id).length * 7 + (Number(b.step) || 0) * 131) % 100000),
     };
     const out = await directIFilmNext(c, s, { gaze: b.gaze, gesture: b.gesture, utterance: b.utterance });
+    await paidMediaBillLlm(req, "next", { ok: out.llm_ok });
     // W1476/1479/1481 — 让 beat 可表演: 角色用【绑定的专属音色】说出台词 + 逐字情绪字幕。
     const spoken = await ifilmSpeakTimed(out.beat.line, out.beat.speaker, out.tension, ifilmVoiceForSpeaker(c, out.beat.speaker)).catch(() => null);
+    await paidMediaBillTts(req, "next", out.beat.line, spoken);
     // W1477 — 顺手点火 beat 视频备料(不阻塞; 前端拿 beat_video.video_url 轮询 /beat-video 到 ready)。
-    const beat_video = await ensureBeatVideo(out.beat.video_prompt).catch(() => ({ status: "skip" as const }));
+    // 视频那份钱由 ensureBeatVideo 自己预检+实扣(点火型), 不在这里算。
+    const beat_video = await ensureBeatVideo(out.beat.video_prompt, spender).catch(() => ({ status: "skip" as const }));
     // 回传更新后的 session(visionOS 下次带回)。
     const nextBeats = [...s.beats, out.beat.synopsis].slice(-8);
-    return res.json({ ok: true, ...out, voice_url: spoken?.voice_url || null, subtitle: spoken?.subtitle || null,
+    const { llm_ok: _llmOk, ...pub } = out;   // 同 /direct: 计费内部状态不进对外契约
+    return res.json({ ok: true, ...pub, voice_url: spoken?.voice_url || null, subtitle: spoken?.subtitle || null,
       beat_video, session: { beats: nextBeats, step: s.step + 1, tension: out.tension, seed: s.seed } });
   } catch (e) { return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
 });
@@ -11166,6 +11683,55 @@ function costForCreateWork(workType: string): number {
   return CSSOS_AGENT_COSTS.create_work_other;
 }
 
+/* CSSOS_WAVE_1808 20260810 — Jing: 退款原语。
+ *
+ * 之前 W1807 的退款借用了 creditUserBalance —— 那是【充值】用的, 会把退款计进
+ * lifetime_earned, 于是"预扣 60¢ 又退回 60¢"在账面上留下 +60 的"赚到"和 -60 的"花掉",
+ * 两个终身累计值都被凭空垫高。用户看不见, 但任何按 lifetime_* 做的分析(ARPU、人均消耗、
+ * 退款率)都会被污染, 且失败越多污染越大。
+ *
+ * 退款的正确语义是【把那次扣款撤销】, 不是【收到一笔钱】: 余额加回去, 同时把
+ * lifetime_spent 减回去(用 GREATEST(...,0) 兜住历史脏数据, 绝不让累计值变负),
+ * lifetime_earned 一动不动。credit_events 里照旧留一条正 delta 审计行。 */
+async function refundCredits(userId: string, amount: number, reason: string, payload: any = {}): Promise<{ ok: boolean; balance: number; error?: string }> {
+  const amt = Math.max(0, Math.round(Number(amount) || 0));
+  if (amt <= 0) return { ok: true, balance: await getCreditBalance(userId) };
+  try {
+    return await withClient(async (client) => {
+      await client.query("BEGIN");
+      try {
+        await client.query(
+          `INSERT INTO user_credits (user_id, balance, lifetime_spent, updated_at)
+           VALUES ($1::uuid, 0, 0, now())
+           ON CONFLICT (user_id) DO NOTHING`,
+          [userId],
+        );
+        const u = await client.query<{ balance: string }>(
+          `UPDATE user_credits
+              SET balance = balance + $2,
+                  lifetime_spent = GREATEST(lifetime_spent - $2, 0),
+                  updated_at = now()
+            WHERE user_id = $1::uuid
+            RETURNING balance`,
+          [userId, amt],
+        );
+        await client.query(
+          `INSERT INTO credit_events (user_id, delta, reason, payload)
+           VALUES ($1::uuid, $2, $3, $4::jsonb)`,
+          [userId, amt, reason, JSON.stringify(payload)],
+        );
+        await client.query("COMMIT");
+        return { ok: true, balance: Number(u.rows[0]?.balance || 0) };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      }
+    });
+  } catch (err) {
+    return { ok: false, balance: 0, error: (err as Error)?.message || "refund_failed" };
+  }
+}
+
 // CSSOS_WAVE_218 20260517 — Jing: real-dollar billing on MV PIPELINE.
 // Every paid stage charges the user the EXACT cents the third-party
 // engine billed us (computed by estimateEngineCostCents and already
@@ -11190,13 +11756,20 @@ function fmtUsd(cents: number): string {
   return `$${(c / 100).toFixed(2)}`;
 }
 
-// Pre-flight gate. Returns null when ok-to-proceed, or a 402-payload
-// when the user cannot afford the ceiling. Staff exempt via balance
-// lookup short-circuit (we skip the gate for staff so they never see
-// the 402 even if their cents balance is 0).
+/* Pre-flight gate. Returns null when ok-to-proceed, or a 402-payload
+ * when the user cannot afford the ceiling. Staff exempt via balance
+ * lookup short-circuit (we skip the gate for staff so they never see
+ * the 402 even if their cents balance is 0).
+ *
+ * W1808 — ceilingOverride: video 阶段的实扣现在【随时长线性增长】(seedance 10¢/s), 而
+ * MV_STAGE_CEILING_CENTS.video 是个常数 150¢ —— 超过 15s 的片段, 实扣就会高过当初放行它的
+ * 天花板, 预检等于没关住门。调用方传入按本次请求时长算出的天花板即可修正。
+ * 常数保持不动: 它被 GET /api/mv/stage-rates 整体枚举成公开响应, 改值等于悄悄改一个已发布
+ * 的 API 契约(那个端点报的是"典型一次运行的上限", 仍以常数为准)。 */
 async function mvStagePreflight(
   req: any,
   stage: MvStageKey,
+  ceilingOverride?: number,
 ): Promise<{ ok: true } | { ok: false; status: 402; body: any }> {
   const userId = (req.session as any)?.user_id;
   if (!userId) {
@@ -11207,7 +11780,8 @@ async function mvStagePreflight(
     const email = String((req.session as any)?.email || "").toLowerCase();
     if (email && isCssosAdminEmail(email)) return { ok: true };
   } catch {}
-  const ceiling = MV_STAGE_CEILING_CENTS[stage];
+  // 取常数与本次实际估算的较大者 —— 永不低于原来的门槛, 只在长片段时抬高。
+  const ceiling = Math.max(MV_STAGE_CEILING_CENTS[stage], Math.round(Number(ceilingOverride) || 0));
   const balance = await getCreditBalance(userId);
   if (balance < ceiling) {
     return {
@@ -15766,7 +16340,12 @@ app.post("/api/mv/video", express.json({ limit: "64kb" }), async (req, res) => {
   if (!userId) return res.status(401).json({ ok: false, error: "sign_in_required" });
   // CSSOS_WAVE_218 — real-dollar pre-flight before any vendor call.
   {
-    const pf = await mvStagePreflight(req, "video");
+    /* W1808 — 天花板随本次请求的时长走。video 实扣现在是 ¢/秒 的线性量, 固定 150¢ 的常数
+     * 只护得住 ≤8s 的片段; 更长的片段会先被放行、再被扣到高于放行门槛的钱。
+     * 用 veo(18¢/s, 默认引擎序里最贵的一档)算, 因为天花板要覆盖最坏情况, 而不是最常见情况。
+     * 与常数取 max, 所以默认时长下门槛一分不变, 只有长片段才抬高。 */
+    const _pfDur = Number((req.body as any)?.duration_secs || (req.body as any)?.duration || 5) || 5;
+    const pf = await mvStagePreflight(req, "video", estimateEngineCostCents("video", "veo", _pfDur));
     if (!pf.ok) return res.status(pf.status).json(pf.body);
   }
   if (!CSSOS_INTERNAL_TOKEN) {
@@ -15931,7 +16510,11 @@ app.post("/api/mv/video", express.json({ limit: "64kb" }), async (req, res) => {
         prefer_model: userPreferredModelMap(req as any, "video"),
         ...(imageUrl ? { image_url: imageUrl } : {}),
       });
-      const __videoCostCents = estimateEngineCostCents("video", tierVid?.provider, Number((req.body as any)?.duration_secs) || 10);
+      /* W1808 — 必须用【真正送去渲染的那个时长】(duration, 上面 `duration_secs || duration || 5`),
+       * 不能再用 `req.body.duration_secs || 10`。客户端不传时长时, 渲染按 5s 跑而计费按 10s 算,
+       * 二者从来就对不上; 只是在 W1801 之前 video 是 floor+8 的固定 12¢, 时长根本没进公式, 所以
+       * 这个错口径一直看不见。改成 10¢/s 之后它立刻变成【默认时长的每一次渲染都多收一倍】。 */
+      const __videoCostCents = estimateEngineCostCents("video", tierVid?.provider, duration);
       // CSSOS_WAVE_218 — real-dollar debit on actual vendor cost.
       if (tierVid && tierVid.ok && (tierVid.video_url || tierVid.poll_url)) { await chargeMvStageActual(userId, "video", __videoCostCents, tierVid?.provider, _videoPipelineRunId); }
       recordEngineCall(tierVid?.provider || "video-router", Date.now() - __videoT0, __videoCostCents, !!(tierVid && tierVid.ok && (tierVid.video_url || tierVid.poll_url)));
@@ -16947,6 +17530,17 @@ function estimateEngineCostCents(
     if (p === "minimax")   return Math.max(10, Math.round((secs / 10) * 25));
     if (p === "pika")      return Math.max(10, Math.round((secs / 10) * 25));
     if (p === "replicate") return Math.max(8,  Math.round((secs / 10) * 15));
+    // W1801 — 补上【真正在跑的两个引擎】。之前 seedance/veo 都命中不到具名分支, 落 floor+8=12¢
+    //   平摊, 与真实单价差 5 倍以上, 且完全不随时长变化(6s 和 60s 一个价)。
+    //   单价取自本仓 estimateWorkCost 的档位表(line ~11931, 我方售价 ≈ kie 成本 × 1.3):
+    //     旗舰 seedance-2  售 13¢/s → kie 成本 ≈ 10¢/s
+    //     电影级 veo        售 24¢/s → kie 成本 ≈ 18¢/s
+    //   本函数按【厂商真实账单】计价(见 CLAUDE.md 钱包宪法: 扣的是厂商billing的精确分), 故用成本列。
+    //   注意口径: callVideoGen 只回 provider 不回 model, 分不出 seedance-2 / seedance-2-fast /
+    //   1.5, 这里按默认 SEEDANCE_MODEL(=bytedance/seedance-2, 最贵那档)保守计。若将来把
+    //   SEEDANCE_MODEL 换到 fast/1.5 档, 要么让 callVideoGen 回传 model, 要么这里同步下调。
+    if (p === "seedance") return Math.max(10, Math.round(secs * 10));
+    if (p === "veo" || p === "veo3") return Math.max(18, Math.round(secs * 18));
     return floor + 8;
   }
   if (s === "subtitle") return floor; // mostly local processing
@@ -31261,7 +31855,7 @@ app.post("/api/anniversary/run-now", async (req, res) => {
   // Migration in /tmp/reassign-system-works.sql already retargeted the
   // 610 historical seed works; this constant keeps future cron output
   // pointed at the same identity. Don't change without owner sign-off.
-  const SYSTEM_ADMIN_USER_ID = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+  const SYSTEM_ADMIN_USER_ID = CSSOS_SYSTEM_ACCOUNT_ID;
   const summary = await runDailyAnniversaryAutoMv(SYSTEM_ADMIN_USER_ID);
   return res.json({ ok: true, data: summary });
 });
@@ -31588,7 +32182,7 @@ app.post("/api/festivals/run-now", async (req, res) => {
   if (userR.rows[0]?.role !== "admin") {
     return res.status(403).json({ ok: false, error: "admin_only" });
   }
-  const SYSTEM_ADMIN_USER_ID = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+  const SYSTEM_ADMIN_USER_ID = CSSOS_SYSTEM_ACCOUNT_ID;
   const summary = await runDailyFestivalAutoMv(SYSTEM_ADMIN_USER_ID);
   return res.json({ ok: true, data: summary });
 });
@@ -31605,7 +32199,7 @@ app.post("/api/festivals/run-now", async (req, res) => {
  *   1. Nightly cron at 05:00 UTC scans for system_origin IN
  *      ('system_anniversary','system_festival') with NULL cover_image.
  *   2. Budget gate: env CSSOS_SYSTEM_MEDIA_DAILY_BUDGET_CENTS (default
- *      500 = $5/day). Stop processing once today's spend exceeds it.
+ *      1500 = $15/day; W1810). Stop processing once today's spend exceeds it.
  *   3. For each work: call free→cheap LLM tier for full lyrics (using
  *      callLlm), then free→cheap image tier for cover (callImageGen).
  *   4. Music + video are deferred — they're expensive ($1–$5 per asset
@@ -31618,19 +32212,117 @@ app.post("/api/festivals/run-now", async (req, res) => {
  * gets to it.
  * ═══════════════════════════════════════════════════════════════════ */
 
+/* CSSOS_WAVE_1810 20260810 — Jing: 500 → 1500 ($5 → $15/天)。
+ *
+ * 两件事同时发生, 所以这个数必须动:
+ *  ① W1801 把 video 从固定 12¢ 改成按秒真实计价(seedance 10¢/s), 一次 full 回填里的 5 秒
+ *     视频从 12¢ 变成 50¢(veo 兜底 90¢)。整份 full 作品(词+封面+曲+视频)从 ~30¢ 变成
+ *     ~$0.5–1.1 —— 与本函数下方注释里"full caps at ~$1/work"的原始设计意图终于对上了。
+ *  ② W1810 修好了记账错位, 这个上限【第一次真正生效】(此前 systemMediaSpentTodayCents 恒返回
+ *     0, 按需 full 回填完全不设防)。
+ *
+ * 所以 $15 同时是【放宽】和【收紧】: 相对旧的名义 $5 是放宽(否则一天只够 ~5 份 full, 而按
+ * 旧的错误计价同样的钱够 ~16 份, 吞吐会无故腰斩); 相对"实际上无上限"的现状是大幅收紧。
+ * 夜间 lite 批次一轮 50 份 × ~6¢ ≈ $3, 仍然一轮跑得完。
+ * 真实厂商支出并没有变 —— 变的只是我们终于量准了, 并且真的开始拦。 */
 const SYSTEM_MEDIA_DAILY_BUDGET_CENTS = Math.max(
   0,
-  parseInt(process.env.CSSOS_SYSTEM_MEDIA_DAILY_BUDGET_CENTS || "500", 10) || 500,
+  parseInt(process.env.CSSOS_SYSTEM_MEDIA_DAILY_BUDGET_CENTS || "1500", 10) || 1500,
 );
+
+/* 系统媒体当日总支出(分) —— 一个池子。
+ *
+ * CSSOS_WAVE_1810: 改读 credit_events 的当日账, 不再读那两张 log 表 —— 它们的 cost_cents 因为
+ * run_date / created_at 的三重错位实际恒为 0(详见 backfillSystemWorkMedia 第 5 步), 这个函数
+ * 因此一直返回 0, 日预算形同虚设。不再把 log 表加进来是为了避免【当天生成的作品】被记两次;
+ * log 的 cost_cents 保留作 /admin/system-mvs 的按次归属, 不再承担日预算职责。
+ *
+ * CSSOS_WAVE_1811 (Jing:「合成一个池子」): 同时算上【媒体回填】和【音频回填】两条线。
+ * 之前两个批次共用同一个常数当上限, 却各花各的、互不知情 —— 名义 $15/天, 实际最多能花 $30,
+ * 而且谁也不知道另一半花了多少。它们烧的是同一个 KIE 账户, 就该扣同一个池子。
+ * 05:00 媒体先跑、05:30 音频后跑, 所以顺序上天然是"先到先得, 后到的花剩下的"。 */
+const SYSTEM_MEDIA_SPEND_REASONS = ["system_media_backfill", "system_audio_backfill"] as const;
+
+/* ── CSSOS_WAVE_1813 20260810 — 日预算池: 先占后花 ──────────────────────────
+ *
+ * W1810/W1811 把池子算准了、也让它真的生效了, 但门仍然是【事前检查】: 先问"今天花超了没",
+ * 没超就放行, 然后这一次调用可以任意超出。两个后果:
+ *
+ *  ① 单次溢出。一份 full 回填 ~$1, 在 cap 前一分钱放行, 实际能冲到 cap+$1。
+ *  ② 更糟的一处在音频批次: 它是【先调厂商、再判断够不够】——
+ *        const tier = await callMusicGen(...)   // 厂商已经收钱
+ *        if (cost > budgetLeft) { skipped++; continue; }   // 才判断
+ *     `continue` 同时跳过了写库和记账。于是钱花了、音频丢了、账本还不知道 —— 下一个候选
+ *     看到的 budgetLeft 没变, 接着再犯。一批 50 个能连着犯 50 次, 花掉的全不入账。
+ *
+ * 改成: 干活【之前】按最坏成本从池子里占住(原子条件插入, 占不到就不干), 干完按真实成本
+ * 把没用掉的部分还回池子。
+ *
+ * 崩溃方向是安全的: 占了之后崩掉, 那份额度就在池子里挂到当天结束 —— 我们【少花】而不是
+ * 多花。这与钱包那边正好相反(那边挂住的是用户的钱, 所以必须有清扫器退回), 这边挂住的只是
+ * 我们自己今天的预算, 明天自动重置, 不需要兜底机制。 */
+/* 各动作的最坏成本(占位额度)。取"最贵的那个 provider"而不是常见值 —— 天花板宁高勿低,
+ * 多占的部分结算时会原样还回池子, 而低估会让门形同虚设。 */
+const SYSTEM_MEDIA_CEILING_CENTS = {
+  // 词(LLM 最坏 ~6¢) + 封面(图最坏 5¢), 留一点余量
+  lite: 12,
+  // lite + 曲(music 最坏 10¢) + 视频(veo 5s = 90¢, 见 W1801 的 video 分支)
+  full: 112,
+} as const;
+// 音频批次: callMusicGen 各 provider 最坏 10¢(suno)。
+const SYSTEM_AUDIO_CEILING_CENTS = 10;
+
+/* 从今日池子原子地占住 ceiling 分。占到返回 true, 池子不够返回 false。
+ *
+ * 用【单条 INSERT ... SELECT ... WHERE】而不是"先查再插": 先查再插在两个进程之间必然漏,
+ * 而这条语句把"够不够"和"占住"合成一次数据库往返。
+ * 诚实说明残留窗口: 子查询不加锁, 理论上两条并发插入仍可能都看到旧的合计而都通过。对一个
+ * 每天一次 cron + 偶尔 admin 手点的 $15 池子, 这个残留风险可以忽略; 真要根除得对当日账目
+ * 加咨询锁(pg_advisory_xact_lock), 那是超出本波的复杂度。 */
+async function systemPoolReserve(reason: string, ceilingCents: number, payload: Record<string, any>): Promise<boolean> {
+  const need = Math.max(0, Math.round(Number(ceilingCents) || 0));
+  if (need <= 0) return true;
+  try {
+    const r = await withClient((c) => c.query(
+      `INSERT INTO system_spend_ledger (reason, delta_cents, payload)
+       SELECT $1, $2, $3::jsonb
+        WHERE (SELECT coalesce(-sum(delta_cents), 0) FROM system_spend_ledger
+                WHERE reason = ANY($4::text[]) AND created_at::date = current_date) + $5 <= $6`,
+      [reason, -need, JSON.stringify({ ...payload, part: "reserve" }),
+       SYSTEM_MEDIA_SPEND_REASONS as unknown as string[], need, SYSTEM_MEDIA_DAILY_BUDGET_CENTS],
+    ));
+    return ((r as any).rowCount || 0) > 0;
+  } catch (e) {
+    // 池子记账不可用 → 保守地不放行(fail-closed, 同钱包)。
+    console.error(`[system-pool] reserve failed reason=${reason}`, (e as Error)?.message);
+    return false;
+  }
+}
+
+/* 结算: 把 ceiling 里没花掉的部分还回池子(actual > ceiling 时补占)。 */
+async function systemPoolSettle(reason: string, ceilingCents: number, actualCents: number, payload: Record<string, any>): Promise<void> {
+  const back = Math.round(Number(ceilingCents) || 0) - Math.round(Number(actualCents) || 0);
+  if (back === 0) return;
+  try {
+    await withClient((c) => c.query(
+      `INSERT INTO system_spend_ledger (reason, delta_cents, payload) VALUES ($1, $2, $3::jsonb)`,
+      [reason, back, JSON.stringify({ ...payload, part: "settle", actual_cents: actualCents })],
+    ));
+  } catch (e) {
+    // 还不回去 = 今天少花一点, 不影响正确性(明天重置), 记一笔就够。
+    console.warn(`[system-pool] settle failed reason=${reason} back=${back}`, (e as Error)?.message);
+  }
+}
 
 async function systemMediaSpentTodayCents(): Promise<number> {
   try {
     const r = await withClient((c) =>
       c.query<{ total: string | null }>(
-        `SELECT (
-            (SELECT coalesce(sum(cost_cents),0) FROM system_anniversary_log WHERE created_at::date = current_date)
-          + (SELECT coalesce(sum(cost_cents),0) FROM system_festival_log    WHERE created_at::date = current_date)
-         ) AS total`,
+        `SELECT coalesce(-sum(delta_cents), 0) AS total
+           FROM system_spend_ledger
+          WHERE reason = ANY($1::text[])
+            AND created_at::date = current_date`,
+        [SYSTEM_MEDIA_SPEND_REASONS as unknown as string[]],
       ),
     );
     return Number(r.rows[0]?.total || 0);
@@ -31660,6 +32352,15 @@ async function backfillSystemWorkMedia(
   }
   if (!work) return { ok: false, cost_cents: 0, level, error: "not_found" };
   if (!work.system_origin) return { ok: false, cost_cents: 0, level, error: "not_a_system_work" };
+
+  /* W1813 — 干活之前先从今日池子占住这一档的最坏成本。占不到就直接不干, 一分钱不烧。
+   * 这取代了原来"调用方先 check spent >= cap"的事前检查: 那种检查放行之后, 这一次调用
+   * 想花多少花多少(一份 full ~$1), 而且并发的两次都能同时通过。
+   * 注意下面每一个 return 出口都必须 systemPoolSettle —— 占了不还, 池子会白白缩水。 */
+  const poolCeiling = SYSTEM_MEDIA_CEILING_CENTS[level];
+  if (!(await systemPoolReserve("system_media_backfill", poolCeiling, { work_id: workId, level }))) {
+    return { ok: false, cost_cents: 0, level, error: "daily_budget_exhausted" };
+  }
 
   let costCents = 0;
   let fullLyrics: string | null = null;
@@ -31751,7 +32452,7 @@ async function backfillSystemWorkMedia(
       if (img && img.ok) {
         coverUrl = img.image_url
           ? img.image_url
-          : (img.image_b64 ? persistBase64Cover(img.image_b64, "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb") : null);
+          : (img.image_b64 ? persistBase64Cover(img.image_b64, CSSOS_SYSTEM_ACCOUNT_ID) : null);
         if (coverUrl) {
           const coverCost = (typeof estimateEngineCostCents === "function")
             ? estimateEngineCostCents("cover", img.provider)
@@ -31826,11 +32527,29 @@ async function backfillSystemWorkMedia(
         ),
       );
     } catch (err) {
+      // W1813 — 这条出口也要还池子: 素材已经生成(钱花了 costCents), 只是没写进库。
+      await systemPoolSettle("system_media_backfill", poolCeiling, costCents, { work_id: workId, level, exit: "persist_failed" });
       return { ok: false, cost_cents: costCents, level, error: "persist_failed: " + ((err as Error)?.message || String(err)) };
     }
   }
 
-  // 5) Update the originating log row's cost_cents (anniversary or festival).
+  /* 5) 记账。两笔, 各司其职 —— 别再合成一笔:
+   *
+   * (a) 原始 log 行的 cost_cents: 给 /admin/system-mvs 那张"某次生成花了多少"的表用。
+   *     注意这里【故意保留】run_date = current_date 的限定: 它是"这次生成的成本"归属, 只有
+   *     当天生成的作品才对得上号。
+   *
+   * (b) CSSOS_WAVE_1810 — 按【花钱那一天】记的日账。这是本次修的洞:
+   *     日预算 systemMediaSpentTodayCents() 读的是那两张 log 表, 但
+   *       · log 行在【作品生成那天】插入, cost_cents 初值 0;
+   *       · 回填在【之后的某一天】跑, 上面 (a) 的 UPDATE 带 run_date = current_date,
+   *         对老作品匹配 0 行 —— 而回填候选查询恰恰只挑老作品(没封面/歌词不合格的存量);
+   *       · 就算写进去了, 汇总查询又按 created_at::date = current_date 过滤, 老行也不算。
+   *     三重错位叠加的结果: 那两张表的 cost_cents 实际上【恒为 0】, 日预算从来没有真正生效过。
+   *     按需 full 回填(admin, 每次 ~$1)因此是完全不设防的。
+   *     修法: 按【花钱那一天】另记一笔日账, 汇总改读它。
+   *     (W1814 起这笔日账落在 system_spend_ledger, 不再挤在用户的 credit_events 里 ——
+   *      平台运营开销不是用户信用事件, 见迁移 115 的说明。) */
   try {
     await withClient((c) =>
       c.query(
@@ -31847,6 +32566,10 @@ async function backfillSystemWorkMedia(
       ),
     );
   } catch (_) {}
+  /* W1813 — (b) 从 W1810 的"事后记一笔"改成"结算预占": 池子在开工前已经按最坏值扣过了,
+   * 这里只把没花掉的部分还回去。这样池子在【整个渲染期间】都是被占住的, 并发的第二个调用
+   * 看到的是"已经被占", 而不是"还没花" —— 事前检查漏的就是这段时间差。 */
+  await systemPoolSettle("system_media_backfill", poolCeiling, costCents, { work_id: workId, level });
 
   return { ok: !!(fullLyrics || coverUrl || audioUrl || videoUrl), cost_cents: costCents, level };
 }
@@ -31899,6 +32622,12 @@ async function runSystemMediaBackfillBatch(): Promise<{
     summary.processed += 1;
     try {
       const r = await backfillSystemWorkMedia(c.id);
+      /* W1813 — 预算判定的权威已经下沉到 backfillSystemWorkMedia 里的原子预占。
+       * 这里的 budgetLeft 只是本轮的展示用计数; 真正拦人的是那边占不到额度时回的这个错。 */
+      if (r.error === "daily_budget_exhausted") {
+        console.log("[system-media] 日预算池已占满, 停止本轮");
+        break;
+      }
       summary.spent_cents += r.cost_cents;
       budgetLeft = Math.max(0, budgetLeft - r.cost_cents);
       if (r.ok) summary.ok += 1; else summary.failed += 1;
@@ -31919,21 +32648,34 @@ async function runSystemMediaBackfillBatch(): Promise<{
  * (free→cheap→paid tier sweep — Mubert/HF/fal free tiers reset daily
  * and are tried first; Suno is the paid last resort).
  *
- * Budget: capped at SYSTEM_MEDIA_DAILY_BUDGET_CENTS ($5/day default)
- * of ACTUAL audio spend per run. Free-tier generations cost 0¢ and
- * don't count — so on a good day the whole batch can be free. Run
- * daily; ~609 works clear in ≤ 12 days even if every day hits the cap.
+ * Budget (W1811): SYSTEM_MEDIA_DAILY_BUDGET_CENTS ($15/day default) is a
+ * SHARED daily pool with the media backfill — this batch starts from what's
+ * left of today, not from a fresh cap. Free-tier generations cost 0¢ and
+ * don't count, so on a good day the whole batch is free and consumes nothing
+ * from the pool. Run daily; ~609 works clear in ≤ 12 days even if every day
+ * hits the cap.
  *
- * Spend is tracked in-process per run (the cron fires once/day) plus
- * a credit_events audit row per paid generation. */
+ * Spend is tracked in-process per run AND as a credit_events audit row per
+ * paid generation — the latter is what makes the shared pool work across
+ * batches and across repeat runs on the same day. */
 async function runSystemAudioBackfillBatch(maxBudgetCents?: number): Promise<{
   processed: number; ok: number; failed: number; skipped: number; spent_cents: number; budget_left_cents: number;
 }> {
   const summary = { processed: 0, ok: 0, failed: 0, skipped: 0, spent_cents: 0, budget_left_cents: 0 };
   if (!DATABASE_URL) return summary;
   const cap = Math.max(0, maxBudgetCents != null ? maxBudgetCents : SYSTEM_MEDIA_DAILY_BUDGET_CENTS);
-  let budgetLeft = cap;
+  /* CSSOS_WAVE_1811 (Jing:「合成一个池子」) — 从【今天还剩多少】起算, 不再每轮从 cap 满血开始。
+   * 原来这里是 `let budgetLeft = cap`: 媒体回填先花掉的钱本批次完全看不见, 于是同一个 $15 常数
+   * 被两条线各用一次(名义 $15/天、实际可达 $30), 而且同一天里本批次被手动多跑几次, 每次都能
+   * 再领一份满额。改成扣掉当日已花(含媒体线), 上限才真的是"每天一共这么多"。
+   * 显式传 maxBudgetCents 的调用方(ops 临时压额)同样按剩余量裁剪, 只会更保守, 不会更松。 */
+  const spentToday = await systemMediaSpentTodayCents();
+  let budgetLeft = Math.max(0, cap - spentToday);
   summary.budget_left_cents = budgetLeft;
+  if (budgetLeft <= 0) {
+    console.log(`[system-audio] budget exhausted (spent=${spentToday} cap=${cap}) — shared pool with system-media`);
+    return summary;
+  }
 
   // CSSOS_WAVE_203 20260516 — Jing: 分块从源头降低触顶概率.
   // Before: LIMIT 200, serial loop, no yield, no memory check. Each
@@ -31993,6 +32735,17 @@ async function runSystemAudioBackfillBatch(maxBudgetCents?: number): Promise<{
       const moodHint = /缅怀|memoriam|挽|逝|忌/.test(String(w.style || "") + String(w.title || ""))
         ? "solemn, reflective, slow"
         : "uplifting, cinematic, melodic";
+      /* W1813 — 先占后花。这里原本是【先 callMusicGen、再判断 cost > budgetLeft】,
+       * 判断为真时 `continue` 同时跳过写库和记账 —— 厂商的钱已经花了, 音频丢了, 账本还不知道,
+       * 于是下一个候选看到的 budgetLeft 没变, 一批 50 个能连着犯 50 次。
+       * 现在按最坏单价先占住; 占不到就【根本不调厂商】, 直接结束这一轮。 */
+      if (!(await systemPoolReserve("system_audio_backfill", SYSTEM_AUDIO_CEILING_CENTS, { work_id: w.id }))) {
+        summary.skipped += (candidates.length - summary.processed) + 1;
+        console.log(`[system-audio] 日预算池已占满, 停止本轮(未调用厂商)`);
+        break;
+      }
+      let poolActual = 0;   // 本次真实成本, 在 finally 里结算(免费引擎 = 0, 额度原样还回)
+      try {
       const tier = await callMusicGen({
         prompt: [w.style, moodHint, "instrumental, no vocals"]
           .filter(Boolean).join(", "),
@@ -32012,13 +32765,14 @@ async function runSystemAudioBackfillBatch(maxBudgetCents?: number): Promise<{
       }
       if (!audioUrl) {
         summary.failed += 1;
-        continue;
+        continue;   // 没出音频 → poolActual 保持 0, finally 把额度原样还回池子
       }
       const cost = (typeof estimateEngineCostCents === "function")
         ? estimateEngineCostCents("music", tier.provider, 60)
         : 0;
-      // Stop if this paid generation would blow the cap (free = 0¢, always allowed).
-      if (cost > 0 && cost > budgetLeft) { summary.skipped += 1; continue; }
+      /* W1813 — 原来这里是"cost > budgetLeft 就 continue", 那是【花完钱才后悔】: 音频丢弃 +
+       * 不记账。现在额度在调厂商之前就占住了, 走到这一步就一定付得起, 直接落库即可。 */
+      poolActual = cost;
       await withClient((c) =>
         c.query(
           `UPDATE user_works SET preview_audio_url = $2, updated_at = now()
@@ -32029,20 +32783,19 @@ async function runSystemAudioBackfillBatch(maxBudgetCents?: number): Promise<{
       if (cost > 0) {
         budgetLeft = Math.max(0, budgetLeft - cost);
         summary.spent_cents += cost;
-        try {
-          await withClient((c) =>
-            c.query(
-              `INSERT INTO credit_events (user_id, delta, reason, payload)
-               VALUES ('ff6d32ab-fc93-4971-9c28-9b9f8c195cbb'::uuid, $1, 'system_audio_backfill', $2::jsonb)`,
-              [-cost, JSON.stringify({ work_id: w.id, provider: tier.provider })],
-            ),
-          );
-        } catch (_) {}
       }
       summary.ok += 1;
     } catch (err) {
       summary.failed += 1;
       console.warn(`[system-audio] backfill threw for ${w.id}:`, (err as Error)?.message || err);
+    } finally {
+      /* 结算这一份的预占: 免费引擎 poolActual=0 → 额度全额还回池子(免费生成本就不该占预算);
+       * 付费则只留下真实成本。异常路径同样走到这里, 不会把额度漏在池子外面。 */
+      await systemPoolSettle("system_audio_backfill", SYSTEM_AUDIO_CEILING_CENTS, poolActual, { work_id: w.id });
+    }
+    } catch (errOuter) {
+      summary.failed += 1;
+      console.warn(`[system-audio] iteration failed for ${w.id}:`, (errOuter as Error)?.message || errOuter);
     }
     // CSSOS_WAVE_203 — yield to the event loop between iterations so
     // gc can claim per-iteration buffers (Suno b64, persistBase64Audio
@@ -32349,7 +33102,7 @@ app.post("/api/system-mvs/seed-historical", async (req, res) => {
     return res.status(403).json({ ok: false, error: "admin_only" });
   }
   const days = Math.max(1, Math.min(1825, parseInt(String(req.query.days || "365"), 10) || 365));
-  const SYSTEM_ADMIN_USER_ID = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+  const SYSTEM_ADMIN_USER_ID = CSSOS_SYSTEM_ACCOUNT_ID;
   const total = {
     days_processed: 0,
     anniversary: { queued: 0, skipped: 0, failed: 0 },
@@ -32393,13 +33146,14 @@ app.post("/api/system-media/backfill-one", express.json({ limit: "1kb" }), async
     );
     effectiveLevel = userR.rows[0]?.role === "admin" ? "full" : "lite";
   }
-  // Budget gate also applies to on-demand calls (don't let a busy day
-  // make this an unbounded spend lever).
-  const spent = await systemMediaSpentTodayCents();
-  if (spent >= SYSTEM_MEDIA_DAILY_BUDGET_CENTS) {
-    return res.status(429).json({ ok: false, error: "daily_budget_exhausted", spent_cents: spent });
-  }
+  /* W1813 — 预算门下沉到 backfillSystemWorkMedia 的原子预占里, 这里不再自己先查一次。
+   * 原来的 `spent >= cap → 429` 是【事前检查】: 放行之后这一次调用想花多少花多少(一份 full
+   * ~$1), 而且并发的两次都能同时通过。现在是"占得到才干", 占不到就把那边的错映射成 429。 */
   const r = await backfillSystemWorkMedia(workId, effectiveLevel);
+  if (r.error === "daily_budget_exhausted") {
+    const spent = await systemMediaSpentTodayCents();
+    return res.status(429).json({ ok: false, error: "daily_budget_exhausted", spent_cents: spent, cap_cents: SYSTEM_MEDIA_DAILY_BUDGET_CENTS });
+  }
   return res.json({ ok: r.ok, cost_cents: r.cost_cents, level: r.level, error: r.error });
 });
 
@@ -38696,7 +39450,7 @@ app.post("/api/admin/epic-render/:workId", express.json({ limit: "16kb" }), asyn
  * 返回 workId; 之后调 /api/admin/epic-render/<id> 出 Epic 音频 + /api/admin/resubtitle 出情绪字幕。
  *   curl -X POST "$API/api/admin/create-civ-flagship" -H "x-admin-token: $T" -H 'content-type: application/json' \
  *        -d '{"civ":"北欧维京","lang":"non","title":"…","theme":"…","style":"epic Norse …"}' */
-const CSSOS_FLAGSHIP_OWNER = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb"; // 现有旗舰归属账户(Jing)
+const CSSOS_FLAGSHIP_OWNER = CSSOS_SYSTEM_ACCOUNT_ID; // 现有旗舰归属账户(Jing)
 /* CSSOS_WAVE_785 — civ 旗舰封面: 其它图像引擎都余额耗尽/限流, 只有 nanobanana(kie, Jing 有额度)能出。
  * ⚠️ 坑: kie nanobanana 不接受 output_format 参数(报 "not within allowed options")→ 绝不传 output_format。
  * prefer nanobanana 直奔有额度的引擎; 返回 url(临时 aiquickdraw)→ rehost 稳定; 或 b64 → persist。失败返回 ""。 */
@@ -42612,7 +43366,7 @@ async function runHeadlessPipeline(
    *     the batch.
    * Fires at 06:00 UTC (after the media/backup crons). */
   if (DATABASE_URL) {
-    const HARD_PURGE_CURATOR_ID = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+    const HARD_PURGE_CURATOR_ID = CSSOS_SYSTEM_ACCOUNT_ID;
     const HARD_PURGE_GRACE_DAYS = 30;
     const HARD_PURGE_BATCH_LIMIT = 50;
     const ONE_DAY_MS_HP = 24 * 60 * 60 * 1000;
@@ -60352,7 +61106,7 @@ async function start() {
    *   system_origin = 'system_anniversary' (price-lock guard reads this)
    */
   if (DATABASE_URL) {
-    const SYSTEM_ADMIN_USER_ID = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+    const SYSTEM_ADMIN_USER_ID = CSSOS_SYSTEM_ACCOUNT_ID;
     const anniversaryTick = async () => {
       try {
         const summary = await runDailyAnniversaryAutoMv(SYSTEM_ADMIN_USER_ID);
@@ -60391,7 +61145,7 @@ async function start() {
    * Daily festival auto-MV cron at 04:05 UTC (5 min after anniversary).
    * Same idempotency / ownership model. See runDailyFestivalAutoMv. */
   if (DATABASE_URL) {
-    const SYSTEM_ADMIN_USER_ID_FEST = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+    const SYSTEM_ADMIN_USER_ID_FEST = CSSOS_SYSTEM_ACCOUNT_ID;
     const festivalTick = async () => {
       try {
         const summary = await runDailyFestivalAutoMv(SYSTEM_ADMIN_USER_ID_FEST);
@@ -60419,7 +61173,7 @@ async function start() {
    * for system_origin works landed by the anniversary/festival workers.
    * Budget-gated via CSSOS_SYSTEM_MEDIA_DAILY_BUDGET_CENTS.
    * CSSOS_WAVE_835 20260616 — Jing「夜里偷油鼠必杀,资金缺乏」: this cron burns
-   * up to $5/day of KIE (cover/music/video) at 05:00 UTC regardless of whether
+   * up to $15/day of KIE (cover/music/video) at 05:00 UTC regardless of whether
    * anyone is online — the classic overnight oil-thief. Budget-cap ≠ off. Now
    * gated OFF by default; flip CSSOS_SYSTEM_MEDIA_CRON_ENABLED=1 to resume when
    * funds allow. */
@@ -60450,11 +61204,11 @@ async function start() {
    * cron at 05:30 UTC (30 min after the lyrics+cover lite cron). Walks
    * works that have a 京典 lyric + cover but no audio, generates audio
    * via the free→cheap→paid music tier sweep, capped at
-   * CSSOS_SYSTEM_MEDIA_DAILY_BUDGET_CENTS ($5/day) of ACTUAL paid spend.
+   * CSSOS_SYSTEM_MEDIA_DAILY_BUDGET_CENTS ($15/day) of ACTUAL paid spend.
    * Free-tier (Mubert/HF/fal) generations are 0¢ and uncapped, so most
    * days clear a chunk for free; ~609 works finish in ≤ 12 days.
    * CSSOS_WAVE_835 20260616 — Jing「夜里偷油鼠必杀」: tier sweep CAN escalate to
-   * paid Suno up to $5/day at 05:30 UTC with nobody online. Gated OFF by default
+   * paid Suno up to $15/day at 05:30 UTC with nobody online. Gated OFF by default
    * (shares CSSOS_SYSTEM_MEDIA_CRON_ENABLED with the lyrics+cover backfill). */
   if (DATABASE_URL && process.env.CSSOS_SYSTEM_MEDIA_CRON_ENABLED === "1") {
     const audioBackfillTick = async () => {
@@ -61004,6 +61758,16 @@ async function start() {
     // 让任何入口(含 Rust)生成的成品都能进 For-You。开机跑一次 + 每 10 分钟自愈。
     try { startForYouVisibilityReconcileLoop(); } catch (err) {
       console.warn("[foryou-reconcile] failed to start loop:", err);
+    }
+    /* CSSOS_WAVE_1812 — 付费媒体滞留预扣清扫。开机 45s 后跑一次(这一次最要紧: 如果上一次
+     * 是崩溃/部署导致的重启, 滞留的预扣就在库里等着), 之后每 10 分钟一轮。
+     * 起始延迟比 for-you 那条长, 是为了让迁移(114 建表)先落地。 */
+    try {
+      setTimeout(() => { void sweepStalePaidMediaReservations(); }, 45_000);
+      setInterval(() => { void sweepStalePaidMediaReservations(); }, 10 * 60 * 1000);
+      console.log(`[paid-media-sweep] armed (boot+45s, then 10m; stale=${PAID_MEDIA_RESERVATION_STALE_MIN}m)`);
+    } catch (err) {
+      console.warn("[paid-media-sweep] failed to arm:", err);
     }
     // Tier-fallback sanity log — surfaces misconfigured order at boot.
     const fmt = (ps: string[]) => ps.map((p) => `${p}(${providerTier(p)})`).join(" → ");

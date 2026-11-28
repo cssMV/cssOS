@@ -332,8 +332,11 @@ enum CSSBackend {
     }
 
     // MARK: - W1549 Slice 3 — 互动多线程电影(ifilm)客户端
-    // 只读/公开(ifilm 端点无鉴权); /next 会触发生成(LLM 写 beat + TTS 声音 + seedance 视频备料),
-    // 故播放屏用「▶ 开拍」显式起头, 用户按了才开始花钱(尊重「先不开拍」)。
+    // W1801 起 ifilm 端点【需要登录会话】(每次新参数都是真实厂商付费调用, 之前零鉴权被白嫖)。
+    // URLSession.shared 会自动带上 HTTPCookieStorage 里的 cssos_session; 未登录会拿到 401
+    // sign_in_required, 刷太快拿 429 RATE_LIMITED。
+    // /next 会触发生成(LLM 写 beat + TTS 声音 + seedance 视频备料), 故播放屏用「▶ 开拍」
+    // 显式起头, 用户按了才开始花钱(尊重「先不开拍」)。
 
     struct IFilmSession: Codable {
         var beats: [String]; var step: Int; var tension: Double; var seed: Int

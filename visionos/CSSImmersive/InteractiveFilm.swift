@@ -1,5 +1,7 @@
 // CSSOS_WAVE_1483 — M1: 3D 多线程互动电影 visionOS 客户端(自包含, 零侵入锁定的 GateSpace)。
 // 后端基座: /api/ifilm/:id/{constitution,next,touch,avatar,threads,beat-video}(见 IFILM_3D_SPEC.md)。
+// W1801: 这些端点【需要登录会话】(每次新参数=一次真实厂商付费调用)。URLSession.shared 自动带
+// cssos_session cookie; 未登录 → 401 sign_in_required, 刷太快 → 429 RATE_LIMITED。
 // 哲学: 后端出逻辑+素材, 这里纯表演。用户像"神"有限参与, 改不了结局(铁律在后端护栏)。
 import SwiftUI
 import RealityKit

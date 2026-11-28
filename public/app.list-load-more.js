@@ -72,12 +72,29 @@
     var io = null;
 
     /* 列表整刷会把哨兵之后的兄弟节点换掉,也可能连哨兵一起带走(容器被整刷时)。
-     * 每次要用之前确认它还在容器里、且仍是最后一个孩子。 */
+     * 每次要用之前确认它还在容器里、且仍是最后一个孩子。
+     *
+     * 两种容器结构都要照顾:
+     *   · 容器 > 内层列表(For You / 我的作品 / 搜索): 内层 innerHTML 整刷冲不到哨兵;
+     *   · 内容直接挂在滚动容器上(引擎选择器 paintKiePage 整刷 innerHTML、
+     *     作品选择弹窗 pl.appendChild): 哨兵会被冲掉或被新行顶到中间。
+     * IntersectionObserver 盯的是【元素】不是位置, 所以把同一个节点挂回去即可,
+     * 不需要重新 observe。 */
     function ensureAttached() {
       if (sentinel.parentNode !== scrollEl || scrollEl.lastChild !== sentinel) {
         try { scrollEl.appendChild(sentinel); } catch (_e) { return false; }
       }
       return true;
+    }
+
+    /* 哨兵被整刷掉后要【立刻】挂回去, 不能等下一次 scroll —— 否则整刷到下一次滚动
+     * 之间哨兵是游离的, 这段时间内到达底部不会被发现。
+     * 自己 appendChild 也会再触发一次本回调, 但那次 ensureAttached 条件不成立,
+     * 所以最多多跑一轮, 不会自激。 */
+    var mo = null;
+    if (typeof MutationObserver !== "undefined") {
+      mo = new MutationObserver(function () { ensureAttached(); });
+      try { mo.observe(scrollEl, { childList: true }); } catch (_e) { mo = null; }
     }
 
     /* 「补满视口」的连补次数上限。一页补不满一屏时才会连补, 正常只需 1-3 次。
@@ -123,7 +140,18 @@
         function (entries) {
           for (var i = 0; i < entries.length; i++) {
             var e = entries[i];
-            if (!e.isIntersecting) { armed = true; continue; }  // 离开视口 → 开闸
+            if (!e.isIntersecting) {
+              /* 离开视口 → 开闸, 但只认【位置已 settle】时的离开。
+               *
+               * 有一类容器(作品选择弹窗 pl.appendChild / 引擎列表整刷)把新行直接插在
+               * 滚动容器上, 新行会落到哨兵【之后】, 哨兵一瞬间变成"列表中间"→ IO 报一次
+               * 离开 → 误以为用户滚开了 → 开闸 → 同一次滑动里多加载几批。实测这种结构下
+               * 新逻辑一次滑动跑了 3 次(旧写法只有 1 次), 比不改还糟。
+               * 判据: 哨兵只有仍是容器最后一个孩子时, 它的"离开"才是真的离开。 */
+              if (sentinel.parentNode === scrollEl && scrollEl.lastChild === sentinel) armed = true;
+              else ensureAttached();
+              continue;
+            }
             fire();
           }
         },
@@ -163,6 +191,7 @@
       rearm: function () { armed = true; },
       destroy: function () {
         try { if (io) io.disconnect(); } catch (_e) {}
+        try { if (mo) mo.disconnect(); } catch (_e) {}
         try { sentinel.remove(); } catch (_e) {}
         scrollEl[key] = null;
       },

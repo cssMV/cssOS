@@ -70,6 +70,27 @@
     }
     paintKiePage(listEl);
   }
+  /* CSSOS_WAVE_2394 20261128 — Jing「必须达到页面底部某个触发点, 才能触发加载动作」
+   *
+   * 三个引擎列表(创作面板 / 注入版 / 单阶段弹窗)原本各有一份同样的 scroll 处理器:
+   *     if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 40) { ...放 10 条 }
+   * 判的是位置不是到达, 且【无节流】—— 停在底部 40px 内时每个 scroll 事件都再放一批。
+   * 这里收成一个函数, 统一走平台的触底哨兵(app.list-load-more.js)。
+   *
+   * 注意 paintKiePage 会整刷 listEl.innerHTML, 哨兵会被冲掉 —— 模块内的
+   * MutationObserver 会立刻把它挂回去, 所以这里不用管。
+   * W775 那个「点击加载更多」按钮保留不动: 外层还有内容时滚动用不上, 按钮是兜底。 */
+  function kieBindLoadMore(listEl, initial) {
+    if (typeof globalThis.cssosBindLoadMoreSentinel !== "function") return;
+    globalThis.cssosBindLoadMoreSentinel(listEl, function () {
+      var rows = listEl.__rows || [];
+      var shown = listEl.__shown || initial || PAGE;
+      if (shown >= rows.length) return;        // 到头 → 不动, 内容不变高 → 补满链收敛
+      listEl.__shown = shown + PAGE;
+      paintKiePage(listEl);
+    }, { key: "kie", margin: 0 });
+  }
+
   function paintKiePage(listEl) {
     var stageKey = listEl.__stage;
     var rows = listEl.__rows || [];
@@ -185,13 +206,11 @@
     var listEl = wrap.querySelector(".cssmv-kie-list");
     var curStage = null;
     searchEl.addEventListener("input", function () { if (curStage) renderKieList(listEl, curStage, searchEl.value); });
-    // CSSOS_WAVE_772 — 上滑(接近底部)加载多 10 条。
-    listEl.addEventListener("scroll", function () {
-      if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 40) {
-        var rows = listEl.__rows || [];
-        if ((listEl.__shown || PAGE) < rows.length) { listEl.__shown = (listEl.__shown || PAGE) + PAGE; paintKiePage(listEl); }
-      }
-    }, { passive: true });
+    /* CSSOS_WAVE_2394 20261128 — 触底才加载(原 W772 上滑加载 10 条)。
+     * 原写法在 scroll 里判位置 `>= scrollHeight - 40` 且无节流, 停在底部 40px 内
+     * 时每个 scroll 事件都再放 10 条。换成哨兵: 进入视口才放一批并上闸。
+     * 行数到头时 __shown 不再增长 = 内容不变高, 模块的补满视口链自动收敛。 */
+    kieBindLoadMore(listEl, PAGE);
     // CSSOS_WAVE_772 — 标签显示实时家数(歌词 45 / 封面图 72 / 音乐 24 / 视频 179),从 live kie 目录拉。
     loadKie().then(function () {
       ordered.forEach(function (k) {
@@ -267,11 +286,7 @@
       b.addEventListener("click", function () { show(b.getAttribute("data-stage-filter")); });
     });
     searchEl.addEventListener("input", function () { if (curStage) { renderKieList(listEl, curStage, searchEl.value); listEl.__shown = INIT; paintKiePage(listEl); } });
-    listEl.addEventListener("scroll", function () {
-      if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 40) {
-        var rows = listEl.__rows || []; if ((listEl.__shown || INIT) < rows.length) { listEl.__shown = (listEl.__shown || INIT) + PAGE; paintKiePage(listEl); }
-      }
-    }, { passive: true });
+    kieBindLoadMore(listEl, INIT);   // W2394 — 触底才加载, 见 kieBindLoadMore
     loadKie().then(function () {
       stages.forEach(function (k) {
         var n = (((kieCache || {}).stages || {})[k] || []).length; if (!n) return;
@@ -406,11 +421,7 @@
     var searchEl = pop.querySelector(".cssmv-kie-search");
     var listEl = pop.querySelector(".cssmv-kie-list");
     searchEl.addEventListener("input", function () { renderKieList(listEl, stageKey, searchEl.value); });
-    listEl.addEventListener("scroll", function () {
-      if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 40) {
-        var rows = listEl.__rows || []; if ((listEl.__shown || PAGE) < rows.length) { listEl.__shown = (listEl.__shown || PAGE) + PAGE; paintKiePage(listEl); }
-      }
-    }, { passive: true });
+    kieBindLoadMore(listEl, PAGE);   // W2394 — 触底才加载, 见 kieBindLoadMore
     // 点选某模型 → 回填行显示 + 关闭(setSelection 由 renderKieList 内部已广播)。
     listEl.addEventListener("click", function (e) {
       var card = e.target && e.target.closest ? e.target.closest(".cssmv-kie-card") : null;

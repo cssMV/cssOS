@@ -340,9 +340,19 @@
         _deb = setTimeout(function () { embedSearch(_pl, v); }, 150);
       });
     }
-    if (_pl) _pl.addEventListener("scroll", function () {
-      if (_pl.scrollTop + _pl.clientHeight >= _pl.scrollHeight - 60) embedMaybeLoadMore(_pl);
-    }, { passive: true });
+    /* CSSOS_WAVE_2394 20261128 — 触底才加载。原写法在 scroll 里判位置
+     * `>= scrollHeight - 60` 且【无节流】, 停在底部 60px 内时每个 scroll 事件都调
+     * 一次 embedMaybeLoadMore —— 一次滑动能连放好几批。换成平台的触底哨兵:
+     * 进入视口才放一批并上闸, 要等新内容把哨兵顶出视口才会再放。
+     *
+     * 这个列表把行【直接】 appendChild 到滚动容器 _pl 上(不是内层列表), 整刷时还会
+     * _pl.innerHTML = "" —— 哨兵会被冲掉或被新行顶到中间, 模块内的 MutationObserver
+     * 会立刻把它挂回末尾。W1197 的 embedAutofill(没撑出滚动条就续批)保留不动,
+     * 它和模块的"补满视口"是同一个意思, 各自在自己那层生效, 不冲突。 */
+    if (_pl && typeof globalThis.cssosBindLoadMoreSentinel === "function") {
+      globalThis.cssosBindLoadMoreSentinel(_pl, function () { embedMaybeLoadMore(_pl); },
+        { key: "embedpick", margin: 0 });
+    }
     pick.addEventListener("click", function (e) { if (e.target === pick) pick.remove(); });
     (globalThis.cssosMountInCinema || function (el) { (document.fullscreenElement || document.body).appendChild(el); })(pick);
     // CSSOS_WAVE_1197 — 统一靠右轨定位(顶对齐右轨/高到 Next up 之上/不遮右轨), 和评论框一致。

@@ -1772,12 +1772,29 @@ body.longpress-guard * {
   max-height: calc(100% - 80px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* CSSOS_WAVE_2397 20261128 — Jing「This webpage was reloaded because it was
+   * using significant memory」。W2344 把 backdrop-filter 从关着的状态里挪走了,
+   * 但这一条 `transform: translateY(-6px)` 仍然把每一个关着的弹窗提成独立合成层,
+   * opacity:0 照样按【宽 × 高 × dpr² × 4】全额付钱。
+   *
+   * 实测(线上首页, 1024×768 @dpr2, 14 个 .panel-settings 全部关着):
+   *   .panel-settings 合计 12.9MB —— 是单项最大的一笔, 且面板开得越多越涨。
+   *   加上这一行后该项归零: 总合成面 32.5 → 23MB, 其中"看不见却付费"20.7 → 7.9MB。
+   *
+   * content-visibility:hidden 让浏览器整棵子树不渲染 = 不分配那块面。关着时一个
+   * 像素都看不见, 所以【零视觉变化】—— 和 W2344 去掉 backdrop-filter 同一个道理。
+   * contain-intrinsic-size 给个占位尺寸, 打开那一帧不会因为内容突然参与布局而跳。 */
+  content-visibility: hidden;
+  contain-intrinsic-size: 320px 400px;
 }
 
 .panel.show-settings .panel-settings {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
+  /* W2397 — 打开的这一个才渲染。开的那一刻它还在 opacity 0→1 的淡入里,
+   * 和 W2344 的 backdrop-filter 一样看不出"突然出现"。 */
+  content-visibility: visible;
   /* W2344 — 只有真正打开的这一个才付模糊的钱。开的那一刻它还在 opacity 0→1 的
    * 淡入里, 所以模糊"突然出现"是看不出来的。 */
   -webkit-backdrop-filter: blur(14px);

@@ -2345,8 +2345,12 @@
     <script src="app.takes.js?v=20261105-w2269-preepic-take2"></script>
     <script src="app.mv-language-pill.js?v=20260925-w2199-activehead"></script>
     <script src="app.up-next-strip.js?v=20260925-w2188-nodupgate"></script>
+    <!-- CSSOS_WAVE_2394 — 全平台列表触底加载的唯一真源(哨兵 + IntersectionObserver).
+         必须排在 watch-search / market-commerce / works-center 之前: 那三处在
+         绑定时按 typeof 检查 cssosBindLoadMoreSentinel, 先加载才绑得上。 -->
+    <script src="app.list-load-more.js?v=20261128-w2394"></script>
     <!-- CSSOS_WAVE_286 — App 端 watch 顶部纯搜索框(异步检索+无限滚动+点击进队列). -->
-    <script src="app.watch-search.js?v=20261123-w2378-edge8"></script>
+    <script src="app.watch-search.js?v=20261128-w2394"></script>
     <!-- CSSOS_WAVE_294 — 可复用苹果风浮层搜索: 自动接管 [data-search-float="swipe"]
          的搜索壳(Works Center 等), 下滑显示/上滑隐藏. -->
     <script src="app.floating-search.js?v=20260521-w294-floatsearch"></script>
@@ -2479,7 +2483,7 @@
     <script src="app.pill-bar.js?v=20260925-w2192-multiactive"></script>
     <!-- CSSOS_WAVE_576 20260531 — Jing — 通用【左凹向激活】兜底(宪法 :has 在 iOS 被剥, 左凹失效). -->
     <script src="app.pill-left-concave.js?v=20260602-w588h-rightmost"></script>
-    <script src="app.market-commerce.js?v=20260827-w1987"></script>
+    <script src="app.market-commerce.js?v=20261128-w2394"></script>
     <!-- CSSOS_WAVE_220A 20260519 — Jing: title edit/refine button was
          implemented but never loaded. Wiring it in now. -->
     <script src="app.title-edit-refine.js?v=20260603-w588w-selfheal"></script>
@@ -2497,7 +2501,7 @@
     <script src="app.language-catalog.js?v=20260606-w665"></script>
     <script src="app.language-panel.js?v=20260606-w665"></script>
     <script src="app.login-panel.js?v=20261029-w2259-auth-ready"></script>
-    <script src="app.works-center.js?v=20260922-w2145-preepic"></script>
+    <script src="app.works-center.js?v=20261128-w2394"></script>
     <!-- CSSOS_WAVE_546 20260531 — Jing — 作品中心: 标注未完成草稿 + 继续合成/编辑补救. -->
     <script src="app.draft-rescue-badge.js?v=20260531-w551-resume-api"></script>
     <script src="app.api-billing.js?v=20261029-w2259-auth-ready"></script>

@@ -1185,13 +1185,6 @@ function ensureWorksInfinitePaging() {
   if (worksAutoPagingBound || !(worksPanel instanceof HTMLElement)) return;
   const body = worksPanel.querySelector(".works-body");
   if (!(body instanceof HTMLElement)) return;
-  // CSSOS_PHASE2_NO_REFETCH_ON_SCROLL 20260504 — coalesce scroll-driven
-  // load-more bursts. tryLoadMore was firing on every threshold cross
-  // (≥1 per scroll event); with limit=500 that meant 500-row refetches
-  // and full thumbnail re-hydration on every flick. Now: debounce to
-  // 150ms, skip when already at end, never re-fetch (paging is purely
-  // a re-slice of the already-loaded collection).
-  let scrollDebounce = null;
   const tryLoadMore = () => {
     // CSSOS_PHASE2_PROGRESSIVE_LOAD 20260505 — Jing
     // Two cases on scroll-to-bottom:
@@ -1203,8 +1196,8 @@ function ensureWorksInfinitePaging() {
     if (have > worksVisibleCount) {
       const remaining = have - worksVisibleCount;
       worksVisibleCount += Math.min(WORKS_PAGE_SIZE, remaining);
-      void loadMyWorksModule({ resetVisible: false });
-      return;
+      // W2394 — 返回 Promise, 让哨兵等这一页真渲染完再决定要不要开闸。
+      return loadMyWorksModule({ resetVisible: false });
     }
     // We've already shown everything we have locally. If the last
     // fetch returned exactly what was requested, the server probably
@@ -1221,21 +1214,25 @@ function ensureWorksInfinitePaging() {
     if (have >= lastFetched) {
       globalThis.__cssosWorksFetchLimit = Math.min(1000, lastFetched + 30);
       worksVisibleCount += WORKS_PAGE_SIZE;
-      void loadMyWorksModule({ resetVisible: false, force: true });
+      return loadMyWorksModule({ resetVisible: false, force: true });
     }
   };
-  body.addEventListener(
-    "scroll",
-    () => {
-      const threshold = 120;
-      if (body.scrollTop + body.clientHeight < body.scrollHeight - threshold) return;
-      if (scrollDebounce) return;
-      scrollDebounce = setTimeout(() => {
-        scrollDebounce = null;
-        tryLoadMore();
-      }, 150);
-    },
-    { passive: true }
-  );
-  worksAutoPagingBound = true;
+  /* CSSOS_WAVE_2394 20261128 — Jing「必须达到页面底部某个触发点, 才能触发加载动作」
+   *
+   * 原写法在 scroll 里判【位置】: `scrollTop + clientHeight < scrollHeight - 120`
+   * 不成立就加载。判的是"在不在底部附近"而不是"刚到达底部" → 用户停在底部 120px
+   * 内时每个 scroll 事件都再加载一次(往上滚也算); 而这个 .works-body 实测只有
+   * 179px 高, 120px 阈值等于 67% 视口, 几乎一滚就命中 = 「滚一下加载 10 条」。
+   *
+   * 上面 W211 ROLLBACK 那段注释记的正是同一类事故的另一面: 「初始 10 条刚够一屏
+   * 就触发, limit 一路 60→90→…→1000, 每步整刷」。那次只回滚了判据里的 limit 闸,
+   * 没动"位置成立就加载"这个根 —— 所以这次把触发机制整段换掉。
+   *
+   * 新写法 = 哨兵 + IntersectionObserver(app.list-load-more.js):
+   * 进入视口才加载一次并上闸, 必须等新内容把哨兵顶出视口、或用户再次向下滚,
+   * 才会再加载。margin 给 0 = 真正到底才触发。 */
+  if (typeof globalThis.cssosBindLoadMoreSentinel === "function") {
+    globalThis.cssosBindLoadMoreSentinel(body, tryLoadMore, { key: "works", margin: 0 });
+    worksAutoPagingBound = true;
+  }
 }

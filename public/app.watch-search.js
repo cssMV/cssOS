@@ -404,9 +404,21 @@
         } catch (_e) { try { results.style.display = "none"; } catch (_e2) {} }
       }, 180);
     });
-    results.addEventListener("scroll", function () {
-      if (results.scrollTop + results.clientHeight >= results.scrollHeight - 90) loadMore();
-    });
+    /* CSSOS_WAVE_2394 20261128 — Jing「必须达到页面底部某个触发点, 才能触发加载动作」
+     *
+     * 原写法是三处里最糙的一处 —— 在 scroll 里判位置且【连节流都没有】:
+     *     if (results.scrollTop + results.clientHeight >= results.scrollHeight - 90) loadMore();
+     * 一次滑动会产生几十个 scroll 事件, 只要停在底部 90px 内, 每一个都调 loadMore()。
+     * state.loading 只能保证不并发, 一页落地立刻又被下一个 scroll 事件接着拉 →
+     * 停在底部就连环加载, 这就是「滚一下就加载 10 条」。
+     *
+     * 换成哨兵 + IntersectionObserver(app.list-load-more.js): 进入视口才加载一次
+     * 并上闸, 必须等新内容把哨兵顶出视口、或用户再次向下滚才会再加载。
+     * 没有 IntersectionObserver 的老 Safari 由该模块内部兜底, 语义相同。 */
+    if (typeof globalThis.cssosBindLoadMoreSentinel === "function") {
+      globalThis.cssosBindLoadMoreSentinel(results, function () { return loadMore(); },
+        { key: "watchsearch", margin: 0 });
+    }
 
     // ── CSSOS_WAVE_296 20260521 — Jing: "顶部头像/搜索框/退出键 和底部 Dock,
     // 显示同时显示, 隐藏同时隐藏, 不要一前一后". 影院模式下统一交给 index.html
@@ -540,14 +552,15 @@
   function loadMore() {
     // W423 — infinite scroll works for BOTH browse(empty) and search(non-empty).
     if (state.loading || state.exhausted) return;
-    fetchPage(false);
+    // W2394 — 把 Promise 透出去, 让触底哨兵等这一页真落地再决定要不要开闸。
+    return fetchPage(false);
   }
 
   function fetchPage(first) {
     if (state.loading) return;
     state.loading = true;
     var url = "/api/works/market?q=" + encodeURIComponent(state.q) + "&limit=" + PAGE + "&offset=" + state.offset;
-    fetch(url, { credentials: "include" })
+    return fetch(url, { credentials: "include" })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         var works = (j && ((j.data && j.data.works) || j.works)) || [];

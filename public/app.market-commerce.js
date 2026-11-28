@@ -2036,31 +2036,29 @@ function ensureForyouInfinitePaging() {
     return;
   const body = foryouPanel.querySelector(".panel-body");
   if (!(body instanceof HTMLElement)) return;
-  // CSSOS_PHASE2_NO_REFETCH_ON_SCROLL 20260504 — same fix as Works
-  // Center: debounce scroll-driven load-more so rapid flicks don't
-  // pile up dozens of re-renders + thumbnail re-hydrations in 1s.
-  let scrollDebounce = null;
   const tryLoadMore = () => {
     // W353 — true offset pagination: fetch the next page from the server.
     // No more re-fetching from offset 0 with a growing limit.
     if (publicMarketState.exhausted || publicMarketState.loading) return;
-    void loadMoreMarketWorks();
+    // W2394 — 返回 Promise, 让哨兵等这一页真落地再决定要不要开闸。
+    return loadMoreMarketWorks();
   };
-  body.addEventListener(
-    "scroll",
-    () => {
-      const threshold = 120;
-      if (body.scrollTop + body.clientHeight < body.scrollHeight - threshold)
-        return;
-      if (scrollDebounce) return;
-      scrollDebounce = setTimeout(() => {
-        scrollDebounce = null;
-        tryLoadMore();
-      }, 150);
-    },
-    { passive: true },
-  );
-  foryouMarketAutoPagingBound = true;
+  /* CSSOS_WAVE_2394 20261128 — Jing「必须达到页面底部某个触发点, 才能触发加载动作」
+   *
+   * 原写法在 scroll 里判【位置】: `scrollTop + clientHeight < scrollHeight - 120`
+   * 不成立就加载。它判的是"在不在底部附近"而不是"刚到达底部" → 用户停在底部
+   * 120px 内时每个 scroll 事件都再加载一次(往上滚也算); 而这个面板体实测只有
+   * 179px 高, 120px 阈值等于 67% 视口, 几乎一滚就命中 = 「滚一下加载 10 条」。
+   * 原 CSSOS_PHASE2_NO_REFETCH_ON_SCROLL 那个 150ms 节流只是把连发摊开,
+   * 没有改掉"位置成立就加载"这件事, 所以这里整段换掉而不是调阈值。
+   *
+   * 新写法 = 哨兵 + IntersectionObserver(app.list-load-more.js):
+   * 进入视口才加载一次并上闸, 必须等新内容把哨兵顶出视口、或用户再次向下滚,
+   * 才会再加载。margin 给 0 = 真正到底才触发。 */
+  if (typeof globalThis.cssosBindLoadMoreSentinel === "function") {
+    globalThis.cssosBindLoadMoreSentinel(body, tryLoadMore, { key: "foryou", margin: 0 });
+    foryouMarketAutoPagingBound = true;
+  }
 }
 
 function buildMarketCardsMarkup(works = []) {

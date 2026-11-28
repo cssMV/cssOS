@@ -52,6 +52,43 @@ build_and_restart() {
   '
 }
 
+# CSSOS_WAVE_2396 20261128 — Jing「/og/share.png 满屏 404」的根治闸。
+#
+# 事故经过: public/og/share.png 被 .gitignore 的 *.png 挡在仓库外, 只存在于本机,
+# 靠本脚本 rsync 到服务器。而本脚本的落点是 ${REMOTE_STATIC} = /srv/cssos/current/public,
+# 也就是【当前 release 目录】—— 它绕过了 /srv/cssos/repo。
+# GitHub Action 的 deploy-release.sh 则是从【仓库】rsync 出一个【全新 release】再翻
+# current 软链, 于是本脚本送上去的那份当场作废。一次 push main = 这类文件全灭,
+# 实测当天 /og/share.png 吃了 3369 次 404。
+#
+# 两条部署路径的内容来源不同, 这是结构性的。与其让它们互相覆盖, 不如规定:
+#   【public/ 下不允许存在被 gitignore 的资产】—— 要上线就得进 git。
+# 进了 git, 两条路径都带得上它, 谁也丢不了。同目录的 og/pin.jpg 早就是
+# `git add -f` 强加进来的, 这就是本仓库的既定做法。
+#
+# 逃生口: ALLOW_UNTRACKED_PUBLIC=1 跳过本闸(急着发版时用), 但那次送上去的
+# gitignore 文件【下一次 push main 仍会消失】—— 这不是修好了, 只是推迟。
+check_public_untracked() {
+  local offenders
+  offenders="$(git -C "${REPO_ROOT}" ls-files --others --ignored --exclude-standard -- public/ 2>/dev/null || true)"
+  [[ -z "${offenders}" ]] && return 0
+  if [[ "${ALLOW_UNTRACKED_PUBLIC:-0}" == "1" ]]; then
+    say "WARNING: public/ 下有被 gitignore 的资产, 已按 ALLOW_UNTRACKED_PUBLIC=1 放行:"
+    printf '  %s\n' ${offenders}
+    say "WARNING: 这些文件在下一次 push main 后会从线上消失(见 W2396 注释)。"
+    return 0
+  fi
+  say "ERROR: public/ 下存在被 .gitignore 挡住的资产 —— 它们上线后会被下一次"
+  say "       push main 触发的 release 重建抹掉(W2396 的 /og/share.png 事故):"
+  printf '  %s\n' ${offenders}
+  say ""
+  say "  修法(推荐): 强制入库, 让两条部署路径都带得上它"
+  say "    git add -f ${offenders//$'\n'/ }"
+  say ""
+  say "  仅本次跳过(文件下次 push main 仍会消失): ALLOW_UNTRACKED_PUBLIC=1 $0"
+  exit 1
+}
+
 sync_public() {
   # CSSOS_WAVE_503 20260530 — Jing: 防止部署快照堆满磁盘(曾累积 31×2.5G=75G → 盘满)。
   #   1) 快照排除大运行时目录(artifacts/uploads/works/secure — 它们本就不部署);
@@ -144,6 +181,7 @@ else
 fi
 
 if [[ "${SKIP_PUBLIC:-0}" != "1" ]]; then
+  check_public_untracked   # W2396 — 先查再发, 别把注定会消失的文件送上线
   sync_public
 else
   say "SKIP_PUBLIC=1"

@@ -191,12 +191,41 @@
         descendants: r.el.getElementsByTagName("*").length,
       }));
       const top = list[0];
+      const topEl = (kept.length ? kept[0] : rows[0]).el;
+      /* CSSOS_WAVE_2393 — 容器名只回答了「在哪」, 回答不了「是什么在涨」。
+       *
+       * 2026-11-28 实测现场: dom_hotspot 把容器点名为
+       *   #foryou-market-list>div.works-list-results (15902 后代 / 全页 19021 = 84%),
+       * 其中单个 div.work-cover 里有 1094 个 span、2189 个后代 —— 正常只该有 4 个。
+       * 但【谁在往里塞】查不出来: 游客态那个列表不渲染, 复现不了; grep 也没找到写入点。
+       *
+       * 所以再往深一层: 把热点容器里的后代按 "TAG.首个class" 计数, 取前 6。
+       * 下一份现场报告会直接写出是哪一类节点在堆 —— 这正是 W1837 加 dom_hotspot
+       * 那一次用过的招, 今天的容器名就是它给出来的。
+       *
+       * 只取 class 名, 不取任何 textContent —— 卡片里有用户内容, 不能进遥测。 */
+      const kinds = (function () {
+        try {
+          const m = Object.create(null);
+          const all = topEl.getElementsByTagName("*");
+          const n = Math.min(all.length, 20000);   // 封顶: 别在 2 万节点的页面上空转
+          for (let i = 0; i < n; i++) {
+            const e = all[i];
+            let c = "";
+            try { c = String(e.getAttribute("class") || "").trim().split(/\s+/)[0] || ""; } catch (_e2) {}
+            const k = (e.tagName + (c ? "." + c : "")).slice(0, 48);
+            m[k] = (m[k] || 0) + 1;
+          }
+          return Object.keys(m).sort((x, y) => m[y] - m[x]).slice(0, 6).map((k) => k + ":" + m[k]);
+        } catch (_e) { return null; }
+      })();
       return {
         sel: top.sel,
         descendants: top.descendants,
         span: top.span,
         strong: kept.length ? kept[0].el.getElementsByTagName("strong").length : 0,
         a: kept.length ? kept[0].el.getElementsByTagName("a").length : 0,
+        kinds,
         top3: list,
       };
     } catch (_) { return null; }

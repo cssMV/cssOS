@@ -14993,6 +14993,14 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
               span: safeInt((b.dom_hotspot as any).span, 500000),
               strong: safeInt((b.dom_hotspot as any).strong, 500000),
               a: safeInt((b.dom_hotspot as any).a, 500000),
+              /* CSSOS_WAVE_2393 — kinds = 热点容器里「TAG.首个class:个数」前 6 名,
+               * 回答「是什么在涨」(容器名只回答了「在哪」)。
+               * ⚠ 这一段是【逐字段白名单】: 探针新加的字段不在这里列出来就被静默丢掉,
+               *    上报还照样返回 {ok:true,stored:true} —— W2392c 的 opacity_mb 刚栽过一次,
+               *    W1837 的 dom_hotspot 本身也栽过。改探针必同步改这里。 */
+              kinds: Array.isArray((b.dom_hotspot as any).kinds)
+                ? (b.dom_hotspot as any).kinds.slice(0, 6).map((x: any) => safeStr(x, 64))
+                : null,
               /* W1838 — top3(已剔祖先)才是真正指认组件的那一项; 逐字段重建时别把它漏掉,
                * 否则又退回"只知道泄漏在 main.stage"的粗粒度。 */
               top3: Array.isArray((b.dom_hotspot as any).top3)

@@ -265,8 +265,23 @@
    * 这比不量更坏: 下面的 pressure 正是拿 surf 跟 150/300 比出来的, 一次截断就可能
    * 把该 yellow 的判成 green; 而 W2398 的水位闸又是消费 pressure 的, 等于闸门被
    * 一把会随机缩水的尺子驱动。提到 45ms 让完整扫描成为常态(24ms 基线 + 近一倍余量)。
-   * 本函数 60s 才跑一次 + 每次 beacon 前一次, 不在 2s 的 tick 上, 这点开销付得起。 */
-  const _SURF_BUDGET_MS = 45;
+   * 本函数 60s 才跑一次 + 每次 beacon 前一次, 不在 2s 的 tick 上, 这点开销付得起。
+   *
+   * CSSOS_WAVE_2407 20261129 — 45ms 在【出事的那一刻】又不够了, 再提到 90ms。
+   *
+   * 2026-11-29 02:54 Jing 被强退那次的尾部实测: 层数从 24 爬到 165 的同时,
+   * cost_ms 48 / 59 / 48 / 50, scanned 掉到 2000~2200(全量 2990) —— 又开始截断。
+   * 也就是说【越接近崩溃, 这把尺子缩得越厉害】: 正常时 29ms 量全, 一出事就只量三分之二,
+   * 报回来的 surface_mb 35~41MB 是少报的, 真值未知。
+   *
+   * 这是最坏的一种失效: 不是随机误差, 是【与被测现象同向】的系统性低估 ——
+   * 页面越危险, 水位报得越低, pressure 越不可能升到 yellow/red, 水位闸越不会动。
+   * 见 [[audit-must-report-its-own-gaps]]「错尺子比不量更坏」。
+   *
+   * 为什么 90ms 付得起: 这一函数 60s 一次。即便真用满 90ms, 占比是 0.15%,
+   * 而它换来的是【出事那一刻的数据可信】。截断仍会如实记进 truncated,
+   * 看门狗也已按 W2400b 把截断读数当下界处理 —— 三道防线都在, 这里只是把第一道加宽。 */
+  const _SURF_BUDGET_MS = 90;
   const _SURF_MAX_EL = 4000;
   function compositingSurface() {
     const t0 = (performance && performance.now) ? performance.now() : 0;
@@ -500,7 +515,26 @@
         navType = nav ? String(nav.type || "") : "";
       } catch (_) {}
       const gapS = Math.round((Date.now() - Number(prev.at || 0)) / 1000);
-      if (navType === "reload" && prev && typeof prev === "object") {
+      /* CSSOS_WAVE_2406 20261129 — 把 navType 这道闸摘掉。它让黑匣子在【唯一出问题的
+       * 浏览器上】从未响过一次。
+       *
+       * 实据(2026-11-29 查全表): post_mortem 历史记录共 2 条, 全部来自 Claude 窗格
+       * (Chromium), nav_type 都是 "reload"。而真 Safari 近 3 天 8795 份样本、12 条
+       * crash_recovered, post_mortem【0 条】。2026-11-29 02:54 Jing 那次被
+       * "reloaded because it was using significant memory" 强退, 现场也没留下 ——
+       * 我只能靠 uptime 归零点手工拼时间线。
+       *
+       * 原因: Safari 因内存回收而重载时, performance navigation 的 type 不是
+       * "reload"(各家对这种"非用户发起的重载"归类不同), 于是整段识别被跳过。
+       * 拿一个【各浏览器口径不一】的字段当闸, 等于把检测器的成败交给浏览器实现。
+       *
+       * 改用判据本身: pagehide 在任何正常卸载(导航/刷新/关标签)时都会触发并盖章。
+       * 【黑匣子存在但没盖章】= 上一页没走正常卸载 = 被外力终止, 这件事与 navType 无关。
+       * navType 降级为【记录项】(照旧写进 post_mortem.nav_type), 便于事后分辨, 不再决定成败。
+       *
+       * 误报面评估: 正常站内导航会盖章 → clean=true 且 cleanGapS≈0 → verdict 为 null,
+       * 不上报。所以摘掉这道闸不会把日常导航误报成崩溃。 */
+      if (prev && typeof prev === "object") {
         // 没盖章 = pagehide 从未触发 = 页面被外力终止。
         // 盖了章但隔得久 = 进后台之后才被回收。
         //

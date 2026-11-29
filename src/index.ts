@@ -14937,6 +14937,11 @@ async function ensureTelemetryMemorySchema(): Promise<void> {
        * 「上一页死于非命」, 结果落在这一列。 */
       ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS surface     JSONB NULL;
       ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS post_mortem JSONB NULL;
+      /* CSSOS_WAVE_2404 20261129 — Jing:「让系统自动播放, 看播到哪首歌被强退。」
+       * 现场记录里一直没有【在播哪一首】: prev 只有 url 和 plays(切歌次数),
+       * 崩了只知道"第 12 首时死的", 答不出是哪一首、放到第几秒、当时是真视频还是幻灯。
+       * 不补这一列, 自动播放压测跑一晚上也定位不到具体作品。 */
+      ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS now_playing JSONB NULL;
     `));
     __telemetryMemorySchemaEnsured = true;
   } catch (e) {
@@ -14961,7 +14966,7 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         blob_urls, inflight_fetch, active_intervals, module_globals,
         script_tags_eager, script_tags_lazy,
         open_panels, open_panel_count, visibility, ua,
-        dom_hotspot, raf_sites, surface, post_mortem
+        dom_hotspot, raf_sites, surface, post_mortem, now_playing
       ) VALUES (
         $1::uuid, $2, $3, $4, $5, $6,
         $7, $8, $9,
@@ -14969,7 +14974,7 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         $14, $15, $16, $17,
         $18, $19,
         $20::jsonb, $21, $22, $23,
-        $24::jsonb, $25::jsonb, $26::jsonb, $27::jsonb
+        $24::jsonb, $25::jsonb, $26::jsonb, $27::jsonb, $28::jsonb
       )`,
       [
         userId, safeStr(b.platform, 32), safeStr(b.pressure, 16),
@@ -15072,6 +15077,17 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                   visibility: safeStr(pv.visibility, 16),
                   open_panels: Array.isArray(pv.open_panels)
                     ? pv.open_panels.slice(0, 20).map((x: any) => safeStr(x, 48)) : [],
+                  /* W2404 — 临死那一刻在播哪一首、第几秒。这是"播到哪首被强退"的唯一答案来源。 */
+                  now_playing: (pv.now_playing && typeof pv.now_playing === "object")
+                    ? {
+                        work_id: safeStr((pv.now_playing as any).work_id, 64),
+                        title: safeStr((pv.now_playing as any).title, 120),
+                        t: safeInt((pv.now_playing as any).t, 100000),
+                        dur: safeInt((pv.now_playing as any).dur, 100000),
+                        kind: safeStr((pv.now_playing as any).kind, 32),
+                        play_index: safeInt((pv.now_playing as any).play_index, 100000),
+                      }
+                    : null,
                   interval_sites: Array.isArray(pv.interval_sites)
                     ? pv.interval_sites.slice(0, 5).map((x: any) => safeStr(x, 120)) : [],
                   surface: pvSurf ? {
@@ -15095,6 +15111,20 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                 },
               };
             })())
+          : null,
+        /* W2404 — $28 now_playing(活体快照侧)。逐字段白名单, 规矩同上。
+         * ⚠ 这是本端点第三次因为"改了探针没改这里"栽跟头的防线: W1837 的 dom_hotspot、
+         *   W2392c 的 opacity_mb、W2400 的 surface.top 都栽过。新字段必须两端一起改,
+         *   而且要【回库读一次】确认真落了 —— 端点就算丢了字段也照样回 stored:true。 */
+        (b.now_playing && typeof b.now_playing === "object")
+          ? JSON.stringify({
+              work_id: safeStr((b.now_playing as any).work_id, 64),
+              title: safeStr((b.now_playing as any).title, 120),
+              t: safeInt((b.now_playing as any).t, 100000),
+              dur: safeInt((b.now_playing as any).dur, 100000),
+              kind: safeStr((b.now_playing as any).kind, 32),
+              play_index: safeInt((b.now_playing as any).play_index, 100000),
+            })
           : null,
       ],
     ));

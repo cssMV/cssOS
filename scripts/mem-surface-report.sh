@@ -73,6 +73,22 @@ WHERE post_mortem IS NOT NULL
 ORDER BY created_at DESC LIMIT ${LIMIT};
 
 \\echo ''
+\\echo '── ①b 死在【哪一首】的第几秒(W2404 起才有) ──'
+SELECT
+  to_char(created_at,'MM-DD HH24:MI')                              AS 时间,
+  post_mortem->'prev'->'now_playing'->>'title'                     AS 曲目,
+  substring(post_mortem->'prev'->'now_playing'->>'work_id' for 8)  AS work_id,
+  (post_mortem->'prev'->'now_playing'->>'t')::int                  AS 放到第几秒,
+  (post_mortem->'prev'->'now_playing'->>'dur')::int                AS 总长s,
+  post_mortem->'prev'->'now_playing'->>'kind'                      AS 画面类型,
+  (post_mortem->'prev'->'now_playing'->>'play_index')::int         AS 第几首
+FROM telemetry_memory_samples
+WHERE post_mortem IS NOT NULL
+  AND post_mortem->'prev'->'now_playing' IS NOT NULL
+  AND created_at > now() - interval '${DAYS} days'
+ORDER BY created_at DESC LIMIT ${LIMIT};
+
+\\echo ''
 \\echo '── ②【是谁在占面】: 上面每条现场的前 6 名(W2400 起才有) ──'
 SELECT
   to_char(t.created_at, 'MM-DD HH24:MI') AS 时间,

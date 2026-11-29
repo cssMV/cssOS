@@ -479,6 +479,7 @@
         interval_sites: snap.interval_sites || [],
         open_panels: snap.open_panels || [],
         surface: snap.surface || null,
+        now_playing: snap.now_playing || null,   // W2404 — 黑匣子也要带上"在播哪首"
         visibility: snap.visibility,
         url: String(location.pathname + location.search).slice(0, 160),
         plays: _playCount,
@@ -543,6 +544,47 @@
   } catch (_) {}
 
   // ─── Snapshot ─────────────────────────────────────────────────────
+  /* CSSOS_WAVE_2404 20261129 — Jing:「让系统自动播放, 看播到哪首歌被强退。」
+   *
+   * 现有快照答不出这个问题: prev 里只有 url:"/" 和 plays:12(切歌【次数】),
+   * 没有 work id、没有标题。崩了只能知道"切到第 12 首时死的", 答不出是哪一首、
+   * 什么画面、放到第几秒 —— 那样测一晚上也定位不到。
+   *
+   * 作品 id 的真源照搬平台已有的取值顺序(app.audio-diag.js:26):
+   *     #watch-panel[data-active-work-id]  →  globalThis.__cssosCurrentWorkId
+   * 不另造一套。标题取 document.title(播放时是 "▶ 曲名 · CSS Studio")。 */
+  function nowPlaying() {
+    try {
+      var wp = document.getElementById("watch-panel");
+      var wid = (wp && wp.getAttribute("data-active-work-id")) ||
+                globalThis.__cssosCurrentWorkId || "";
+      var title = String(document.title || "").replace(/\s*·\s*CSS Studio.*$/, "").replace(/^▶\s*/, "");
+      /* 放到第几秒: 以【正在播且有时长】的那个媒体为准; 视频优先, 没有就取音频。
+       * 同时记下这一刻到底是真视频还是幻灯 —— 两者的合成面代价差很多。 */
+      var t = null, dur = null, kind = "none";
+      var vids = document.querySelectorAll("video");
+      for (var i = 0; i < vids.length; i++) {
+        var v = vids[i];
+        if (!v.paused && v.readyState > 0 && (v.videoWidth || 0) > 0) {
+          t = Math.round(v.currentTime || 0); dur = Math.round(v.duration || 0);
+          kind = "video:" + (v.videoWidth || 0) + "x" + (v.videoHeight || 0); break;
+        }
+      }
+      if (kind === "none") {
+        var auds = document.querySelectorAll("audio");
+        for (var j = 0; j < auds.length; j++) {
+          var a = auds[j];
+          if (!a.paused && a.readyState > 0) {
+            t = Math.round(a.currentTime || 0); dur = Math.round(a.duration || 0);
+            kind = "audio"; break;
+          }
+        }
+      }
+      return { work_id: String(wid).slice(0, 64), title: title.slice(0, 120),
+               t: t, dur: dur, kind: kind, play_index: _playCount };
+    } catch (_) { return null; }
+  }
+
   function snapshot() {
     const now = Date.now();
     const perf = performance;
@@ -613,6 +655,7 @@
       script_tags_lazy: document.querySelectorAll('script[type="cssos-lazy"]').length,
       surface: snapSurface,                  // W2392 — 致命的那个数, 以前整个缺席
       plays: _playCount,                     // W2392 — "切过多少首"
+      now_playing: nowPlaying(),             // W2404 — 死在【哪一首】的第几秒
       crash_recovered: crashRecovered,
       crash_source: crashSource || null,
       platform: isCapacitor ? "capacitor" : (isIOS ? "ios-safari" : "web"),

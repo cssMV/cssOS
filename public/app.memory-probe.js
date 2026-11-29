@@ -303,6 +303,7 @@
       truncated: false,
     };
     const _by = Object.create(null);   // W2400 — 按选择器累加占面, 循环内顺带
+    const _cnt = Object.create(null);  // W2410 — 按选择器累加【个数】, 见下方 top_n
     try {
       if (document.visibilityState === "hidden") return null;
       const vw = Math.max(1, globalThis.innerWidth || 1);
@@ -398,6 +399,7 @@
             }
           }
           _by[key] = (_by[key] || 0) + mb;
+          _cnt[key] = (_cnt[key] || 0) + 1;
         } catch (_) {}
         if (hasBack) { out.backdrop_layers++; out.backdrop_mb += mb; }
         /* 只在【这一层是靠 opacity 才入账的】时候记 —— 已经有 filter/transform 的
@@ -428,6 +430,17 @@
           .sort(function (a, b) { return b.mb - a.mb; })
           .slice(0, 6);
       } catch (_) { out.top = null; }
+      /* CSSOS_WAVE_2410 20261129 — top 是按【MB】排的, 答不出"这 145 层都是谁"。
+       * 2026-11-29 实测: 层数 145 时榜上最大的 cssfx 项才 2.2MB —— 真正多的是
+       * 又小又多的元素, 按 MB 永远进不了前 6。我因此两次按"每 grp 摊几层"反推
+       * 并且两次算出互相矛盾的系数(1.6 与 3.0), 说明模型是猜的。
+       * top_n 按【个数】排, 直接回答"谁占了这么多层"。同一个循环里顺带, 不额外扫。 */
+      try {
+        out.top_n = Object.keys(_cnt)
+          .map(function (k) { return { sel: k, n: _cnt[k] }; })
+          .sort(function (a, b) { return b.n - a.n; })
+          .slice(0, 8);
+      } catch (_) { out.top_n = null; }
       out.cost_ms      = (performance && performance.now) ? Math.round(performance.now() - t0) : null;
       return out;
     } catch (_) { return null; }

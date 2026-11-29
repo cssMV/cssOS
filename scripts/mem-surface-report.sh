@@ -103,6 +103,18 @@ ORDER BY t.created_at DESC, (e->>'mb')::numeric DESC
 LIMIT ${LIMIT} * 6;
 
 \\echo ''
+\\echo '── ②b【谁占了最多"层"】: 按个数排(W2410 起才有, top 按 MB 排会漏掉又小又多的) ──'
+SELECT to_char(t.created_at,'MM-DD HH24:MI') AS 时间,
+       (t.surface->>'layers')::int AS 总层数,
+       e->>'sel' AS 元素, (e->>'n')::int AS 个数
+FROM telemetry_memory_samples t
+CROSS JOIN LATERAL jsonb_array_elements(t.surface->'top_n') e
+WHERE jsonb_typeof(t.surface->'top_n') = 'array'
+  AND t.created_at > now() - interval '${DAYS} days'
+ORDER BY (t.surface->>'layers')::int DESC, (e->>'n')::int DESC
+LIMIT ${LIMIT} * 8;
+
+\\echo ''
 \\echo '── ③ 没有临死现场时看这里: 合成面最高的几份活体快照 ──'
 SELECT
   to_char(created_at, 'MM-DD HH24:MI')        AS 时间,

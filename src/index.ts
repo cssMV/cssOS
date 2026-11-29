@@ -15052,6 +15052,14 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                     mb: Math.min(1000000, Math.max(0, Number(x && x.mb) || 0)),
                   }))
                 : null,
+              /* W2410 — 按【个数】排的名单。top 按 MB 排, 答不出"这 145 层都是谁"
+               * (又小又多的元素永远进不了 MB 榜)。两份都要。 */
+              top_n: Array.isArray(b.surface.top_n)
+                ? b.surface.top_n.slice(0, 8).map((x: any) => ({
+                    sel: safeStr(x && x.sel, 80),
+                    n: safeInt(x && x.n, 100000),
+                  }))
+                : null,
             })
           : null,
         (b.post_mortem && typeof b.post_mortem === "object")
@@ -15105,6 +15113,13 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                       ? pvSurf.top.slice(0, 8).map((x: any) => ({
                           sel: safeStr(x && x.sel, 80),
                           mb: Math.min(1000000, Math.max(0, Number(x && x.mb) || 0)),
+                        }))
+                      : null,
+                    /* W2410 — 临死现场同样要带【按个数】的名单 */
+                    top_n: Array.isArray(pvSurf.top_n)
+                      ? pvSurf.top_n.slice(0, 8).map((x: any) => ({
+                          sel: safeStr(x && x.sel, 80),
+                          n: safeInt(x && x.n, 100000),
                         }))
                       : null,
                   } : null,

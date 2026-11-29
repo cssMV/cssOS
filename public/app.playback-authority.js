@@ -145,6 +145,9 @@
    *   · 视频被任何人暂停而音频还在跑 → 立刻续上。这一条就是本次的直接病因。 */
   (function videoAudioSync() {
     var THRESH = 0.35, EVERY = 1000, RATIO = 0.10;
+    /* W2408 的每-src 状态: 硬 seek 次数 / 上次 seek 时刻 / 上次续播时刻 / 是否已认输。
+     * 放在闭包里按 src 复位, 不挂元素上 —— 元素会被复用, 挂上去会跨曲残留。 */
+    var _avSrc = "", _avSeeks = 0, _avLastSeek = 0, _avLastPlay = 0, _avGaveUp = false;
     function el(id) { try { return document.getElementById(id); } catch (_e) { return null; } }
     function isFullVideo(v, a) {
       var dv = Number(v && v.duration) || 0, da = Number(a && a.duration) || 0;
@@ -178,11 +181,74 @@
           return;
         }
       } catch (_e) {}
+      /* CSSOS_WAVE_2408 20261129 — Jing 自动连播被 Safari 强退两次, 现场把这里指出来了。
+       *
+       * ── 实测(telemetry_memory_samples, 2026-11-29 03:14 那个实例)──
+       *   存活  88s  play 15   层数 25   画面 none            ← 幻灯态, 一切平稳
+       *   存活 118s  play 133  层数 65   画面 video:1470x630  ← 真视频开播, 30 秒内 +118 次 play
+       *   存活 148s  play 145  层数 158
+       *   存活 178s  play 157  层数 220  → 随即被强退(unclean_kill)
+       * 崩溃后那个实例跑了 300 多秒, 画面一直是 none(幻灯), play 0、层数 38 纹丝不动。
+       * 即:【风暴与层数增长只在真视频播放时发生】, 幻灯态一次都没有。
+       *
+       * ── 为什么是这里 ──────────────────────────────────────────────────────
+       * 原逻辑每 1000ms 跑一次, 漂移超过 0.35s 就 `v.currentTime = a.currentTime`。
+       * 在正在播放的 <video> 上写 currentTime 是一次 seek —— WebKit 会【冲掉整条解码
+       * 管线再重填】, 并触发 pause/play。1470×630 的真视频解码本来就重, 一旦稳定跟不上
+       * 音频时钟, 就变成【每秒 seek 一次 + 每秒 play 一次】, 永不收敛:
+       *   解码慢 → 漂移 > 0.35s → seek → 管线重填(更慢) → 下一秒又漂 → 再 seek …
+       * 上面那句注释自己已经写到了「再小会因解码抖动频繁重定位」, 只是 0.35s 对这种
+       * 片子仍然太小。每次 seek 的解码器重填就是内存的真实去向, 而不是合成面
+       * (临死现场合成面只有 59MB、pressure 还是 green)。
+       * 顺带: 每次 play 事件都会再触发一轮情绪特效喷元素, 层数 25 → 220 就是这么来的。
+       *
+       * ── 改法: 小漂移用变速追, 大漂移才 seek, 且追不上就认输 ────────────────
+       *  ① 小漂移(< HARD_S)不再 seek, 改用 playbackRate 微调慢慢追平 ——
+       *     不冲解码管线、不产生 play 事件。视频在本路径是静音的(下面有断言),
+       *     变速听不见; 不静音时它是唯一声源, 一律不碰速率。
+       *  ② 大漂移才硬 seek, 且两次之间至少隔 SEEK_COOLDOWN_MS。
+       *  ③ 连续 MAX_SEEKS 次硬 seek 仍追不平 = 这片子在这台机器上就是跟不上,
+       *     继续 seek 只会一直冲解码管线。那就【认输】: 本 src 之后不再纠正,
+       *     让画面自由跑。换 src 自动复位。
+       *     画面偶尔对不齐, 远好过把整个标签页拖死 —— 这是本波的取舍, 明写在这里。 */
       try {
-        if (Math.abs(v.currentTime - a.currentTime) > (force ? 0.05 : THRESH)) {
-          v.currentTime = a.currentTime;
+        var HARD_S = 2.0;            // 硬 seek 的门槛(原 0.35 → 太敏感)
+        var SOFT_S = 0.12;           // 小于它就算对齐, 不动
+        var SEEK_COOLDOWN_MS = 6000; // 两次硬 seek 的最小间隔
+        var MAX_SEEKS = 4;           // 同一个 src 上连续硬 seek 几次仍不平就认输
+        var nowMs = Date.now();
+        var src = String(v.currentSrc || v.src || "");
+        if (_avSrc !== src) { _avSrc = src; _avSeeks = 0; _avGaveUp = false; _avLastSeek = 0; }
+
+        var drift = v.currentTime - a.currentTime;
+        var ad = Math.abs(drift);
+
+        if (!_avGaveUp && ad > (force ? Math.max(SOFT_S, 0.5) : SOFT_S)) {
+          if (ad > HARD_S && (nowMs - _avLastSeek) > SEEK_COOLDOWN_MS) {
+            _avLastSeek = nowMs;
+            _avSeeks += 1;
+            if (_avSeeks > MAX_SEEKS) {
+              _avGaveUp = true;      // ③ 认输: 跟不上就别再冲解码管线了
+              try { if (v.playbackRate !== 1) v.playbackRate = 1; } catch (_e2) {}
+            } else {
+              v.currentTime = a.currentTime;
+            }
+          } else if (v.muted) {
+            /* ① 变速追: 落后就稍快, 超前就稍慢。幅度封顶 ±4%, 肉眼不可察,
+             * 且不产生 seek / 不产生 play 事件。 */
+            var r = 1 - Math.max(-0.04, Math.min(0.04, drift / 8));
+            if (Math.abs(v.playbackRate - r) > 0.004) v.playbackRate = r;
+          }
+        } else if (v.muted && v.playbackRate !== 1) {
+          v.playbackRate = 1;        // 对齐了就收回变速
         }
-        if (!a.paused && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+
+        /* 续播这一条保留(它是 W1976 的病因修复), 但加一道最小间隔 ——
+         * 否则在"每秒都被别人停掉"的病态下, 它本身就是风暴的另一半。 */
+        if (!a.paused && v.paused && (nowMs - _avLastPlay) > 1200) {
+          _avLastPlay = nowMs;
+          var p = v.play(); if (p && p.catch) p.catch(function () {});
+        }
         if (a.paused && !v.paused) { v.pause(); }
       } catch (_e) {}
     }

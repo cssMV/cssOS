@@ -139,8 +139,14 @@
    * 只有 2 个、合计 0.11MB —— 本闸的动作(只收离屏层)在真实页面上几乎无事可做。
    * 真正的面全在屏幕上(实测三个 .bg-blob 各 11.4MB = 34.2MB, 占当时 52MB 的三分之二),
    * 那些是看得见的东西, 看门狗不该擅自动, 得由人决定。
-   * 所以这道闸的实际价值一半在"降级"、一半在"报告": 过线时把前 8 名打出来并随 beacon
-   * 上报, 下次就不用再从零摸排。报告不要钱, 猜要命。 */
+   * 所以这道闸的实际价值一半在"降级"、一半在"报告": 过线时把前 8 名打进 console。
+   * 报告不要钱, 猜要命。
+   *
+   * ⚠ W2400 更正: 我在 W2398b 的提交信息里写过"随 beacon 上报"—— 那句是错的。
+   * 这里调的 cssmemProbe.beacon() 发的是【探针自己的快照】, 根本不包含本函数的结果。
+   * 真正把名单送进遥测的是 W2400: 探针的 compositingSurface() 自己在原有循环里累加
+   * 并输出 out.top, 随每份快照进 telemetry_memory_samples.surface, 也就随
+   * post_mortem.prev 留在临死现场。本函数现在只管【当场打印给人看】。 */
   function topLayers(limit) {
     var dpr = Math.max(1, Number(globalThis.devicePixelRatio) || 1);
     var by = {};

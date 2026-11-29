@@ -14180,9 +14180,28 @@ html[data-theme="light"] .subscription-legal a { color: #0a66c2 !important; }
  * 有面板不透明且恰好盖满视口才打上, 还原/退出/resize 自动摘掉。
  * 所以这两条规则在任何能看见背景的状态下都不生效 —— 零视觉变化。
  *
- * ⚠ 没有动的两块(它们是【看得见的】光晕, 按红线必须先问 Jing):
+ * ⚠ 当时没有动的两块(它们是【看得见的】光晕, 按红线必须先问 Jing):
  *     .cssmv-trail  drop-shadow(0 0 8px)  整幅 1680×1050 → 80MB
  *     #watch-svg.glow 双层 drop-shadow                   → 54MB
+ *
+ * ✅ CSSOS_WAVE_2400 20261128 更正 —— 上面这两行【已经过期, 别再照它排查】:
+ *    W2345(20261120, 即本波次日)已经把两块都换掉了, 换的是【逐像素等价】的便宜画法:
+ *      · #watch-svg.glow  → box-shadow(style.watch.css:357)。.watch-svg 是
+ *        background:#000 + inset:0 + object-fit:cover 的【不透明矩形】, 矩形的
+ *        alpha 轮廓就是它的盒子, 所以 box-shadow 画出来是同一圈光。
+ *      · .cssmv-trail     → 底下垫一条同样几何、更宽更淡的孪生描边
+ *        .cssmv-trail-glow(app.watch-stage-bars.js:305/584), 原 drop-shadow 撤掉。
+ *    2026-11-28 线上实测复核: 两者 computed filter 均为 none, 这 134MB 不存在了。
+ *
+ *    同段提到的 #logo-panel「saturate(.8) blur(1px)」今天实测 filter 也是 none。
+ *    它现在那 6.4MB(700×599 @dpr2)来自居中用的 transform: translate + panelReveal
+ *    入场动画 —— 一个完全可见、可拖拽、带动画的主面板, 那是【正当开销不是浪费】,
+ *    去掉提升反而会让拖拽掉帧。
+ *
+ *    教训(这条注释自己就是例子): 我按上面那两行排查, 连着两轮把"早已修好"报成
+ *    "最大的一块"。改样式/查开销之前先 getComputedStyle 量【真正生效的值】,
+ *    不要信注释 —— 见 [[find-the-code-never-rewrite-it]] 同一条规矩。
+ *    为了不再靠注释, W2400 已让探针把【占面前 6 名】随每份快照写进遥测。
  * ═══════════════════════════════════════════════════════════════════════════ */
 body.cssos-bg-occluded .bg-blob {
   visibility: hidden !important;   /* 不画 = 不合成。动画状态保留, 退出影院立刻原样回来 */

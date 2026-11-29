@@ -277,6 +277,7 @@
       scanned: 0,
       truncated: false,
     };
+    const _by = Object.create(null);   // W2400 — 按选择器累加占面, 循环内顺带
     try {
       if (document.visibilityState === "hidden") return null;
       const vw = Math.max(1, globalThis.innerWidth || 1);
@@ -349,6 +350,30 @@
         const mb = (aw * ah * dpr * dpr * 4) / 1048576;
         out.layers++;
         out.surface_mb += mb;
+        /* CSSOS_WAVE_2400 20261128 — 记【是谁】在占面, 不只是占了多少。
+         *
+         * 为什么非加不可: 库里两条临死快照只有 surface_mb 340/420 这个总数,
+         * 没有名单。于是排查只能在开发机的小窗格里复现 —— 而那个窗格未登录、
+         * 视口 1024×768, 根本到不了 420MB 的状态。这几轮我因此连着出错:
+         * 先按 W2344 的注释说「.cssmv-trail 80MB + #watch-svg.glow 54MB 是最大一块」,
+         * 实测两者 filter 早已是 none(W2345 当天就换成了 box-shadow / 孪生描边);
+         * 又说「#logo-panel 的 saturate(.8) blur(1px)」, 实测也是 none。
+         * 注释会过期, 名单不会。让线上自己说出名字, 比在本地猜十轮都管用。
+         *
+         * 开销: 就在本来就要跑的这个循环里累加, 不额外扫一遍 DOM; 只有被判定为
+         * 合成层的元素(实测首页 55 个)才做字符串拼接。 */
+        try {
+          let key = el.tagName.toLowerCase();
+          if (el.id) key += "#" + el.id;
+          else {
+            const cls = String(el.className || "");
+            if (cls && cls.split) {
+              const c = cls.trim().split(/\s+/).filter(Boolean).slice(0, 2);
+              if (c.length) key += "." + c.join(".");
+            }
+          }
+          _by[key] = (_by[key] || 0) + mb;
+        } catch (_) {}
         if (hasBack) { out.backdrop_layers++; out.backdrop_mb += mb; }
         /* 只在【这一层是靠 opacity 才入账的】时候记 —— 已经有 filter/transform 的
          * 媒体元素本来就算进来了, 不该重复记在这一笔上(那会让复校读到假数)。 */
@@ -370,6 +395,14 @@
       out.backdrop_mb  = Math.round(out.backdrop_mb);
       out.opacity_mb   = Math.round(out.opacity_mb);
       out.blur_px_max  = Math.round(out.blur_px_max);
+      /* W2400 — 前 6 名随快照一起进 telemetry_memory_samples.surface,
+       * 也就随 post_mortem.prev 一起留在临死现场。下次不必再猜。 */
+      try {
+        out.top = Object.keys(_by)
+          .map(function (k) { return { sel: k, mb: Math.round(_by[k] * 10) / 10 }; })
+          .sort(function (a, b) { return b.mb - a.mb; })
+          .slice(0, 6);
+      } catch (_) { out.top = null; }
       out.cost_ms      = (performance && performance.now) ? Math.round(performance.now() - t0) : null;
       return out;
     } catch (_) { return null; }

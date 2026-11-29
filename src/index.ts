@@ -15037,6 +15037,16 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
               scanned: safeInt(b.surface.scanned, 1000000),
               truncated: !!b.surface.truncated,
               cost_ms: safeInt(b.surface.cost_ms, 100000),
+              /* CSSOS_WAVE_2402 — 占面前 6 名。上面那条"新字段必须在这里补一行"的
+               * 警告, 我自己刚又栽了一次: W2400 在探针里加了 top, 没同步改这里,
+               * 上线后 72 份样本【一条带名单的都没有】, 而端点照样回 stored:true。
+               * sel 是 DOM 选择器, 逐项钳长度 + 钳条数 + 钳数值, 不原样转存。 */
+              top: Array.isArray(b.surface.top)
+                ? b.surface.top.slice(0, 8).map((x: any) => ({
+                    sel: safeStr(x && x.sel, 80),
+                    mb: Math.min(1000000, Math.max(0, Number(x && x.mb) || 0)),
+                  }))
+                : null,
             })
           : null,
         (b.post_mortem && typeof b.post_mortem === "object")
@@ -15071,6 +15081,16 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                     backdrop_mb: safeInt(pvSurf.backdrop_mb, 1000000),
                     opacity_mb: safeInt(pvSurf.opacity_mb, 1000000),
                     panels_laid_out: safeInt(pvSurf.panels_laid_out, 10000),
+                    /* CSSOS_WAVE_2402 — 【这一行才是整件事的目的】: 临死现场的占面名单。
+                     * 没有它, post_mortem 就只有 surface_mb:420 一个总数, 排查只能靠
+                     * 在开发机上复现 —— 而开发机到不了那个状态。
+                     * 漏了这一行 = W2400/W2401 两波白做。 */
+                    top: Array.isArray(pvSurf.top)
+                      ? pvSurf.top.slice(0, 8).map((x: any) => ({
+                          sel: safeStr(x && x.sel, 80),
+                          mb: Math.min(1000000, Math.max(0, Number(x && x.mb) || 0)),
+                        }))
+                      : null,
                   } : null,
                 },
               };

@@ -452,7 +452,30 @@
       // 已超上限, 立即删最旧的, 把同时驻留的 spark 钉死在可控范围(视觉无差, 你也看不清 >180 个)。
       // W1612 — 峰值减负 600→300(>180 肉眼已难辨)。W1649 — 可被 cssosSparkCapOverride 压更低
       //   (同框在 Safari GPU 合成吃紧 → 设 ~90, 探针看不见 GPU 内存但会硬崩, 故主动砍粒子)。
-      var SPARK_CAP = (typeof globalThis.cssosSparkCapOverride === "number" && globalThis.cssosSparkCapOverride > 0) ? globalThis.cssosSparkCapOverride : 300;
+      /* CSSOS_WAVE_2411 20261129 — 默认 300 改 90。这不是新判断, 是把上面 W1649 自己
+       * 写下的那个数从"同框专用的 override"升成"全平台默认"。
+       *
+       * ── 为什么现在才动它 ──────────────────────────────────────────────────
+       * W2410 给探针加了【按个数排】的占面名单, 第一次问出了"那两百多层到底是谁":
+       *     层数 252 → span.cssfx-spark-dot      202 个   ← 占 80%
+       *                div.cssfx-center-word       8 个
+       *                div.cssfx-center-emoji      8 个
+       *                div.cssfx-center-grp.is-line 8 个
+       *     健康态 25 → 一个 cssfx 都没有
+       * 也就是说 W2409 把 GRP_CAP 降到 40 之后, center 那条路径已经被压到个位数,
+       * 真正撑爆的一直是【火花点】。此前几波我都盯错了元素 —— 因为旧名单按 MB 排,
+       * 而 202 个小火花加起来还不到 3MB, 永远进不了榜。
+       *
+       * ── 202 不是撞顶, 是稳态 ───────────────────────────────────────────────
+       * 每字喷 10~24 个点(下面 _fireworkAt(..., 10 + inten*14)), 逐字爆时每秒几个字
+       * → 30~70 点/秒 × 3.4 秒寿命 ≈ 100~240 同时驻留。所以 300 这个顶【从来没生效过】,
+       * 真正决定数量的是喷发速率乘以寿命。把顶压到 90 才是真的在限流。
+       *
+       * ── 代价 ───────────────────────────────────────────────────────────────
+       * 上面 W1612 自己的话:「>180 肉眼已难辨」。90 是在高潮段少一些同时驻留的粒子,
+       * 单次爆发的 10~24 个一个不少, 观感变化只在最密的那几秒。
+       * cssosSparkCapOverride 照旧可改; 若 Jing 觉得淡了, 调它即可, 但每 +30 约多 30 层。 */
+      var SPARK_CAP = (typeof globalThis.cssosSparkCapOverride === "number" && globalThis.cssosSparkCapOverride > 0) ? globalThis.cssosSparkCapOverride : 90;
       try {
         var _over = (layer.childElementCount || 0) + nn - SPARK_CAP;
         for (var _q = 0; _q < _over && layer.firstChild; _q++) layer.removeChild(layer.firstChild);

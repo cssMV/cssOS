@@ -344,11 +344,58 @@
   // 这里把【退影院 / 全屏变化 / 关面板 / 媒体暂停 / 媒体结束】全挂上硬清空。
   (function wireBurstFxClear() {
     var clr = function () { try { globalThis.cssosClearAllBurstFx(); } catch (_e) {} };
+    /* CSSOS_WAVE_2405 20261129 — Jing 的自动连播实测把这条接线的三个错一次抓全。
+     *
+     * ── 现场(2026-11-29 02:54, Safari 被 "reloaded because it was using
+     *    significant memory" 强退, telemetry_memory_samples 逐分钟记录)──
+     *   存活 2357s 层数 24  → 2381s 层数 130 → 2441s 143 → 2471s 165
+     *   同期合成面只有 35~51MB、DOM 2880~3180、图/视/音全程 22/3/2 不变。
+     *   占面名单里新冒出来的正是本模块的产物:
+     *     div.cssfx-center-grp.is-line / div.cssfx-center-emoji / span.cssfx-spark-dot
+     *   —— 不是层变大, 是【层只增不减】, 连播 40 分钟 175 首后攒到 165 层。
+     *
+     * ── 为什么 W821/W823b 的硬清空没救下来: 这一行有三个错, 叠在一起 ──
+     *   ① 事件名不存在。监听的 "cssos:work-changed" 全仓库【0 处派发】;
+     *      真实事件是 "cssos:work-id-changed"(27 个模块在用)。
+     *   ② 挂错了对象。真实事件是 window.dispatchEvent 派发的, 而这里挂在 document 上
+     *      —— 名字就算对也收不到(window 上派发的事件不会下传到 document)。
+     *   ③ 就算前两条都对, 也【还不够】: W1845b 早已实证自动连播常常压根不调
+     *      cssosBindToWorkId, 于是连真事件都不发。本次 9 次换歌里 6 次是 srcmiss。
+     *   所以「切歌时清空」从上线那天起一次都没执行过; 而 24 小时连播又不会触发
+     *   pause / ended / 关面板 / 退影院 —— 四个幸存的触发点全都用不上。
+     *
+     * ── 改法: 名字补齐 + window 与 document 都挂 + 再加一条不依赖契约的地面真相 ──
+     * 第三条照搬 app.track-leak-ledger.js 的判据(音频/视频 src 变了就是换歌),
+     * 它不依赖任何模块守约 —— 这正是 W1845b 当初选它当真相的理由。 */
     try {
-      ["cssos:cinema-toggle", "cssos:panelclose", "cssos:work-changed", "fullscreenchange", "webkitfullscreenchange"].forEach(function (ev) {
-        document.addEventListener(ev, function () { setTimeout(clr, 60); }, false);
+      ["cssos:cinema-toggle", "cssos:panelclose",
+       "cssos:work-changed",        // 旧名: 没人派发, 留着无害, 删它不是本波的事
+       "cssos:work-id-changed",     // ① 真实事件名
+       "cssos:playlist-advance",    // 连播前进(部分路径只发这个)
+       "fullscreenchange", "webkitfullscreenchange"].forEach(function (ev) {
+        var h = function () { setTimeout(clr, 60); };
+        document.addEventListener(ev, h, false);
+        try { window.addEventListener(ev, h, false); } catch (_e2) {}   // ② 两边都挂
       });
     } catch (_e) {}
+    /* ③ 地面真相兜底: src 变了 = 换歌了, 不问是谁、也不要求谁来通知。
+     * 1.5s 一次只读两个元素的 currentSrc, 开销可忽略; 只有真的变了才清一次。 */
+    try {
+      var _lastFxSrc = "";
+      setInterval(function () {
+        try {
+          var a = document.getElementById("watch-audio-preview");
+          var v = document.getElementById("watch-video");
+          var s = String(((a && (a.currentSrc || a.src)) ||
+                          (v && (v.currentSrc || v.src)) || "")).split("?")[0];
+          if (!s) return;
+          if (!_lastFxSrc) { _lastFxSrc = s; return; }
+          if (s === _lastFxSrc) return;
+          _lastFxSrc = s;
+          clr();
+        } catch (_e3) {}
+      }, 1500);
+    } catch (_e4) {}
     // 媒体暂停/结束(pause/ended 不冒泡, 直接挂元素; index.html 静态存在)。带重试以防元素晚到。
     var wireMedia = function () {
       ["watch-audio-preview", "watch-video"].forEach(function (id) {

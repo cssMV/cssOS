@@ -256,7 +256,17 @@
   //   · 25ms 时间预算, 每 200 个元素查一次表, 超预算立即收手并把 truncated 记进结果
   //     (宁可报"我只量了一部分", 也不许静默少算 —— 见 audit-must-report-its-own-gaps);
   //   · 60s 一次 + 每次 beacon 前一次, 不跟 2s 的 tick 走。
-  const _SURF_BUDGET_MS = 25;
+  /* CSSOS_WAVE_2400b 20261128 — 预算 25ms 是【卡在刀刃上】的, 实测会频繁截断。
+   *
+   * 2026-11-28 线上实测(首页 2797 个元素): 纯 getComputedStyle 扫一遍就要 24ms。
+   * 于是四次采样里两次完整(17ms / 2797 个 / 27MB)、两次截断(28ms / 1600~2000 个 /
+   * 21~23MB)—— 【截断那两次把 surface_mb 少报了 22%】。
+   *
+   * 这比不量更坏: 下面的 pressure 正是拿 surf 跟 150/300 比出来的, 一次截断就可能
+   * 把该 yellow 的判成 green; 而 W2398 的水位闸又是消费 pressure 的, 等于闸门被
+   * 一把会随机缩水的尺子驱动。提到 45ms 让完整扫描成为常态(24ms 基线 + 近一倍余量)。
+   * 本函数 60s 才跑一次 + 每次 beacon 前一次, 不在 2s 的 tick 上, 这点开销付得起。 */
+  const _SURF_BUDGET_MS = 45;
   const _SURF_MAX_EL = 4000;
   function compositingSurface() {
     const t0 = (performance && performance.now) ? performance.now() : 0;

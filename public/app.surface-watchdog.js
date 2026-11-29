@@ -56,12 +56,15 @@
 
   var state = { level: "green", parked: 0, savedMB: 0, lastSurfaceMB: 0, runs: 0, truncated: false };
 
-  function surfaceMB() {
+  /* 返回 { mb, truncated }。truncated 必须一路带上来, 不能只取数字 —— 见 tick()。 */
+  function surfaceRead() {
     try {
       var p = globalThis.cssmemProbe;
       if (p && typeof p.surface === "function") {
         var s = p.surface();
-        if (s && typeof s.surface_mb === "number") return s.surface_mb;
+        if (s && typeof s.surface_mb === "number") {
+          return { mb: s.surface_mb, truncated: !!s.truncated };
+        }
       }
     } catch (_) {}
     return null;                // 探针没装/后台不可见 → 不猜, 不动手
@@ -200,11 +203,23 @@
   function tick() {
     try {
       if (document.visibilityState === "hidden") return;   // 后台不量不动
-      var mb = surfaceMB();
-      if (mb == null) return;
+      var read = surfaceRead();
+      if (read == null) return;
+      var mb = read.mb;
       state.lastSurfaceMB = mb;
+      state.lastTruncated = read.truncated;
       var level = mb > RED_MB ? "red" : (mb > YELLOW_MB ? "yellow" : "green");
       state.level = level;
+      /* CSSOS_WAVE_2400b — 截断的读数【只是下界, 不是实测值】。
+       *
+       * 探针扫描超预算就半途收手, 已扫到的那部分照常累加 —— 所以 surface_mb 会
+       * 【少报】(线上实测截断时 21~23MB vs 完整 27MB, 少 22%)。
+       * 两种读数的可信度因此是不对称的:
+       *   · 截断了还【超线】 → 真值只会更大, 结论成立, 照常动手;
+       *   · 截断了却【没超线】 → 可能只是没扫完, 不能据此断定安全。
+       * 后一种直接跳过本次 tick: 既不动手, 也【不把已降级的放回去】——
+       * 拿一把会缩水的尺子去撤销降级, 正是最坏的一种误判。 */
+      if (read.truncated && level === "green") { state.skippedTruncated = (state.skippedTruncated || 0) + 1; return; }
       if (level === "green") {
         /* 回落到水位线下【连续两次】才全部放开 —— 一次就放会在阈值边缘来回抖。
          * 放开本身是安全的: content-visibility:auto 本来就只在离屏时省钱。 */

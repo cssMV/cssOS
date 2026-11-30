@@ -685,6 +685,67 @@
    * ⚠ 钩 document.createElement 是会波及全站的改动: 包装函数一旦抛异常,
    *   全平台的 createElement 都跟着废。所以下面每一层都有 try/catch,
    *   任何一步出问题都原样走原生实现, 并且永久自我关闭(_mediaHookOk=false)。 */
+  /* CSSOS_WAVE_2412c —— 数【谁在重设源 / 谁在 load()】。
+   *
+   * W2412b 点名之后的问题: audio#watch-audio-preview 在 740 秒里收到 642 次
+   * pause 事件, 却只有 2 次 play 事件。pause 事件只在 paused 由 false 翻 true 时
+   * 派发 —— 642 次翻转配 2 次成功起播, 这个形状说明有人反复调 a.play()
+   * (同步把 paused 置 false), 还没起播成功就被 src 重设 / load() / pause() 打断。
+   *
+   * 为什么非量不可: `aa.src = url` + `aa.load()` 每跑一次, WebKit 内部新建一个
+   * media player 对象。那是【原生分配】—— 不在 JS 堆、不在合成面、不在层数、
+   * 不在 DOM, 我们一直在量的四个维度它一个都不占。这正好解释了为什么每次崩溃前
+   * 所有指标都是平的、绿的。
+   *
+   * ⚠ 但上面这套机制是我【推出来的, 不是量出来的】。本波就是来证伪它的:
+   *   · 如果 src=/load() 的次数随时间单调爬升且与崩溃同步 → 机制成立
+   *   · 如果它很小或很平 → 我这个模型错了, 别照着它去改播放逻辑
+   *
+   * ⚠ 已知盲区, 先写下来免得被当成"已排除": 只钩了 src 属性 setter 与
+   *   load/play/pause 三个方法。走 setAttribute("src",…) 的路径【数不到】——
+   *   没钩 Element.prototype.setAttribute 是因为那是全站最热的路径之一,
+   *   为了一个诊断去包它, 风险大于收益(已读过的代码走的是 aa.src= 属性路径)。
+   *
+   * ⚠ 这些方法在播放热路径上: 包装函数一旦抛异常, 全平台播放当场废。
+   *   所以计数一律在 try/catch 里、且放在原生调用【之前】, 原生调用原样返回。 */
+  let _mcall = Object.create(null), _mcallOk = false;
+  function _mTag(el) {
+    try { return el.tagName.toLowerCase() + (el.id ? "#" + el.id : ""); } catch (_) { return "?"; }
+  }
+  try {
+    const MP = (typeof HTMLMediaElement === "function") && HTMLMediaElement.prototype;
+    if (MP) {
+      ["load", "play", "pause"].forEach(function (m) {
+        const orig = MP[m];
+        if (typeof orig !== "function") return;
+        MP[m] = function () {
+          try {
+            const k = _mTag(this) + ":" + m + "()";
+            _mcall[k] = (_mcall[k] || 0) + 1;
+          } catch (_) { /* 记账失败绝不能影响播放 */ }
+          return orig.apply(this, arguments);
+        };
+      });
+      const d = Object.getOwnPropertyDescriptor(MP, "src");
+      if (d && typeof d.set === "function" && d.configurable) {
+        const oset = d.set;
+        Object.defineProperty(MP, "src", {
+          configurable: true,
+          enumerable: d.enumerable,
+          get: d.get,
+          set: function (v) {
+            try {
+              const k = _mTag(this) + ":src=";
+              _mcall[k] = (_mcall[k] || 0) + 1;
+            } catch (_) {}
+            return oset.call(this, v);
+          },
+        });
+      }
+      _mcallOk = true;
+    }
+  } catch (_) { _mcallOk = false; }
+
   let _mediaCreated = 0, _mediaRefs = [], _mediaHookOk = false;
   try {
     if (typeof WeakRef === "function" && document && document.createElement) {
@@ -743,10 +804,20 @@
         for (let i = 0; i < keys.length; i++) evt.push({ k: keys[i].slice(0, 48), n: _mediaEvt[keys[i]] });
         evt.sort(function (x, y) { return y.n - x.n; });
       } catch (_) {}
+      /* W2412c — 调用侧计数。和 evt(事件侧)配着读才有意义:
+       *   play() 次数 ≫ play 事件次数  = 起播被打断, 不是"没人调"
+       *   src= / load() 次数持续爬升   = 每一次都在 WebKit 里新建一个 media player */
+      const calls = [];
+      try {
+        const ck = Object.keys(_mcall);
+        for (let i = 0; i < ck.length; i++) calls.push({ k: ck[i].slice(0, 48), n: _mcall[ck[i]] });
+        calls.sort(function (x, y) { return y.n - x.n; });
+      } catch (_) {}
       return {
         attached: els.length,
         pauses: _pauseCount,
         evt: evt.slice(0, 6),
+        calls: _mcallOk ? calls.slice(0, 8) : null,
         created: _mediaHookOk ? _mediaCreated : null,
         alive: _mediaHookOk ? alive : null,
         /* 这一个才是要盯的数: 脱离了 DOM 却还没被回收 = 解码器还扣着 */

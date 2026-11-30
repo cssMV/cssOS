@@ -15117,6 +15117,14 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                               n: safeInt(x && x.n, 1000000),
                             }))
                           : null,
+                        /* W2412c — 调用侧(src= / load() / play() 各多少次)。
+                         * 与 evt 配着读: play() ≫ play 事件 = 起播被打断。 */
+                        calls: Array.isArray((pv.media as any).calls)
+                          ? (pv.media as any).calls.slice(0, 8).map((x: any) => ({
+                              k: safeStr(x && x.k, 48),
+                              n: safeInt(x && x.n, 10000000),
+                            }))
+                          : null,
                         attached: safeInt((pv.media as any).attached, 10000),
                         created: safeInt((pv.media as any).created, 1000000),
                         alive: safeInt((pv.media as any).alive, 1000000),
@@ -15182,6 +15190,13 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                 ? (b.media as any).evt.slice(0, 6).map((x: any) => ({
                     k: safeStr(x && x.k, 48),
                     n: safeInt(x && x.n, 1000000),
+                  }))
+                : null,
+              /* W2412c — 调用侧, 同上。第五次了: 探针加字段这里不加就被静默丢掉。 */
+              calls: Array.isArray((b.media as any).calls)
+                ? (b.media as any).calls.slice(0, 8).map((x: any) => ({
+                    k: safeStr(x && x.k, 48),
+                    n: safeInt(x && x.n, 10000000),
                   }))
                 : null,
               attached: safeInt((b.media as any).attached, 10000),

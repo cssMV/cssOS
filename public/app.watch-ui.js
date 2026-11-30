@@ -11753,16 +11753,38 @@ function attemptWatchVideoPlaybackModule(options = {}) {
   tryPlay();
 }
 
+/* CSSOS_WAVE_2420 20261130 — 试听墙的"别救我"标记跟着这两个函数的生命周期走。
+ *
+ * enforceWatchPreviewLimit 超限时给 #watch-video / #watch-audio-preview 打上
+ * dataset.cssosLimitPaused, 看门狗 resume() 与 forceUnmuteAndPlay 见到它就不救。
+ * 不打这个标记的话: 试听墙 pause + 归零 → 救活逻辑播回去 → 再播 30 秒 → 再停,
+ * 每 30 秒一轮永不停歇, 而且那道墙等于关不住人。
+ *
+ * 清除点选在这里, 是因为这两个函数【本来就是换作品/换限制时的那一下】——
+ * 它们已经在重置 watchPreviewLimitNoticeShown, 标记跟着同一个节拍最省心。
+ * 不要改成"时间回到限制以下就自清": 试听墙自己会把 currentTime 归零,
+ * 那等于下一帧就把闸门拆了(第一版实测穿帮)。 */
+function clearLimitPauseMarks() {
+  try {
+    ["watch-video", "watch-audio-preview"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && el.dataset) delete el.dataset.cssosLimitPaused;
+    });
+  } catch (_e) { /* 清标记失败绝不能影响播放 */ }
+}
+
 function clearWatchPreviewLimit() {
   watchPreviewLimitSec = 0;
   watchPreviewLimitReason = "";
   watchPreviewLimitNoticeShown = false;
+  clearLimitPauseMarks();
 }
 
 function setWatchPreviewLimit(seconds, reason = "") {
   watchPreviewLimitSec = Math.max(0, Number(seconds || 0));
   watchPreviewLimitReason = String(reason || "").trim();
   watchPreviewLimitNoticeShown = false;
+  clearLimitPauseMarks();
 }
 
 function getWatchFrameCacheKeyModule() {

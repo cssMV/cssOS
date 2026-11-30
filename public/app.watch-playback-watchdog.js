@@ -81,6 +81,12 @@
 
       if (m.paused) {                                  // 用户主动暂停 → 不管
         if (intentPaused()) { sameFor = 0; return; }
+        /* CSSOS_WAVE_2420 20261130 — 试听墙(enforceWatchPreviewLimit)刻意停的, 同样不管。
+         * 上面那道闸问的是【用户意图】, 这道问的是【系统意图】—— 两者都算"有人故意停的",
+         * 救活逻辑都该让开。不加这一条, 这里会在 STALL_S 秒后把它当"卡死"救回去,
+         * 于是从头再播 30 秒再被墙停下, 循环不止, 而那道墙等于关不住人。
+         * 同族的 app.watch-audio-authority.js 有一模一样的缺口, 同批补上。 */
+        try { if (m.dataset && m.dataset.cssosLimitPaused === "1") { sameFor = 0; return; } } catch (e) {}
         sameFor += TICK_MS / 1000;
       } else {
         var t = Math.round(m.currentTime || 0);

@@ -7046,7 +7046,34 @@ function enforceWatchPreviewLimit() {
       ? Number(watchVideo.currentTime || 0)
       : 0;
   const current = Math.max(audioTime, videoTime);
+  /* CSSOS_WAVE_2420 20261130 — 试听墙停下的东西, 救活逻辑不准救。
+   *
+   * 原来这一刀只 pause + 归零, 没留任何痕迹。于是:
+   *   试听墙 pause 并把 currentTime 归零
+   *     → 看门狗 resume() / forceUnmuteAndPlay 发现"怎么停了?"把它播回去
+   *     → 从头再播 30 秒 → 再停 → 【每 30 秒一轮, 永远循环】
+   * W2417 遥测的序列里那些 v-30279 / v-30276 / v-25935 就是它。
+   *
+   * 这不只是震荡 —— 对免费用户, 它意味着【试听墙形同虚设】: 墙根本关不住人,
+   * 只是每 30 秒把歌倒回开头重放一遍。
+   *
+   * ⚠ 第一版我写成"自动自清"(时间回到限制以下就擦掉), 线上实测当场穿帮:
+   * 这一刀【自己就把 currentTime 归零了】, 下一次 timeupdate 必然 current=0 < limit
+   * → 标记当场被擦 → 救活逻辑照样救回去。循环只是被 900ms 节流拖慢, 没断。
+   * 「自清」这种听上去更省事的设计, 在这里恰恰是自己把闸门拆了。
+   *
+   * 正确的清除点是平台自己早就有的那两个 —— clearWatchPreviewLimit() /
+   * setWatchPreviewLimit()(切歌、换作品、付费解锁时调, 顺带重置
+   * watchPreviewLimitNoticeShown)。标记跟着它们走, 不另起一套生命周期。 */
+  const _limitMark = () => {
+    try {
+      [watchVideo, watchAudioPreview].forEach((el) => {
+        if (el && el.dataset) el.dataset.cssosLimitPaused = "1";
+      });
+    } catch (_err) { /* 打标记失败绝不能影响播放 */ }
+  };
   if (current < watchPreviewLimitSec) return false;
+  _limitMark();
   watchVideo?.pause?.();
   watchAudioPreview?.pause?.();
   try {

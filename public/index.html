@@ -2383,7 +2383,7 @@
     <script src="app.karaoke-active-word.js?v=20260507-emotion"></script>
     <script src="app.emotion-subtitle-engine.js?v=20260922-w2138-subct"></script>
     <script src="app.karaoke-settings-ui.js?v=20260507-fs-panel"></script>
-    <script src="app.js?v=20261120-w2346-aspect-21x9"></script>
+    <script src="app.js?v=20261130-w2420b"></script>
     <!-- CSSOS_MV_FLOW_RESTORE 20260505 — block moved further down
          (just before app.boot.js) so app.cssmv-governance.js's top-level
          renderDeliveryDigestSummaryModule() call sees the function defined
@@ -2429,7 +2429,7 @@
     <script src="app.emotion-fx-panel.js?v=20260720-w1765-tune-tooltip-t"></script>
     <script src="app.subtitle-tune.js?v=20260618-w995"></script>
     <script src="app.subtitle-wave-editor.js?v=20260720-w1766-tune-hub"></script>
-    <script src="app.watch-ui.js?v=20261130-w2416"></script>
+    <script src="app.watch-ui.js?v=20261130-w2420b"></script>
     <script src="app.audio-diag.js?v=20260604-w630-cleanup"></script>
     <script src="app.watch-control-capsule.js?v=20260602-w588g-nostretch"></script>
     <!-- CSSOS_WAVE_561 20260531 — Jing — 底部信息互相礼让堆叠 + 多语言国旗胶囊. -->
@@ -2627,7 +2627,7 @@
          还原 = 删掉这一行。 -->
     <script src="app.mv-chrome-landscape.js?v=20261123-w2389-curtain-on"></script>
     <script src="app.watch-title-marquee.js?v=20260822-w1856"></script>
-    <script src="app.watch-playback-watchdog.js?v=20260925-w2188-nodupgate"></script>
+    <script src="app.watch-playback-watchdog.js?v=20261130-w2420c"></script>
     <!-- CSSMV_POPUPS_THEME_FIX 20260425 #108 — Jing: light-theme paint
          for popups + clear lingering toast/info popover on watch close. -->
     <script src="app.popups-theme-fix.js?v=20260425-p2-108-popups-theme-1"></script>
@@ -2674,7 +2674,7 @@
     <script src="app.resume-after-kill.js?v=20261130-w2419c"></script>
     <script src="app.playback-authority.js?v=20261129-w2408-nostorm"></script>
     <script src="app.single-audio-enforcer.js?v=20260824-w1920"></script>
-    <script src="app.watch-audio-authority.js?v=20260922-w2138-crosstalk"></script>
+    <script src="app.watch-audio-authority.js?v=20261130-w2420c"></script>
     <script src="app.song-creation-payload.js?v=20260505c-end"></script>
     <script src="app.structure-planning.js?v=20260712-i18n"></script>
     <script src="app.run-auth.js?v=20260525-w360b-civ-payload"></script>
@@ -3106,6 +3106,13 @@
               }
               [v, a].forEach(function (el) {
                 if (!el || !el.play) return;
+                /* W2420 — 两道"系统有意暂停"的标记, 这里同样要认。
+                 * forceUnmuteAndPlay 是另一条救活路径(W2204 的注释点过它的名),
+                 * 只在看门狗那边加闸等于只堵了一半。 */
+                try {
+                  if (el.dataset && (el.dataset.cssosLimitPaused === "1" ||
+                                     el.dataset.cssosW2392Paused === "1")) return;
+                } catch (_e0) {}
                 el.play().catch(function () {
                   // Desktop blocks UNMUTED autoplay → fall back to muted so the
                   // picture still plays; sound resumes on the next gesture / hint.
@@ -3159,6 +3166,11 @@
                    * 标记归 showVideoAgain() 清 —— 它清的时候自己会 play(), 所以这里
                    * 直接 return 不会让视频永远停住。不新造机制, 只是加入已有的契约。 */
                   try { if (el.dataset && el.dataset.cssosW2392Paused === "1") return; } catch (_e3) {}
+                  /* W2420 — 试听墙(enforceWatchPreviewLimit)停下的东西也不准救。
+                   * 它 pause 并把 currentTime 归零, 救回去就是从头再播 30 秒再停 ——
+                   * 每 30 秒一轮的死循环, 而且那道墙等于关不住人。标记会自动自清:
+                   * 时间一回到限制以下(切歌/seek/付费解锁)那边顺手就擦掉。 */
+                  try { if (el.dataset && el.dataset.cssosLimitPaused === "1") return; } catch (_e4) {}
                   if (el.ended) return;
                   if (!String(el.currentSrc || el.src || "").trim()) return;
                   var now = Date.now();
@@ -3196,12 +3208,29 @@
             });
           }
           try { installAutoplayWatchdogOnce(); } catch (_e) {}
+          /* CSSOS_WAVE_2420 20261130 — 这个 observer 监听的是 document.body 的
+           * class 属性, 而影院态下 body class 变动很频繁(cssos-bg-occluded /
+           * cssos-panel-max / chrome 显隐……)。原来【每变一次就 forceUnmuteAndPlay 一次】,
+           * 对 video 和 audio 各调一次 play() —— W2417 遥测里那串
+           * "a+0 v+16 a+0 v+16"(16ms = 一帧)就是它, 每秒上千次原生播放器状态切换。
+           *
+           * observer 的真实职责是【影院态转换】, 救活播放从来不是它的活 ——
+           * 那是上面 installAutoplayWatchdogOnce 看门狗的职责(它监听
+           * pause/stalled/waiting/suspend, 还带 900ms 节流和两道意图标记)。
+           * 这里是重复的第二条救活路径, 而且没有任何节流。
+           *
+           * 改成只在【影院态真的翻转】时才调。sleep()/showChrome() 保持每次都跑 ——
+           * 它们是 chrome 空闲系统的一部分, 不在这轮范围里, 不碰。 */
+          var _lastCinema = null;
           var observer = new MutationObserver(function () {
             try { installAutoplayWatchdogOnce(); } catch (_e) {}
-            if (inCinema()) {
-              forceUnmuteAndPlay();
+            var _nowCinema = inCinema();
+            if (_nowCinema) {
+              if (_lastCinema !== true) forceUnmuteAndPlay();   // 只在【刚进影院】那一下
+              _lastCinema = true;
               sleep();
             } else {
+              _lastCinema = false;
               showChrome();
               if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
             }

@@ -142,9 +142,29 @@
    *
    * 边界: 只拦【已 ended 的】。真正卡死的源(readyState=0 / 中途 paused)ended 为 false,
    * 照常救活 —— W653 治的那个"每首要点一下才响"不会复发。 */
+  /* CSSOS_WAVE_2420 20261130 — 试听墙停下的东西, 这里也不准救。
+   *
+   * 上面 1500ms 那个定时器只看 a.paused 就把音频播回去, 闸只有 intentPaused() /
+   * soundAllowed() / ended 三道 —— 都问的是【用户意图和播放状态】, 没有一道问
+   * 【是不是系统刻意停的】。于是:
+   *   enforceWatchPreviewLimit 超 30 秒 → pause 并把 currentTime 归零
+   *     → 1.5 秒后这里把它播回去 → 从头再播 30 秒 → 再停 …… 永不停歇。
+   * 线上实测抓到的就是这条: tryPlay(app.watch-audio-authority.js:150) < :276。
+   *
+   * 讽刺的是 index.html 里 W2204 的注释写着"app.watch-audio-authority.js
+   * 早就问过这个契约所以不参与" —— 它问的只是 cssosAudioIntentPaused 那一条,
+   * 试听墙这道从来没问过。【问过一条契约不等于问全了。】
+   *
+   * 按本文件 W1857 自己的教训: 320ms 那条二次重试是独立路径, 不在那里同样拦,
+   * 这道闸就等于漏了一半 —— 所以两处都加。 */
+  function limitPaused(el) {
+    try { return !!(el && el.dataset && el.dataset.cssosLimitPaused === "1"); } catch (e) { return false; }
+  }
+
   function tryPlay(a, mySeq) {
     if (!a || mySeq !== _seq) return;
     if (intentPaused()) return;
+    if (limitPaused(a)) return;   // W2420 — 试听墙刻意停的, 别救
     if (a.ended) return;   // 放完了就该让位给切歌逻辑, 不是把它拉回来重播
     try {
       var p = a.play();
@@ -153,7 +173,7 @@
           if (soundAllowed() && mySeq === _seq && !intentPaused()) {
             // W1857 — 这条 320ms 的二次重试是【独立路径】, 不经过 tryPlay 的入口检查,
             //   不在这里同样拦 ended, 上面那道闸就等于漏了一半。
-            setTimeout(function () { try { if (mySeq === _seq && a.paused && !a.ended && !intentPaused()) a.play().catch(function () {}); } catch (e) {} }, 320);
+            setTimeout(function () { try { if (mySeq === _seq && a.paused && !a.ended && !intentPaused() && !limitPaused(a)) a.play().catch(function () {}); } catch (e) {} }, 320);
           }
         });
       }

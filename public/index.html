@@ -3005,6 +3005,18 @@
             } catch (_e) {}
             hideChrome();
           }
+          /* W2421 — 音频还需要解锁吗? 只要有一条【真的在出声】就算已经解锁。
+           * 静音播放不算: iOS 拦下有声自动播放时, 上面那段 catch 会退回静音播放,
+           * 那种状态下解锁这件事还没完成, 下一次手势仍该再试一次。 */
+          function needsAudioUnblock() {
+            try {
+              var a = document.getElementById("watch-audio-preview");
+              if (a && !a.paused && !a.muted && a.volume > 0) return false;
+              var v = document.getElementById("watch-video");
+              if (v && !v.paused && !v.muted && v.volume > 0) return false;
+              return true;
+            } catch (_e) { return false; }   /* 判不了就不调, 宁可少一次 */
+          }
           function wake() {
             if (!inCinema()) {
               showChrome();
@@ -3015,7 +3027,20 @@
             /* W335 20260522 — first user gesture in cinema → try to unblock
              * audio. iOS Safari blocks autoplay on load; this is the earliest
              * moment we have a real user-gesture context to call play(). */
-            forceUnmuteAndPlay();
+            /* CSSOS_WAVE_2421 20261130 — 上面那句原意是【first user gesture】,
+             * 实现成了【每一次事件】。wake 绑在 pointermove 上, 而 pointermove
+             * 每 8~9ms 就发一次 —— 于是每秒约 120 次 forceUnmuteAndPlay,
+             * 对 video 和 audio 各 play() 一遍。W2417 遥测实测:
+             *   每秒 1.967 次(比修这一轮之前的 1.714 还高)
+             *   间隔五桶 [48,6,1,2,1] —— 59 次事件里 48 次间隔 <50ms
+             *   序列 a+9 a+5 a+12 a+8 a+9 a+7 …… 全是个位数毫秒
+             * 上一轮没抓到它, 只因为采样那会儿没人动鼠标 —— 而动鼠标正是用户
+             * 在看 MV 的时候。【按需求原文(first)办, 震荡自然就没了。】
+             *
+             * 判据取【有没有一条在出声】而不是"调用过几次": 音频一旦真的响了,
+             * 解锁这件事就已经完成, 再调纯属空转; 而只要还没响(iOS 拦下了、
+             * 或被静音兜底了), 下一次手势照样会试 —— W335 要的能力一分没少。 */
+            if (needsAudioUnblock()) forceUnmuteAndPlay();
             if (idleTimer) clearTimeout(idleTimer);
             idleTimer = setTimeout(sleep, IDLE_MS);
           }

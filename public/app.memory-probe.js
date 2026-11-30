@@ -813,6 +813,17 @@
           for (let i = 0; i < raw.length && fr.length < _OSC_FRAMES; i++) {
             const ln = raw[i].trim();
             if (!ln || /app\.memory-probe\.js/.test(ln)) continue;   /* 跳过探针自己这几帧 */
+            /* W2417c — 跳过【play/pause 的包装层】。实测栈长这样:
+             *   at HTMLMediaElement.play (app.echo-probe.js:55)
+             *   at HTMLMediaElement.play (app.solo-player.js:204)
+             *   at HTMLMediaElement.play (app.single-audio-enforcer…)
+             *   at v.p…                      ← 真调用方被挤到第 4 帧外
+             * 三个模块各自 patch 了 HTMLMediaElement.prototype.play, 层层套娃,
+             * 栈帧从 3 加到 6 只是多看见两层包装。判据取【帧名正好是
+             * HTMLMediaElement.play/pause】—— 真正的调用方绝不会这样显示,
+             * 所以这一刀不会误伤。sentryWrapped 同理(Sentry 的全局包装)。 */
+            if (/at HTMLMediaElement\.(play|pause)\b/.test(ln)) continue;
+            if (/\bsentryWrapped\b/.test(ln)) continue;
             fr.push(ln.replace(/https?:\/\/[^/]+\//g, "").replace(/\?v=[^:)]*/g, "").slice(0, 52));
           }
           if (fr.length) sig = fr.join(" < ");

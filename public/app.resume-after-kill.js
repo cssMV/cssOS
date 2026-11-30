@@ -87,6 +87,50 @@
   function stamp() { try { sessionStorage.setItem(MARK, String(Date.now())); } catch (_e) {} }
 
   /* ── 恢复 ──────────────────────────────────────────────────────────────── */
+  /* W2419b — 【绝不自己开面板】, 等 app.autoplay-feed.js 开。
+   *
+   * 我第一版真的自己开了(照搬 share-link-router 的序列), 线上实测: 我 remove 掉
+   * hidden、1.2 秒后又补一次, 两次都被加了回去 —— 面板 hidden:true、minimized:"true"。
+   * 查下去才发现那【不是 bug, 是正确行为】: app.autoplay-feed.js 的偏好
+   * cssos.autoEnterMv 还是 "ask", 询问门按住面板等用户回答, 本就该按住。
+   *
+   * 更要紧的是 W1891 那条教训, 原话:
+   *   「同一次进站开了两首歌, 互相抢音频……我加的是一条多余的第二入口。」
+   * 偏好为 "always" 时 autoplay-feed 会自己开面板连播【最新作品】, 我若同时开面板
+   * 播【崩溃前那首】, 就是一模一样的第二入口。差一点原样再踩一次。
+   *
+   * 所以分工改成: 开不开面板永远归 autoplay-feed(它认得 "always"/"never"/
+   * userClosedWatch 这些用户意图, 我不认); 我只在它开好之后, 把作品换成崩溃前
+   * 那一首并 seek 回原位置。它不开(ask 没人答 / never / 用户自己关过影院),
+   * 我就【什么都不做】—— 用户不想看, 替他开才是打扰。 */
+  function panelOpen() {
+    try {
+      var wp = document.getElementById("watch-panel");
+      if (!wp || wp.classList.contains("hidden")) return false;
+      if (wp.dataset && wp.dataset.minimized === "true") return false;
+      var cs = getComputedStyle(wp);
+      return cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0.01;
+    } catch (_e) { return false; }
+  }
+
+  /* 等 autoplay-feed 把面板开起来, 再换曲 + seek。
+   * 它一直不开 = 用户不想看(ask 没人答 / never / 自己关过影院)→ 到点放弃, 什么都不做。 */
+  function waitPanelThenResume(wid, targetS, deadline) {
+    try {
+      if (!panelOpen()) {
+        if (Date.now() > deadline) {
+          try { console.info("[W2419] 面板一直没开(用户偏好如此)→ 不续播, 不打扰"); } catch (_e) {}
+          return;
+        }
+        setTimeout(function () { waitPanelThenResume(wid, targetS, deadline); }, 500);
+        return;
+      }
+      try { console.info("[W2419] 面板已开 → 换回 " + wid + " @ " + targetS + "s"); } catch (_e) {}
+      globalThis.cssosOpenWorkById(wid);
+      seekWhenReady(targetS, Date.now() + 30000);
+    } catch (_e) {}
+  }
+
   function seekWhenReady(targetS, deadline) {
     try {
       if (Date.now() > deadline) return;
@@ -95,6 +139,16 @@
       if (!el || !(el.duration > 0)) { setTimeout(function () { seekWhenReady(targetS, deadline); }, 400); return; }
       if (targetS >= el.duration - 3) return;           // 本来就快放完了, 不折腾
       try { el.currentTime = targetS; } catch (_e) {}
+      /* 画面也要动起来。但【不跟降级逻辑抢】—— cssosW2392Paused 是
+       * app.video-slideshow-fallback.js 刻意藏起视频时打的标记, W2417 刚把这条
+       * 契约补全(看门狗不再无视它), 我自己更不能带头破例。 */
+      try {
+        var v = document.getElementById("watch-video");
+        if (v && v.paused && String(v.currentSrc || v.src || "").trim() &&
+            !(v.dataset && v.dataset.cssosW2392Paused === "1")) {
+          var p = v.play(); if (p && p.catch) p.catch(function () {});
+        }
+      } catch (_e) {}
       try { console.info("[W2419] 被回收后续播 → " + targetS + "s"); } catch (_e) {}
     } catch (_e) {}
   }
@@ -122,9 +176,9 @@
       if (typeof globalThis.cssosOpenWorkById !== "function") return;
       var target = Math.max(0, rec.t - REWIND_S);       // 退 2 秒再接
       try { console.info("[W2419] 上一页是被外力终止的 → 接着播 " + rec.w + " @ " + target + "s"); } catch (_e) {}
-      /* ④ 一个字都不碰静音状态 —— 声音交给平台已有的 Tap-for-sound。 */
-      globalThis.cssosOpenWorkById(rec.w);
-      seekWhenReady(target, Date.now() + 30000);
+      /* ④ 一个字都不碰静音状态 —— 声音交给平台已有的 Tap-for-sound。
+       * 开面板归 autoplay-feed, 我只等它开好再接手(见 panelOpen 上面那段)。 */
+      waitPanelThenResume(rec.w, target, Date.now() + 40000);
     } catch (_e) {}
   }
 

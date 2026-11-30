@@ -15141,6 +15141,25 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                           : null,
                         calls_cut: (pv.media as any).calls_cut != null
                           ? safeInt((pv.media as any).calls_cut, 100000) : null,
+                        /* W2414 — 去重为什么一次都没拦住。who[0] 就是 1/s 的调用方。 */
+                        thumb_why: ((pv.media as any).thumb_why && typeof (pv.media as any).thumb_why === "object")
+                          ? {
+                              sets: safeInt((pv.media as any).thumb_why.sets, 10000000),
+                              same: safeInt((pv.media as any).thumb_why.same, 10000000),
+                              diff: safeInt((pv.media as any).thumb_why.diff, 10000000),
+                              stacked: safeInt((pv.media as any).thumb_why.stacked, 10000000),
+                              who_cut: safeInt((pv.media as any).thumb_why.who_cut, 100000),
+                              who: Array.isArray((pv.media as any).thumb_why.who)
+                                ? (pv.media as any).thumb_why.who.slice(0, 4).map((x: any) => ({
+                                    k: safeStr(x && x.k, 180),
+                                    n: safeInt(x && x.n, 10000000),
+                                  }))
+                                : null,
+                              tail: Array.isArray((pv.media as any).thumb_why.tail)
+                                ? (pv.media as any).thumb_why.tail.slice(0, 2).map((x: any) => safeStr(x, 32))
+                                : null,
+                            }
+                          : null,
                         attached: safeInt((pv.media as any).attached, 10000),
                         created: safeInt((pv.media as any).created, 1000000),
                         alive: safeInt((pv.media as any).alive, 1000000),
@@ -15233,6 +15252,25 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                 : null,
               calls_cut: (b.media as any).calls_cut != null
                 ? safeInt((b.media as any).calls_cut, 100000) : null,
+              /* W2414 — 同上, 活体侧也要带。不用等它崩就能读到是谁在调。 */
+              thumb_why: ((b.media as any).thumb_why && typeof (b.media as any).thumb_why === "object")
+                ? {
+                    sets: safeInt((b.media as any).thumb_why.sets, 10000000),
+                    same: safeInt((b.media as any).thumb_why.same, 10000000),
+                    diff: safeInt((b.media as any).thumb_why.diff, 10000000),
+                    stacked: safeInt((b.media as any).thumb_why.stacked, 10000000),
+                    who_cut: safeInt((b.media as any).thumb_why.who_cut, 100000),
+                    who: Array.isArray((b.media as any).thumb_why.who)
+                      ? (b.media as any).thumb_why.who.slice(0, 4).map((x: any) => ({
+                          k: safeStr(x && x.k, 180),
+                          n: safeInt(x && x.n, 10000000),
+                        }))
+                      : null,
+                    tail: Array.isArray((b.media as any).thumb_why.tail)
+                      ? (b.media as any).thumb_why.tail.slice(0, 2).map((x: any) => safeStr(x, 32))
+                      : null,
+                  }
+                : null,
               attached: safeInt((b.media as any).attached, 10000),
               created: safeInt((b.media as any).created, 1000000),
               alive: safeInt((b.media as any).alive, 1000000),

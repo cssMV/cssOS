@@ -733,6 +733,76 @@
   function _mTag(el) {
     try { return el.tagName.toLowerCase() + (el.id ? "#" + el.id : ""); } catch (_) { return "?"; }
   }
+
+  /* CSSOS_WAVE_2414 20261130 —— 只盯 video#foryou-thumb-video 一个元素, 回答
+   * 【为什么 W2413b 的去重一次都没拦住】。
+   *
+   * 实测(09:25 那页, 修后): src= 在 30.0s 内从 198 涨到 228 = 整整 1.00/s,
+   * 而线上字节确认去重就在那里(curl 过)。所以 `cur !== want` 每一次都为真。
+   * 我已经按形状猜过三轮(error 重试环 / 探针自己打坏了 getter / 两个调用方
+   * 乒乓), 三条都站不住 —— load() 只比 src= 多 2, 说明 removeAttribute+load()
+   * 那条复位路径【不在环里】; getter 用的是原生 d.get, 没打坏。
+   *
+   * 猜不动就别猜。这一轮只要两样事实:
+   *   ① same: 新值与当前 src 相等的次数 —— 若 same 很大 = 去重的比较写错了
+   *      (两个值其实一样却判成不等); 若 same ≈ 0 = 每次真的换了一个值, 去重
+   *      没有可拦的东西, 得去治调用方。
+   *   ② who: 调用栈签名 —— 直接点名是谁在 1/s 地调。grep 只找到一个热路径
+   *      (handleWatchVideoCanPlay), 但 canplay 没有理由 1/s 地触发, 说明
+   *      grep 漏了某条路(bundle 里的旧副本? 动态注入? 另一个事件?)。
+   *
+   * 成本: new Error().stack 不便宜, 所以 ①只对这一个元素做, ②只采前 400 次,
+   * 之后只计数不再取栈。1/s × 400 = 不到 7 分钟就采满, 够用。 */
+  const _TW_TAG = "video#foryou-thumb-video", _TW_STACK_MAX = 400;
+  let _tw = null;
+  try {
+    _tw = { sets: 0, same: 0, diff: 0, stacked: 0, who: Object.create(null), tail: [] };
+  } catch (_) { _tw = null; }
+  function _twNote(el, v) {
+    if (!_tw) return;
+    try {
+      _tw.sets++;
+      let cur = "";
+      try { cur = String(el.currentSrc || el.src || ""); } catch (_) {}
+      const want = String(v == null ? "" : v);
+      if (cur === want) _tw.same++; else _tw.diff++;
+      /* 值的尾巴 —— 只留最后 28 个字符, 够看出是不是在两个地址之间乒乓,
+       * 又不会把整条 URL 搬进遥测。只记最近两个【不同的】值。 */
+      try {
+        const t = want.slice(-28);
+        if (_tw.tail[0] !== t) { _tw.tail.unshift(t); if (_tw.tail.length > 2) _tw.tail.pop(); }
+      } catch (_) {}
+      if (_tw.stacked < _TW_STACK_MAX) {
+        _tw.stacked++;
+        let sig = "?";
+        try {
+          const raw = String(new Error().stack || "").split("\n");
+          const fr = [];
+          for (let i = 0; i < raw.length && fr.length < 3; i++) {
+            const ln = raw[i].trim();
+            if (!ln || /app\.memory-probe\.js/.test(ln)) continue;   /* 跳过探针自己这几帧 */
+            fr.push(ln.replace(/https?:\/\/[^/]+\//g, "").replace(/\?v=[^:)]*/g, "").slice(0, 60));
+          }
+          if (fr.length) sig = fr.join(" < ");
+        } catch (_) {}
+        _tw.who[sig] = (_tw.who[sig] || 0) + 1;
+      }
+    } catch (_) { /* 记账失败绝不能影响播放 */ }
+  }
+  function _twOut() {
+    if (!_tw || !_tw.sets) return null;
+    try {
+      const who = [];
+      const ks = Object.keys(_tw.who);
+      for (let i = 0; i < ks.length; i++) who.push({ k: ks[i].slice(0, 180), n: _tw.who[ks[i]] });
+      who.sort(function (x, y) { return y.n - x.n; });
+      return {
+        sets: _tw.sets, same: _tw.same, diff: _tw.diff,
+        stacked: _tw.stacked, who_cut: Math.max(0, who.length - 4),
+        who: who.slice(0, 4), tail: _tw.tail.slice(0, 2),
+      };
+    } catch (_) { return null; }
+  }
   try {
     const MP = (typeof HTMLMediaElement === "function") && HTMLMediaElement.prototype;
     if (MP) {
@@ -758,6 +828,7 @@
             try {
               const k = _mTag(this) + ":src=";
               _mcall[k] = (_mcall[k] || 0) + 1;
+              if (k === _TW_TAG + ":src=") _twNote(this, v);   /* W2414 */
             } catch (_) {}
             return oset.call(this, v);
           },
@@ -845,6 +916,8 @@
          * 「清单 N 实际 M」必须自己报出来, 见 audit-must-report-its-own-gaps。 */
         calls: _mcallOk ? calls.slice(0, 14) : null,
         calls_cut: _mcallOk ? Math.max(0, calls.length - 14) : null,
+        /* W2414 —— 去重为什么没拦住。who 里排第一的那一条就是 1/s 的调用方。 */
+        thumb_why: _twOut(),
         created: _mediaHookOk ? _mediaCreated : null,
         alive: _mediaHookOk ? alive : null,
         /* 这一个才是要盯的数: 脱离了 DOM 却还没被回收 = 解码器还扣着 */

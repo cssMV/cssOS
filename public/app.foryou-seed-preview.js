@@ -257,13 +257,38 @@ globalThis.requestThumbnailDataUrl = requestThumbnailDataUrl;
 globalThis.requestThumbnailVariantPool = requestThumbnailVariantPool;
 globalThis.requestForyouThumbnail = requestForyouThumbnail;
 
+/* CSSOS_WAVE_2413b 20261130 — 源没变就【不要重设源】。
+ *
+ * 现场数据(11-30 04:08:53 那次强退, 存活 2164s): 临死那一刻
+ *   video#foryou-thumb-video:load()  1850
+ *   video#foryou-thumb-video:src=    1841
+ * 36 分钟里把同一个缩略图视频的源重设了 1841 次 —— 约每秒 0.85 次。
+ * 同一条现场里合成面 110MB / 90 层, 是历来最高(此前 39~62MB), 存活也最长。
+ *
+ * 为什么这是真伤: 每次 src= + load() 都让 WebKit【拆掉并重建一个原生 media
+ * player】。那是原生分配 —— 对 JS 堆、合成面、层数、DOM 四个维度全都不可见,
+ * 这正是今晚六次崩溃"每一维都是平的"却照样被杀的原因
+ * (见 safari-oom-is-compositing-not-heap: 杀的不是 JS 堆)。
+ *
+ * 谁在反复调: handleWatchVideoCanPlay()(app.watch-ui.js)—— canplay 在播放
+ * 过程中反复触发(缓冲、seek、暂停后再起播都会), 而 uri 取的是
+ * watchVideo.currentSrc, 只在【换歌】时才变。于是绝大多数调用传的是同一个源,
+ * 却照样走一遍完整的拆建。
+ *
+ * 这次只删冗余, 不改意图: muted/playsInline 照旧每次确认; play() 保留但只在
+ * 真的停着时才调(源没变时元素本来就在播, 再 play() 是空操作)。
+ * 【不是关掉这个功能, 是不要为同一个源重复付拆建的钱。】 */
 function setForyouThumbVideo(uri) {
   if (!foryouThumbVideo || !uri) return false;
-  foryouThumbVideo.src = uri;
+  const want = String(uri);
+  const cur = String(foryouThumbVideo.currentSrc || foryouThumbVideo.src || "");
+  if (cur !== want) {
+    foryouThumbVideo.src = uri;
+    foryouThumbVideo.load?.();
+  }
   foryouThumbVideo.muted = true;
   foryouThumbVideo.playsInline = true;
-  foryouThumbVideo.load?.();
-  foryouThumbVideo.play?.().catch(() => {});
+  if (foryouThumbVideo.paused) foryouThumbVideo.play?.().catch(() => {});
   syncForyouThumbFallback("video");
   return true;
 }

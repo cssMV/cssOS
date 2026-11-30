@@ -2243,7 +2243,7 @@
          引用 → 5/18 起没有任何样本, OOM 排查完全失明, 尤其 iOS 一条样本都没有).
          每 30s + pagehide/visibility sendBeacon 到 /api/telemetry/memory, 极轻量.
          恢复后才能"边改边看遥测的 dom_nodes/images", 据此决定 OOM 第二刀砍哪里. -->
-    <script src="app.memory-probe.js?v=20261130-w2413-ticklate"></script>
+    <script src="app.memory-probe.js?v=20261130-w2413b-calls14"></script>
     <!-- CSSOS_WAVE_2398 — 合成面水位闸: 消费探针算出的 pressure 去【动手】。
          必须排在 app.memory-probe.js 之后(它读 cssmemProbe.surface())。 -->
     <script src="app.surface-watchdog.js?v=20261128-w2400b"></script>
@@ -2565,7 +2565,7 @@
          孤岛已实测(全 ?.() 调用/无渲染期裸调); 管理员专属, 对用户/审核零影响. 回退: 改回普通 src. -->
     <script src="app.admin-errors-panel.js?v=20260508-wave82"></script>
     <script src="app.admin-ops-panel.js?v=20260526-w463-skeleton-admin"></script>
-    <script src="app.foryou-seed-preview.js?v=20260523-w348-imgthumb-proxy"></script>
+    <script src="app.foryou-seed-preview.js?v=20261130-w2413b-thumb-dedupe"></script>
     <script src="app.mv-engines-catalog.js?v=20260419-p2-57d-anon-silent-1"></script>
     <script src="app.mv-tiers-catalog.js?v=20260419-p2-mv-naming-1"></script>
     <script src="app.cssmv-seed-bank.js?v=20260521-w272-cachebust"></script>

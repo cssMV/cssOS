@@ -15131,12 +15131,16 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                           : null,
                         /* W2412c — 调用侧(src= / load() / play() 各多少次)。
                          * 与 evt 配着读: play() ≫ play 事件 = 起播被打断。 */
+                        /* W2413b — 8 → 14 + 带出被切条数。03:29 那次正好顶到 8 条,
+                         * 我照那 8 条就宣布推测被证伪, 而真凶随时可能在被切掉的那截里。 */
                         calls: Array.isArray((pv.media as any).calls)
-                          ? (pv.media as any).calls.slice(0, 8).map((x: any) => ({
+                          ? (pv.media as any).calls.slice(0, 14).map((x: any) => ({
                               k: safeStr(x && x.k, 48),
                               n: safeInt(x && x.n, 10000000),
                             }))
                           : null,
+                        calls_cut: (pv.media as any).calls_cut != null
+                          ? safeInt((pv.media as any).calls_cut, 100000) : null,
                         attached: safeInt((pv.media as any).attached, 10000),
                         created: safeInt((pv.media as any).created, 1000000),
                         alive: safeInt((pv.media as any).alive, 1000000),
@@ -15157,8 +15161,12 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                         n: safeInt((pv.tick_late as any).n, 1000),
                       }
                     : null,
-                  /* W2413 — 下面那份 surface 有多陈(它是唯一走缓存的维度)。 */
-                  surf_age_ms: safeInt(pv.surf_age_ms, 100000000),
+                  /* W2413 — 下面那份 surface 有多陈(它是唯一走缓存的维度)。
+                   * W2413b 修: 原来写成裸 safeInt, 而 safeInt(undefined) = 0 ——
+                   * 旧探针的页面上报回来就成了"面龄 0ms = 刚量的", 彻底读反。
+                   * 【0 必须是"真的刚量过", 不能是"没量到"】, 见
+                   * duration-zero-is-unmeasured-not-short —— 同一个坑第二次。 */
+                  surf_age_ms: pv.surf_age_ms != null ? safeInt(pv.surf_age_ms, 100000000) : null,
                   interval_sites: Array.isArray(pv.interval_sites)
                     ? pv.interval_sites.slice(0, 5).map((x: any) => safeStr(x, 120)) : [],
                   surface: pvSurf ? {
@@ -15218,11 +15226,13 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                 : null,
               /* W2412c — 调用侧, 同上。第五次了: 探针加字段这里不加就被静默丢掉。 */
               calls: Array.isArray((b.media as any).calls)
-                ? (b.media as any).calls.slice(0, 8).map((x: any) => ({
+                ? (b.media as any).calls.slice(0, 14).map((x: any) => ({
                     k: safeStr(x && x.k, 48),
                     n: safeInt(x && x.n, 10000000),
                   }))
                 : null,
+              calls_cut: (b.media as any).calls_cut != null
+                ? safeInt((b.media as any).calls_cut, 100000) : null,
               attached: safeInt((b.media as any).attached, 10000),
               created: safeInt((b.media as any).created, 1000000),
               alive: safeInt((b.media as any).alive, 1000000),

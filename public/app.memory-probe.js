@@ -838,7 +838,13 @@
         attached: els.length,
         pauses: _pauseCount,
         evt: evt.slice(0, 6),
-        calls: _mcallOk ? calls.slice(0, 8) : null,
+        /* W2413b — 8 → 14, 并把【被切掉几条】如实带出来。
+         * 11-30 03:29 那次现场 calls 正好是 8 条 = 顶到上限, 我当时注意到了
+         * 却没管, 直接照那 8 条宣布"推测被证伪" —— 而真凶 foryou-thumb-video
+         * (1841 次 src=)随时可能就在被切掉的那一截里。这次它恰好排第一才被看见。
+         * 「清单 N 实际 M」必须自己报出来, 见 audit-must-report-its-own-gaps。 */
+        calls: _mcallOk ? calls.slice(0, 14) : null,
+        calls_cut: _mcallOk ? Math.max(0, calls.length - 14) : null,
         created: _mediaHookOk ? _mediaCreated : null,
         alive: _mediaHookOk ? alive : null,
         /* 这一个才是要盯的数: 脱离了 DOM 却还没被回收 = 解码器还扣着 */

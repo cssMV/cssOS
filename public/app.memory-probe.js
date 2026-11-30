@@ -508,6 +508,7 @@
         open_panels: snap.open_panels || [],
         surface: snap.surface || null,
         now_playing: snap.now_playing || null,   // W2404 — 黑匣子也要带上"在播哪首"
+        media: snap.media || null,               // W2412 — 临死那一刻媒体管线扣着多少
         visibility: snap.visibility,
         url: String(location.pathname + location.search).slice(0, 160),
         plays: _playCount,
@@ -632,6 +633,99 @@
     } catch (_) { return null; }
   }
 
+  /* CSSOS_WAVE_2412 —— 媒体管线这一维, 以前整个缺席。
+   *
+   * 为什么非加不可: 2026-11-30 00:41 那条临死现场, 我们量的【每一个】指标
+   * 从第 28 秒到第 1020 秒全是平的 —— 层数 24~25、DOM 2805~2970、
+   * 图 22 / 视 3 / 音 2 一个没多、blob 0、定时器 46~48、压力 green 到死,
+   * 然后 Safari 在第 1048 秒把它杀了。
+   *
+   * 平的原因不是"没有东西在涨", 是【这把尺子不量那个东西】:
+   *   · heap 在 Safari 上取不到(本文件 14 行早就写了), 52 行样本全是空。
+   *     我此前说的"堆稳定在 24~49MB"是 Chrome 窗格的数 —— 拿它给 Safari
+   *     的崩溃背书是错的判据, 在此更正。
+   *   · videos/audios 只数【元素个数】。一个播了 17 分钟的 <video>, 涨的是
+   *     解码缓冲和 buffered ranges, 元素个数一个都不会多。
+   *   · 最要命的一类根本不在 document 里: 已经脱离 DOM、却还没被回收的
+   *     媒体元素各自扣着一套解码器, 而 querySelectorAll("video") 看不见它们。
+   *     平台是【四轨分离】(见 never-burn-in-separate-tracks), 切歌 156 次,
+   *     这类残留正是最可能的去处。
+   *
+   * 于是量三样:
+   *   ① created / alive / attached —— alive-attached = 脱离了却没回收的个数。
+   *      alive 用 WeakRef 数(Safari 14.1+)。单看一帧说明不了问题(GC 是懒的),
+   *      看【17 分钟里是锯齿还是单调爬升】才是判据。
+   *   ② buf_s / ranges —— 还扣在手里的媒体秒数, 以及 buffered 被切成几段。
+   *      反复 seek 会把 buffered 打碎, 段数持续涨 = 数据没被放掉。
+   *   ③ dec_mb —— webkitVideo/AudioDecodedByteCount(WebKit 专有, 正好是
+   *      我们要的那个量)。它是累计值, 所以看【斜率】不看绝对值。
+   *
+   * ⚠ 钩 document.createElement 是会波及全站的改动: 包装函数一旦抛异常,
+   *   全平台的 createElement 都跟着废。所以下面每一层都有 try/catch,
+   *   任何一步出问题都原样走原生实现, 并且永久自我关闭(_mediaHookOk=false)。 */
+  let _mediaCreated = 0, _mediaRefs = [], _mediaHookOk = false;
+  try {
+    if (typeof WeakRef === "function" && document && document.createElement) {
+      const _origCreate = document.createElement.bind(document);
+      document.createElement = function (tag) {
+        const el = _origCreate.apply(null, arguments);
+        try {
+          const t = String(tag || "").toLowerCase();
+          if (t === "video" || t === "audio") {
+            _mediaCreated++;
+            if (_mediaRefs.length < 4000) _mediaRefs.push(new WeakRef(el));
+          }
+        } catch (_) { /* 记账失败绝不能影响元素创建 */ }
+        return el;
+      };
+      _mediaHookOk = true;
+    }
+  } catch (_) { _mediaHookOk = false; }
+
+  function mediaLoad() {
+    try {
+      const els = [].concat(
+        Array.prototype.slice.call(document.querySelectorAll("video")),
+        Array.prototype.slice.call(document.querySelectorAll("audio"))
+      );
+      let ranges = 0, bufS = 0, decBytes = 0, playing = 0;
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        try {
+          if (!el.paused) playing++;
+          const b = el.buffered;
+          if (b) {
+            ranges += b.length;
+            for (let k = 0; k < b.length; k++) bufS += (b.end(k) - b.start(k)) || 0;
+          }
+          decBytes += (el.webkitVideoDecodedByteCount || 0) + (el.webkitAudioDecodedByteCount || 0);
+        } catch (_) {}
+      }
+      /* alive: WeakRef 还能 deref 出来的 = 尚未被回收。顺手压实数组,
+       * 否则 17 分钟下来全是已死的空壳, 白白占着内存(探针自己变成泄漏源, 很讽刺)。 */
+      let alive = 0;
+      if (_mediaHookOk) {
+        const kept = [];
+        for (let i = 0; i < _mediaRefs.length; i++) {
+          const o = _mediaRefs[i].deref();
+          if (o) { alive++; kept.push(_mediaRefs[i]); }
+        }
+        _mediaRefs = kept;
+      }
+      return {
+        attached: els.length,
+        created: _mediaHookOk ? _mediaCreated : null,
+        alive: _mediaHookOk ? alive : null,
+        /* 这一个才是要盯的数: 脱离了 DOM 却还没被回收 = 解码器还扣着 */
+        orphan: _mediaHookOk ? Math.max(0, alive - els.length) : null,
+        playing,
+        ranges,
+        buf_s: Math.round(bufS),
+        dec_mb: Math.round(decBytes / 1048576),
+      };
+    } catch (_) { return null; }
+  }
+
   function snapshot() {
     const now = Date.now();
     const perf = performance;
@@ -703,6 +797,7 @@
       surface: snapSurface,                  // W2392 — 致命的那个数, 以前整个缺席
       plays: _playCount,                     // W2392 — "切过多少首"
       now_playing: nowPlaying(),             // W2404 — 死在【哪一首】的第几秒
+      media: mediaLoad(),                    // W2412 — 媒体管线(orphan / buffered / 解码量)
       crash_recovered: crashRecovered,
       crash_source: crashSource || null,
       platform: isCapacitor ? "capacitor" : (isIOS ? "ios-safari" : "web"),

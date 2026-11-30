@@ -14942,6 +14942,15 @@ async function ensureTelemetryMemorySchema(): Promise<void> {
        * 崩了只知道"第 12 首时死的", 答不出是哪一首、放到第几秒、当时是真视频还是幻灯。
        * 不补这一列, 自动播放压测跑一晚上也定位不到具体作品。 */
       ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS now_playing JSONB NULL;
+
+      /* CSSOS_WAVE_2412 20261130 — 媒体管线这一维, 以前整个缺席。
+       * 00:41 那条临死现场, 我们量的【每一个】指标从第 28 秒到第 1020 秒全是平的
+       * (层数 24~25 / DOM 2805~2970 / 图22 视3 音2 一个没多 / blob 0 / green 到死),
+       * Safari 还是在第 1048 秒杀了它 —— 凶手不在我们量的维度里。
+       * media 装的是: 脱离 DOM 却还没被回收的媒体元素个数(orphan —— 各自扣着一套
+       * 解码器, 而 querySelectorAll("video") 看不见它们)、还握在手里的 buffered
+       * 秒数与段数、以及累计解码字节(WebKit 专有计数器)。 */
+      ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS media JSONB NULL;
     `));
     __telemetryMemorySchemaEnsured = true;
   } catch (e) {
@@ -14966,7 +14975,7 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         blob_urls, inflight_fetch, active_intervals, module_globals,
         script_tags_eager, script_tags_lazy,
         open_panels, open_panel_count, visibility, ua,
-        dom_hotspot, raf_sites, surface, post_mortem, now_playing
+        dom_hotspot, raf_sites, surface, post_mortem, now_playing, media
       ) VALUES (
         $1::uuid, $2, $3, $4, $5, $6,
         $7, $8, $9,
@@ -14974,7 +14983,7 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         $14, $15, $16, $17,
         $18, $19,
         $20::jsonb, $21, $22, $23,
-        $24::jsonb, $25::jsonb, $26::jsonb, $27::jsonb, $28::jsonb
+        $24::jsonb, $25::jsonb, $26::jsonb, $27::jsonb, $28::jsonb, $29::jsonb
       )`,
       [
         userId, safeStr(b.platform, 32), safeStr(b.pressure, 16),
@@ -15096,6 +15105,19 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                         play_index: safeInt((pv.now_playing as any).play_index, 100000),
                       }
                     : null,
+                  /* W2412 — 临死那一刻媒体管线扣着多少。orphan 是要盯的那个数。 */
+                  media: (pv.media && typeof pv.media === "object")
+                    ? {
+                        attached: safeInt((pv.media as any).attached, 10000),
+                        created: safeInt((pv.media as any).created, 1000000),
+                        alive: safeInt((pv.media as any).alive, 1000000),
+                        orphan: safeInt((pv.media as any).orphan, 1000000),
+                        playing: safeInt((pv.media as any).playing, 10000),
+                        ranges: safeInt((pv.media as any).ranges, 1000000),
+                        buf_s: safeInt((pv.media as any).buf_s, 10000000),
+                        dec_mb: safeInt((pv.media as any).dec_mb, 10000000),
+                      }
+                    : null,
                   interval_sites: Array.isArray(pv.interval_sites)
                     ? pv.interval_sites.slice(0, 5).map((x: any) => safeStr(x, 120)) : [],
                   surface: pvSurf ? {
@@ -15139,6 +15161,20 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
               dur: safeInt((b.now_playing as any).dur, 100000),
               kind: safeStr((b.now_playing as any).kind, 32),
               play_index: safeInt((b.now_playing as any).play_index, 100000),
+            })
+          : null,
+        /* W2412 — $29 media(活体快照侧)。同一条规矩, 第四次了: 探针加字段,
+         * 这里不加就被静默丢掉, 而上报照样回 {ok:true,stored:true}。 */
+        (b.media && typeof b.media === "object")
+          ? JSON.stringify({
+              attached: safeInt((b.media as any).attached, 10000),
+              created: safeInt((b.media as any).created, 1000000),
+              alive: safeInt((b.media as any).alive, 1000000),
+              orphan: safeInt((b.media as any).orphan, 1000000),
+              playing: safeInt((b.media as any).playing, 10000),
+              ranges: safeInt((b.media as any).ranges, 1000000),
+              buf_s: safeInt((b.media as any).buf_s, 10000000),
+              dec_mb: safeInt((b.media as any).dec_mb, 10000000),
             })
           : null,
       ],

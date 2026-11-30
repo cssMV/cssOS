@@ -9501,11 +9501,18 @@ function suspendBgVideosForMvModule() {
     const v = document.getElementById(id);
     if (!v) return;
     if (!v.__cssosMvSuspendedSrc) {
-      v.__cssosMvSuspendedSrc = v.src || v.currentSrc || "";
+      /* CSSOS_WAVE_2416 — 存【属性原文】, 不存 .src。
+       * `.src` 这个 getter 会做 URL 解析: 属性是 "" 时它返回【当前文档地址】。
+       * 旧写法在那种状态下会把首页地址存成"原来的源", restore 时再设回去 ——
+       * 等于让这个 <video> 去把首页那份 HTML 当视频加载。见 W2415。 */
+      v.__cssosMvSuspendedSrc = v.getAttribute("src") || v.currentSrc || "";
       v.__cssosMvSuspendedSrcs = Array.from(v.querySelectorAll("source")).map((s) => ({ el: s, src: s.src }));
     }
     try { v.pause(); } catch (_e) {}
-    v.src = "";
+    /* CSSOS_WAVE_2416 — 卸载只 removeAttribute + load(), 【不要】写 v.src = ""。
+     * 那一句会让 .src 读回首页地址, 把各处 `!el.src` 守卫全部打死 ——
+     * W2415 那台每秒 load() 一次的永动机就是这么来的。 */
+    v.removeAttribute("src");
     v.load();
   });
 }
@@ -11842,10 +11849,14 @@ function clearWatchFrameLoopModule() {
   }
   // CSSOS_WAVE_547 20260531 — Jing「切歌不清内存→崩溃」: 释放上一首预载的幻灯位图,
   // 把 src 置空提示 WKWebView 丢弃解码缓存, 断引用助 GC, 避免切歌累积 OOM。
+  // CSSOS_WAVE_2416 20261130 — 原写法 `im.src = ""` 【达不成上面那个目的】, 实测过:
+  //   im.src = ""  →  im.src 读回 location.href  → 这个 <img> 转头去加载【首页那份 HTML】
+  // 位图一点没释放, 反而每次切歌对 6 个预载 img 各多发一次首页请求。
+  // 真卸载只有 removeAttribute("src")。同一个 getter 陷阱的第四面, 见 W2415。
   try {
     const imgs = globalThis.__cssosFramePreloadImgs;
     if (Array.isArray(imgs)) {
-      imgs.forEach((im) => { try { im.src = ""; } catch (_e) {} });
+      imgs.forEach((im) => { try { im.removeAttribute("src"); } catch (_e) {} });
     }
     globalThis.__cssosFramePreloadImgs = null;
   } catch (_e) {}
@@ -11876,7 +11887,8 @@ function startWatchFrameLoopModule(frames) {
   // 以提示尽快回收解码位图。
   try {
     const _old = globalThis.__cssosFramePreloadImgs;
-    if (Array.isArray(_old)) { _old.forEach((im) => { try { im.src = ""; } catch (_e) {} }); }
+    // W2416 — removeAttribute 才是真卸载; `im.src = ""` 会让它去加载首页 HTML。见 W2415。
+    if (Array.isArray(_old)) { _old.forEach((im) => { try { im.removeAttribute("src"); } catch (_e) {} }); }
   } catch (_e) {}
   const _preloadImgs = [];
   frames.slice(0, 6).forEach((f) => {

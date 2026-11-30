@@ -27,7 +27,56 @@
   var V = "watch-video", A = "watch-audio-preview";
   var EXEMPT = { "mic-capture-audio": 1 };          // 麦克风是输入, 不是播放
   var st = { id: "", data: null, seq: 0, v: "", a: "", on: false };
-  var registry = new Set();                          // 所有 play() 过的元素(含游离)
+  /* 所有 play() 过的元素(含游离)。
+   *
+   * ── CSSOS_WAVE_2416 20261130 · 它曾是只增不减的强引用牢笼 ─────────────────────
+   * 这是个 Set, 持【强】引用。凡 play() 过的游离 new Audio() 一旦进来就永远出不去:
+   * 调用方那头只是 `audio = null`(app.actor-gallery.js 四处都是这个写法), 以为
+   * 丢掉了, 其实这里还抓着 → 元素连同它的原生 media player 永不回收。
+   * 用户听得越久, 每轮巡逻要走的尸体越多, 每具尸体还各占一份原生内存。
+   *
+   * 不能换 WeakSet: 那个不可迭代, 而"把游离元素也掐掉"正是靠 registry.forEach。
+   * 所以做法是每轮巡逻顺手抬出已经死透的: 判据三样全中才算死 ——
+   *   ① 不在 DOM(isConnected 假)· ② 没有任何源(属性 / currentSrc / srcObject 全空)
+   *   · ③ paused。
+   * 三样全中 = 它再也不可能出声, 留着纯粹是泄漏。少一样都不剔:
+   * 正在播的游离 Audio 有源, DOM 里的元素 isConnected 为真, 摄像头流挂 srcObject。 */
+  var registry = new Set();
+  var REG_WARN_AT = 64, _regWarned = false;          // 规模异常时吼一声, 留线索(不自动清)
+
+  /* 「这个元素还挂着源吗」—— 全平台唯一判据。
+   *
+   * ── CSSOS_WAVE_2416 · currentSrc 是第二把坏尺子 ─────────────────────────────
+   * 实测(线上现成的证据): 一个游离 new Audio() 播过之后 removeAttribute("src") + load(),
+   *   networkState → 0 (NETWORK_EMPTY)   readyState → 0 (HAVE_NOTHING)   元素已彻底卸载
+   *   currentSrc   → 【仍是那个旧 URL, 永不清空】
+   * 所以 `!e.currentSrc` 读不出"没有源"。拿它当判据的后果与 W2415 那个 `.src` 陷阱
+   * 一模一样: 守卫永不成立 → 每轮都去 removeAttribute + load() → 又是一台永动机,
+   * 只是这一台只碰【播过的游离元素】(DOM 里的元素 load() 后 currentSrc 会被清, 实测
+   * foryou-thumb-video 从 1.008 次/秒 降到 0.028, W2415 在它身上是生效的)。
+   *
+   * networkState 才是权威: 0 EMPTY / 3 NO_SOURCE 都是"没有可用源",
+   * 1 IDLE / 2 LOADING 才算有。属性原文、<source> 子元素、srcObject 另算。 */
+  function hasSource(e) {
+    try {
+      if (!e) return false;
+      if (e.srcObject) return true;                                 // 摄像头/麦克风流
+      var a = null; try { a = e.getAttribute("src"); } catch (_g) { return true; }
+      if (a) return true;                                           // 属性原文有东西
+      try { if (e.querySelector && e.querySelector("source")) return true; } catch (_q) {}
+      var ns = e.networkState;                                      // 1 IDLE / 2 LOADING = 有源
+      return ns === 1 || ns === 2;
+    } catch (_x) { return false; }
+  }
+
+  /* 已经死透了吗 —— 三样全中才算。宁可留着不剔, 不可剔掉还能响的。 */
+  function isDead(e) {
+    try {
+      if (!e || e.isConnected) return false;                        // 还在 DOM 里 → 不是尸体
+      if (!e.paused) return false;                                  // 还在响
+      return !hasSource(e);                                         // 没有任何源 → 死透
+    } catch (_x) { return false; }
+  }
 
   function el(id) { return document.getElementById(id); }
   function fileOf(u) { try { return String(u || "").split("?")[0].split("/").pop() || ""; } catch (_e) { return ""; } }
@@ -76,15 +125,26 @@
     function consider(e) {
       try {
         if (!e || e.id === V || e.id === A || EXEMPT[e.id]) return;
-        var attr = null;
-        try { attr = e.getAttribute("src"); } catch (_g) { attr = null; }
-        if (e.paused && !e.currentSrc && !attr) return;
+        /* W2416 — 两句都走 hasSource()。原来读 e.currentSrc, 那个值【永不清空】,
+         * 守卫在播过的游离元素上永不成立 → 每轮照样 load()。见 hasSource 上面那段。 */
+        var src = hasSource(e);
+        if (e.paused && !src) return;
         if (!e.paused) { e.pause(); killed++; }
-        if (e.currentSrc || attr) { try { e.removeAttribute("src"); e.load && e.load(); } catch (_x) {} }
+        if (src) { try { e.removeAttribute("src"); e.load && e.load(); } catch (_x) {} }
       } catch (_x) {}
     }
     [].slice.call(document.querySelectorAll("audio,video")).forEach(function (e) { registry.add(e); consider(e); });
-    registry.forEach(consider);
+    /* W2416 — 同一遍里把尸体抬出去。先收集再删, 不在 forEach 里改 Set。 */
+    var dead = null;
+    registry.forEach(function (e) {
+      if (isDead(e)) { (dead || (dead = [])).push(e); return; }      // 死透的不必再 consider
+      consider(e);
+    });
+    if (dead) { for (var i = 0; i < dead.length; i++) registry.delete(dead[i]); }
+    if (!_regWarned && registry.size >= REG_WARN_AT) {
+      _regWarned = true;
+      try { console.warn("[W2416] 登记表涨到 " + registry.size + " 个媒体元素 —— 有人在批量造带源的元素, 查一下"); } catch (_e) {}
+    }
     if (killed) { try { console.warn("[W1923] 掐掉并发音源 x" + killed); } catch (_e) {} }
     return killed;
   }
@@ -197,6 +257,19 @@
         try { if (!e.paused && !e.muted && (e.currentSrc || e.src)) out.push((e.id || "(游离)") + " " + String(e.currentSrc || e.src).slice(-26)); } catch (_x) {}
       });
       return out;
+    },
+    /** 诊断 · W2416: 登记表规模与成分 —— 验证尸体有没有被抬出去 */
+    registryStats: function () {
+      var live = 0, dead = 0, floating = 0, withSrc = 0;
+      registry.forEach(function (e) {
+        try {
+          if (isDead(e)) { dead++; return; }
+          live++;
+          if (!e.isConnected) floating++;
+          if (hasSource(e)) withSrc++;
+        } catch (_x) {}
+      });
+      return { 总数: registry.size, 活: live, 尸体未清: dead, 游离但还活: floating, 还挂着源: withSrc };
     },
     /** 诊断: 主对是否与真源一致 */
     coherent: function () {

@@ -2850,7 +2850,12 @@
       releaseRec();                                                                                 // 停录制 + 释放画布/音频图
       try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}   // 停摄像头
       try { video.srcObject = null; } catch (e) {}                                                 // 释放视频内存
-      if (audio) { try { audio.pause(); audio.src = ""; } catch (e) {} audio = null; }             // 停音频 + 释放
+      /* W2416 — removeAttribute + load() 才是真释放。旧写法 `audio.src = ""` 会让
+       * .src 读回首页地址(getter 把空串当相对 URL 解析), 元素反而停在"持有一个指向
+       * 首页 HTML 的原生 player"那一态, 且独播器的 registry 还抓着它 → 永不回收。
+       * 这里原来连 load() 都没有, 补上 —— 上面 W1830 那句"只 remove() 不清 src,
+       * 解码器不会马上释放"要的正是这个。见 W2415。 */
+      if (audio) { try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (e) {} audio = null; }   // 停音频 + 释放
       try { if (_bgGuardTimer) { clearInterval(_bgGuardTimer); _bgGuardTimer = 0; } } catch (e) {}   // 停后台媒体守卫
       try { _pausedMedia.forEach(function (m) { try { if (m.__cssosF2fMuted) { m.muted = false; delete m.__cssosF2fMuted; } } catch (e2) {} try { var pr = m.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e3) {} }); _pausedMedia = []; } catch (e) {}   // W1627 — 还原静音 + 续播后台媒体
       /* W1830 — 两态循环片收尾: 断观察器 + 停播 + 清 src。只 remove() 不清 src, 解码器不会
@@ -3125,7 +3130,7 @@
       subCancel = function () { cancelAnimationFrame(raf); };
     }
     function playPlain(url, tokens, text, emotion) {   // 常规: <audio> 元素播放(不录制时走这条)。
-      if (audio) { try { audio.pause(); audio.src = ""; audio.load(); } catch (e) {} audio = null; }   // 完整释放旧音频(防累积)
+      if (audio) { try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (e) {} audio = null; }   // 完整释放旧音频(防累积) · W2416: 不写 src="", 见 W2415
       audio = new Audio(url); setSpeaker("actor"); actorTile.classList.add("speaking");
       audio.onended = function () { actorTile.classList.remove("speaking"); micPaused = false; };   // 演员说完 → 恢复收音
       audio.play().catch(function () { actorTile.classList.remove("speaking"); micPaused = false; });
@@ -3355,7 +3360,7 @@
         ? (T("I asked", "我问") + " " + name + ": " + String(lastQ).slice(0, 80) + " — " + name + ": “" + firstSent(lastA).slice(0, 90) + "”")
         : (T("I just went face to face with", "刚和") + " " + name + " " + T("on CSS Studio. Come talk with the legends of history — watch, then start your own conversation.", "在 CSS Studio 面对面聊了聊。来和历史人物对话吧 —— 看完,你也来聊。"));
       var shareText = titleLine + "\n\n" + body + " 🎬";
-      function killVid() { var v = card.querySelector("video"); if (v) { try { v.pause(); v.src = ""; v.load(); } catch (e) {} } }
+      function killVid() { var v = card.querySelector("video"); if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} } }   // W2416: 不写 src="", 见 W2415
       function copyLink() { try { if (navigator.clipboard) navigator.clipboard.writeText(url); } catch (e) {} f2fFlash(T("Link copied.", "链接已复制。")); }
       // share-dialog 是按需动态加载模块(app.share-dialog.js)→ 先确保加载再调用(否则 cssosShareTo/openCssosShareDialog 未定义)。
       function ensureShare(cb) {
@@ -3500,7 +3505,7 @@
     var voiceKilled = false;
     _agActiveWendaoStop = function () {
       voiceKilled = true;
-      if (audio) { try { audio.pause(); audio.src = ""; audio.load(); } catch (e) {} audio = null; }
+      if (audio) { try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (e) {} audio = null; }   // W2416: 不写 src="", 见 W2415
       try { document.querySelectorAll(".ag-wd-playing").forEach(function (b) { b.classList.remove("ag-wd-playing"); }); } catch (e) {}
     };
 

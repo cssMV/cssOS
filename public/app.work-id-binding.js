@@ -324,7 +324,9 @@
       } else {
         if (globalThis.watchFrameLoopTimer) { clearInterval(globalThis.watchFrameLoopTimer); globalThis.watchFrameLoopTimer = null; }
         if (Array.isArray(globalThis.__cssosFramePreloadImgs)) {
-          globalThis.__cssosFramePreloadImgs.forEach((im) => { try { if (im) im.src = ""; } catch (_e) {} });
+          // W2416 — 跟上面第 318 行一致用 removeAttribute: `im.src = ""` 会让 .src 读回
+          // location.href, 这个 <img> 转头去加载首页 HTML —— 位图没释放, 还多一次请求。见 W2415。
+          globalThis.__cssosFramePreloadImgs.forEach((im) => { try { if (im) im.removeAttribute("src"); } catch (_e) {} });
           globalThis.__cssosFramePreloadImgs = [];
         }
       }

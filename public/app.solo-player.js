@@ -42,15 +42,45 @@
     return d.work || d;
   }
 
-  /* ② 杀掉除主对之外的一切声音 —— 游离元素也在登记表里, 跑不掉。 */
+  /* ② 杀掉除主对之外的一切声音 —— 游离元素也在登记表里, 跑不掉。
+   *
+   * ── CSSOS_WAVE_2415 20261130 · 这里曾是一台永动机 ───────────────────────────
+   * 原来两行:
+   *     if (e.paused && !e.currentSrc && !e.src) return;              // 守卫
+   *     ... { e.removeAttribute("src"); e.src = ""; e.load(); }        // 卸载
+   *
+   * 坏在【`.src` 这个 getter 不是「属性原文」】。实测(Safari / Chrome 一致):
+   *     removeAttribute("src")  →  el.src === ""              ← 没有属性, 返回空串
+   *     el.src = ""             →  el.src === location.href   ← 空串被当【相对 URL】
+   *                                                              解析成了当前文档地址
+   * 于是卸载的最后一笔把守卫自己打死了: 下一轮 `!e.src` 为假 → 不 return →
+   * 再 removeAttribute + src="" + **load()** → 再把守卫打死…… 2 秒一轮的巡逻里
+   * consider 对同一元素跑两遍(querySelectorAll 那遍 + registry 那遍),
+   * 实测正好 **1.00 次/秒**, 与线上采到的节拍一个小数位都不差。
+   *
+   * 代价不在 JS 里, 所以查了六轮都没查到: 每次 load() 都让 WebKit 新建一个原生
+   * media player 去把【首页那份 HTML】当媒体解析、失败、销毁。那笔账在原生侧 ——
+   * JS 堆 / 合成面 / 图层数 / DOM 节点数 **四样全看不见**, 而它就是把页面挤死的东西。
+   *
+   * 规模还会随时间长大: `registry` 是只增不减的 Set, 凡 play() 过的游离
+   * new Audio() 永久留在里面(actor-gallery 用完只是 audio = null, 清不掉)。
+   * 它们的属性正是 "" → 全部守卫破掉 → 听得越久, 每秒被反复 load() 的元素越多。
+   *
+   * 两处改动, 都只为「让守卫说真话」:
+   *  · 守卫读 getAttribute("src")(属性原文, "" 就是 ""), 不读会做 URL 解析的 .src;
+   *  · 卸载只 removeAttribute + load() —— 这本来就是规范里卸载媒体的正道,
+   *    多余那句 `e.src = ""` 删掉。
+   * 别把它加回来: 「顺手补一句清空」正是这台永动机的全部成因。 */
   function killOthers() {
     var killed = 0;
     function consider(e) {
       try {
         if (!e || e.id === V || e.id === A || EXEMPT[e.id]) return;
-        if (e.paused && !e.currentSrc && !e.src) return;
+        var attr = null;
+        try { attr = e.getAttribute("src"); } catch (_g) { attr = null; }
+        if (e.paused && !e.currentSrc && !attr) return;
         if (!e.paused) { e.pause(); killed++; }
-        if (e.currentSrc || e.src) { try { e.removeAttribute("src"); e.src = ""; e.load && e.load(); } catch (_x) {} }
+        if (e.currentSrc || attr) { try { e.removeAttribute("src"); e.load && e.load(); } catch (_x) {} }
       } catch (_x) {}
     }
     [].slice.call(document.querySelectorAll("audio,video")).forEach(function (e) { registry.add(e); consider(e); });

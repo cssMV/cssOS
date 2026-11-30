@@ -14961,6 +14961,9 @@ async function ensureTelemetryMemorySchema(): Promise<void> {
        * 就会被当成新鲜值读(见 audit-must-report-its-own-gaps)。 */
       ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS tick_late JSONB NULL;
       ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS surf_age_ms INTEGER NULL;
+      /* W2418 — 累计经过了多少字节的媒体。16:38 那次被杀时面才 35MB / 迟到窗峰 7ms,
+       * 堆/合成面/图层/DOM 四样全不极端 —— 消耗不在它们里面, 只能从"经过了多少"反推。 */
+      ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS bytes JSONB NULL;
     `));
     __telemetryMemorySchemaEnsured = true;
   } catch (e) {
@@ -14976,6 +14979,26 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
     const b = (req.body && typeof req.body === "object") ? req.body as any : {};
     const safeInt = (v: any, max = 2_000_000_000) => Math.min(max, Math.max(0, Number.parseInt(String(v ?? 0), 10) || 0));
     const safeStr = (v: any, max = 256) => String(v ?? "").slice(0, max);
+    /* W2418 — bytes 的白名单。写成共用函数是因为它要在【活体侧和 post-mortem 侧】
+     * 各用一次, 而"漏一侧就静默丢字段、上报照样回 ok:true"这个坑已经踩过八次。
+     * store_* 三项【必须保持 null】: estimate() 是异步的, 还没回来时是 null,
+     * 压成 0 就会被读成"真的量到了 0MB"(见 duration-zero-is-unmeasured-not-short)。 */
+    const safeBytes = (v: any) => (v && typeof v === "object")
+      ? {
+          n: safeInt(v.n, 1000000),
+          opaque: safeInt(v.opaque, 1000000),
+          media_mb: safeInt(v.media_mb, 10000000),
+          img_mb: safeInt(v.img_mb, 10000000),
+          script_mb: safeInt(v.script_mb, 10000000),
+          xhr_mb: safeInt(v.xhr_mb, 10000000),
+          other_mb: safeInt(v.other_mb, 10000000),
+          /* W2418b — buf_full 从 0/1 改成了【溢出次数】, max 必须跟着放开, 否则截在 1。 */
+          buf_full: safeInt(v.buf_full, 1000000),
+          store_mb: v.store_mb != null ? safeInt(v.store_mb, 10000000) : null,
+          store_quota_mb: v.store_quota_mb != null ? safeInt(v.store_quota_mb, 100000000) : null,
+          store_age_ms: v.store_age_ms != null ? safeInt(v.store_age_ms, 100000000) : null,
+        }
+      : null;
     const heap = (b.heap && typeof b.heap === "object") ? b.heap : {};
     await withClient((c) => c.query(`
       INSERT INTO telemetry_memory_samples (
@@ -14986,7 +15009,7 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         script_tags_eager, script_tags_lazy,
         open_panels, open_panel_count, visibility, ua,
         dom_hotspot, raf_sites, surface, post_mortem, now_playing, media,
-        tick_late, surf_age_ms
+        tick_late, surf_age_ms, bytes
       ) VALUES (
         $1::uuid, $2, $3, $4, $5, $6,
         $7, $8, $9,
@@ -14995,7 +15018,7 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         $18, $19,
         $20::jsonb, $21, $22, $23,
         $24::jsonb, $25::jsonb, $26::jsonb, $27::jsonb, $28::jsonb, $29::jsonb,
-        $30::jsonb, $31
+        $30::jsonb, $31, $32::jsonb
       )`,
       [
         userId, safeStr(b.platform, 32), safeStr(b.pressure, 16),
@@ -15198,6 +15221,8 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                         n: safeInt((pv.tick_late as any).n, 1000),
                       }
                     : null,
+                  /* W2418 — 临死前累计经过了多少字节的媒体。 */
+                  bytes: safeBytes(pv.bytes),
                   /* W2413 — 下面那份 surface 有多陈(它是唯一走缓存的维度)。
                    * W2413b 修: 原来写成裸 safeInt, 而 safeInt(undefined) = 0 ——
                    * 旧探针的页面上报回来就成了"面龄 0ms = 刚量的", 彻底读反。
@@ -15328,6 +15353,8 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
           : null,
         /* W2413 — $31 surf_age_ms: 同一行里 surface 那一列有多陈。 */
         b.surf_age_ms != null ? safeInt(b.surf_age_ms, 100000000) : null,
+        /* W2418 — $32 bytes(活体侧)。post-mortem 侧见上面 pv.bytes。 */
+        b.bytes ? JSON.stringify(safeBytes(b.bytes)) : null,
       ],
     ));
     return res.json({ ok: true, stored: true });

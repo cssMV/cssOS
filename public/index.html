@@ -2243,7 +2243,7 @@
          引用 → 5/18 起没有任何样本, OOM 排查完全失明, 尤其 iOS 一条样本都没有).
          每 30s + pagehide/visibility sendBeacon 到 /api/telemetry/memory, 极轻量.
          恢复后才能"边改边看遥测的 dom_nodes/images", 据此决定 OOM 第二刀砍哪里. -->
-    <script src="app.memory-probe.js?v=20261130-w2417-osc"></script>
+    <script src="app.memory-probe.js?v=20261130-w2418b-drain"></script>
     <!-- CSSOS_WAVE_2398 — 合成面水位闸: 消费探针算出的 pressure 去【动手】。
          必须排在 app.memory-probe.js 之后(它读 cssmemProbe.surface())。 -->
     <script src="app.surface-watchdog.js?v=20261128-w2400b"></script>
@@ -2667,6 +2667,11 @@
     <script src="app.delivery-governance-inspector.js?v=20260505c-end"></script>
     <script src="app.final-audio-artifacts.js?v=20260505c-end"></script>
     <script src="app.solo-player.js?v=20261130-w2416b"></script>
+    <!-- W2419 — 被系统以内存为由回收后, 自己接着播(Jing: 24 小时不间断)。
+         它是兜底不是根治: W2417/W2418 两条线仍在挖真正的消耗源。
+         必须排在 app.solo-player.js 之后 —— 续播走 cssosOpenWorkById,
+         而那条路最终会经过独播器的 switchTo。 -->
+    <script src="app.resume-after-kill.js?v=20261130-w2419"></script>
     <script src="app.playback-authority.js?v=20261129-w2408-nostorm"></script>
     <script src="app.single-audio-enforcer.js?v=20260824-w1920"></script>
     <script src="app.watch-audio-authority.js?v=20260922-w2138-crosstalk"></script>
@@ -3136,6 +3141,24 @@
                    * 这里 + 上面的 forceUnmuteAndPlay。app.watch-audio-authority.js 与
                    * app.watch-playback-watchdog.js 早就问过这个契约, 所以它们不参与。 */
                   if (globalThis.cssosAudioIntentPaused) return;
+                  /* CSSOS_WAVE_2417 20261130 — 降级逻辑刻意藏起来的视频, 不要救。
+                   *
+                   * 上面那段 W2204 说"真正会跟用户对抗的只有两处", 又说
+                   * app.watch-audio-authority.js 与 app.watch-playback-watchdog.js
+                   * 【早就问过这个契约所以不参与】—— 可 app.video-slideshow-fallback.js
+                   * 从来没加入过。它的 hideVideoHard() 每 2.5 秒 poll 一次, 判定降级态
+                   * 就 pause 并打上 cssosW2392Paused 标记; 本看门狗分不清那一刀和
+                   * 【缓冲卡住】, 120ms 后无条件把它播回去, 2.5 秒后又被停 —— 对打。
+                   *
+                   * 实测(W2417 遥测, 11-30 16:41):
+                   *   间隔五桶 [81, 19, 5, 13, 1]  ← 120 次事件里 81 次间隔 < 50ms
+                   *   序列 v+125 v-2379 v+123 v-2385 v+121 v-2381  ← 2.5 秒周期铁证
+                   *   每秒 1.714 次 play/pause, 一个钟头约 7300 次原生播放器状态切换
+                   * 这就是 W2412b 当年发现"有震荡"却查不出主的那一个。
+                   *
+                   * 标记归 showVideoAgain() 清 —— 它清的时候自己会 play(), 所以这里
+                   * 直接 return 不会让视频永远停住。不新造机制, 只是加入已有的契约。 */
+                  try { if (el.dataset && el.dataset.cssosW2392Paused === "1") return; } catch (_e3) {}
                   if (el.ended) return;
                   if (!String(el.currentSrc || el.src || "").trim()) return;
                   var now = Date.now();

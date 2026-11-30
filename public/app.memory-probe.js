@@ -529,6 +529,7 @@
         now_playing: snap.now_playing || null,   // W2404 — 黑匣子也要带上"在播哪首"
         media: snap.media || null,               // W2412 — 临死那一刻媒体管线扣着多少
         tick_late: snap.tick_late || null,       // W2413 — 临死前主线程被拖住了没有
+        bytes: snap.bytes || null,               // W2418 — 临死前累计经过了多少字节的媒体
         surf_age_ms: snap.surf_age_ms,           // W2413 — 上面那份 surface 有多陈
         visibility: snap.visibility,
         url: String(location.pathname + location.search).slice(0, 160),
@@ -779,7 +780,10 @@
    * 成本: 两个元素的 play/pause 合计约 0.3/s, 采栈上限 300 次(约 15 分钟采满),
    * 之后只计数。记账全在 try/catch 里、放在原生调用【之前】—— 播放热路径的老规矩。 */
   const _OSC_TAGS = { "video#watch-video": "v", "audio#watch-audio-preview": "a" };
-  const _OSC_STACK_MAX = 300, _OSC_SEQ_MAX = 24;
+  /* W2417b — 栈帧 3 → 6。W2417 第一轮点到了 `@:3104:24 < forEach@[native code]`,
+   * 但【谁在每帧调 forceUnmuteAndPlay】被截在第 3 帧外面。序列 a+0 v+16 a+0 v+16
+   * 的 16ms 周期说明上面挂着一个每帧回调, 多留三帧就能看见它。 */
+  const _OSC_STACK_MAX = 300, _OSC_SEQ_MAX = 24, _OSC_FRAMES = 6;
   let _osc = null;
   try {
     _osc = { n: 0, stacked: 0, who: Object.create(null), gaps: [0, 0, 0, 0, 0], seq: [], last: 0 };
@@ -806,10 +810,10 @@
         try {
           const raw = String(new Error().stack || "").split("\n");
           const fr = [];
-          for (let i = 0; i < raw.length && fr.length < 3; i++) {
+          for (let i = 0; i < raw.length && fr.length < _OSC_FRAMES; i++) {
             const ln = raw[i].trim();
             if (!ln || /app\.memory-probe\.js/.test(ln)) continue;   /* 跳过探针自己这几帧 */
-            fr.push(ln.replace(/https?:\/\/[^/]+\//g, "").replace(/\?v=[^:)]*/g, "").slice(0, 60));
+            fr.push(ln.replace(/https?:\/\/[^/]+\//g, "").replace(/\?v=[^:)]*/g, "").slice(0, 52));
           }
           if (fr.length) sig = fr.join(" < ");
         } catch (_) {}
@@ -870,6 +874,108 @@
       };
     } catch (_) { return null; }
   }
+
+  /* CSSOS_WAVE_2418 20261130 —— 【累计经过了多少字节的媒体】。
+   *
+   * 为什么非量这个不可: 11-30 16:38 那次被杀, 面 35MB / 层 25 / 迟到窗峰 7ms ——
+   * 主线程几乎没被压住, 我量的四样(堆/合成面/图层/DOM)全都不极端, 可 Safari
+   * 还是以内存为由回收了它。那页活了 71.5 分钟、播了二十来首, 每首几十 MB 的
+   * 视频+音频经过 WebKit 的媒体缓存。那部分内存【JS 一个字节都看不到】——
+   * 只能从"经过了多少"反推。
+   *
+   * 三样, 都是现成 API, 零额外开销:
+   *  ① res  —— Resource Timing 按类型累计字节数 + 条目数。媒体走 range 分段请求,
+   *     一首歌可能几十上百条 entry, 条目数本身就是信号。
+   *     注意跨域无 Timing-Allow-Origin 时 transferSize 是 0(opaque), 所以
+   *     encodedBodySize / decodedBodySize 一起取, 哪个有值用哪个 —— 三个都 0
+   *     就老实记成 opaque 条数, 不假装量到了(「错尺子比不量更坏」)。
+   *  ② store —— navigator.storage.estimate() 的 usage/quota(Cache API / IndexedDB)。
+   *     它是异步的, 所以后台每 30s 刷一次缓存值, 采样时只读缓存。
+   *  ③ ents  —— performance 条目总数。buffer 满了(默认 250)会停止记录,
+   *     那时 ① 的数字就不再增长 —— 必须报出来, 否则我会把"停止记录"读成"没有流量"。 */
+  let _storeUsage = null, _storeQuota = null, _storeAt = 0;
+  function _storeRefresh() {
+    try {
+      if (!navigator.storage || typeof navigator.storage.estimate !== "function") return;
+      navigator.storage.estimate().then(function (e) {
+        try {
+          _storeUsage = Math.round((e.usage || 0) / 1048576);
+          _storeQuota = Math.round((e.quota || 0) / 1048576);
+          _storeAt = Date.now();
+        } catch (_) {}
+      }).catch(function () {});
+    } catch (_) {}
+  }
+  try { _storeRefresh(); setInterval(_storeRefresh, 30000); } catch (_) {}
+
+  /* W2418b —— 第一版当场就坏了, 而且是它自己报出来的:
+   *   n: 250   buf_full: 1   media_mb 完全缺席
+   * Resource Timing buffer 默认只有 250 条, 页面启动的几百个脚本/图片就把它占满,
+   * 【之后的媒体请求一条都没进来】。幸好 buf_full 这个自报字段在, 否则我会把
+   * "没记到"读成"没有流量" —— 又一个假结论(见 audit-must-report-its-own-gaps)。
+   *
+   * 改成增量累加: 每次采样把当前 entries 并进运行总计, 然后 clearResourceTimings()
+   * 腾空 buffer。好处是双份的 —— 既不再丢数据, 清掉那几百条 entry 本身也省内存。
+   * 已 grep 过: 全平台没有第二处读 resource timing, 清空不会动到别人。
+   * drained 报累计消化了多少条, 与 n(本次 buffer 里的)分开 —— 两个数字不是一回事。 */
+  const _bt = { media: 0, img: 0, script: 0, xhr: 0, other: 0, drained: 0, opaque: 0, overflow: 0 };
+  try {
+    if (globalThis.performance && typeof performance.setResourceTimingBufferSize === "function") {
+      performance.setResourceTimingBufferSize(400);     /* 抬高一点, 减少两次采样之间溢出的概率 */
+    }
+    /* buffer 真满了会触发这个事件 —— 在这里立刻消化掉, 不等下一次采样 */
+    if (globalThis.performance && typeof performance.addEventListener === "function") {
+      performance.addEventListener("resourcetimingbufferfull", function () {
+        try { _bt.overflow++; _bytesDrain(); } catch (_) {}
+      });
+    }
+  } catch (_) {}
+
+  function _bytesDrain() {
+    try {
+      if (!globalThis.performance || typeof performance.getEntriesByType !== "function") return;
+      const es = performance.getEntriesByType("resource") || [];
+      for (let i = 0; i < es.length; i++) {
+        const e = es[i];
+        let t = "other";
+        try {
+          const it = String(e.initiatorType || "");
+          const u = String(e.name || "");
+          if (it === "video" || it === "audio" || /\.(mp4|m4a|mp3|webm|mov)(\?|$)/i.test(u)) t = "media";
+          else if (it === "img" || /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(u)) t = "img";
+          else if (it === "script") t = "script";
+          else if (it === "fetch" || it === "xmlhttprequest") t = "xhr";
+        } catch (_) {}
+        let b = 0;
+        try { b = e.transferSize || e.encodedBodySize || e.decodedBodySize || 0; } catch (_) {}
+        if (!b) _bt.opaque++;
+        _bt[t] += b;
+        _bt.drained++;
+      }
+      try { performance.clearResourceTimings(); } catch (_) {}
+    } catch (_) {}
+  }
+
+  function _bytesOut() {
+    try {
+      if (!globalThis.performance || typeof performance.getEntriesByType !== "function") return null;
+      _bytesDrain();
+      return {
+        n: _bt.drained,                                  /* 累计消化过多少条 */
+        opaque: _bt.opaque,                              /* 其中多少条量不到字节(跨域无 TAO) */
+        media_mb: Math.round(_bt.media / 1048576),
+        img_mb: Math.round(_bt.img / 1048576),
+        script_mb: Math.round(_bt.script / 1048576),
+        xhr_mb: Math.round(_bt.xhr / 1048576),
+        other_mb: Math.round(_bt.other / 1048576),
+        buf_full: _bt.overflow,                          /* buffer 溢出过几次(不再是 0/1) */
+        store_mb: _storeUsage,
+        store_quota_mb: _storeQuota,
+        store_age_ms: _storeAt ? (Date.now() - _storeAt) : null,
+      };
+    } catch (_) { return null; }
+  }
+
 
   function _twOut() {
     if (!_tw || !_tw.sets) return null;
@@ -1092,6 +1198,9 @@
       now_playing: nowPlaying(),             // W2404 — 死在【哪一首】的第几秒
       media: mediaLoad(),                    // W2412 — 媒体管线(orphan / buffered / 解码量)
       tick_late: tickLate(),                 // W2413 — 主线程被拖住了没有(挤死 vs 突然死)
+      /* W2418 — 累计经过多少字节的媒体。16:38 那次面才 35MB / 迟到 7ms 却被杀,
+       * 说明消耗不在我量的四样里 —— 只能从"经过了多少"反推。 */
+      bytes: _bytesOut(),
       /* W2413 — surface 是唯一用缓存的维度, 不报出龄期我下次又会把陈值当新值读。
        * 见 audit-must-report-its-own-gaps「错尺子比不量更坏」。 */
       surf_age_ms: _surfAt ? (now - _surfAt) : null,

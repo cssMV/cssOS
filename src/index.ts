@@ -15108,6 +15108,15 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                   /* W2412 — 临死那一刻媒体管线扣着多少。orphan 是要盯的那个数。 */
                   media: (pv.media && typeof pv.media === "object")
                     ? {
+                        /* W2412b — pauses 与 evt 是分辨【震荡 vs 正常连播】的那一维:
+                         * 同一元素 play 与 pause 次数接近 = 在对打。 */
+                        pauses: safeInt((pv.media as any).pauses, 1000000),
+                        evt: Array.isArray((pv.media as any).evt)
+                          ? (pv.media as any).evt.slice(0, 6).map((x: any) => ({
+                              k: safeStr(x && x.k, 48),
+                              n: safeInt(x && x.n, 1000000),
+                            }))
+                          : null,
                         attached: safeInt((pv.media as any).attached, 10000),
                         created: safeInt((pv.media as any).created, 1000000),
                         alive: safeInt((pv.media as any).alive, 1000000),
@@ -15167,6 +15176,14 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
          * 这里不加就被静默丢掉, 而上报照样回 {ok:true,stored:true}。 */
         (b.media && typeof b.media === "object")
           ? JSON.stringify({
+              /* W2412b — 同上, 活体侧也要带, 否则只有临死那一帧看得到是谁在打。 */
+              pauses: safeInt((b.media as any).pauses, 1000000),
+              evt: Array.isArray((b.media as any).evt)
+                ? (b.media as any).evt.slice(0, 6).map((x: any) => ({
+                    k: safeStr(x && x.k, 48),
+                    n: safeInt(x && x.n, 1000000),
+                  }))
+                : null,
               attached: safeInt((b.media as any).attached, 10000),
               created: safeInt((b.media as any).created, 1000000),
               alive: safeInt((b.media as any).alive, 1000000),

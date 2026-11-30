@@ -586,9 +586,31 @@
 
   // play 次数 —— 一个被动监听, 几乎零成本。Jing 的毛病总在"听了很久"之后出现,
   // 没有这个数, 现场记录就答不上"切过多少首"。
-  let _playCount = 0;
+  let _playCount = 0, _pauseCount = 0, _mediaEvt = Object.create(null);
   try {
     document.addEventListener("play", function () { _playCount++; }, true);
+    /* CSSOS_WAVE_2412b —— 【是谁在震荡】。
+     *
+     * _playCount 数的是 play 【事件】, 不是 .play() 调用 —— 事件只在媒体真的
+     * 由暂停转为播放时才派发。00:58 那一程 12 秒里数到 52 次, 意味着它同时也
+     * 暂停了 52 次: 不是"重复调 play()", 是每秒 4 次的 play/pause 来回震荡,
+     * 而快照那一刻标题还是 ❚❚(暂停赢了那一帧)。两个控制器在对打。
+     *
+     * 但总数答不出【哪个元素】在打。平台有两个 authority 模块
+     * (app.playback-authority.js 管视频对齐 / app.watch-audio-authority.js 管音轨),
+     * 加起来 600 行 —— 靠读代码猜是这一晚栽过好几次的做法。
+     * 按 tag#id 分别计数, 让现场自己点名, 和 W2410 的 top_n 一个套路。 */
+    document.addEventListener("pause", function () { _pauseCount++; }, true);
+    ["play", "pause"].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        try {
+          var t = e && e.target;
+          if (!t || !t.tagName) return;
+          var k = t.tagName.toLowerCase() + (t.id ? "#" + t.id : "") + ":" + ev;
+          _mediaEvt[k] = (_mediaEvt[k] || 0) + 1;
+        } catch (_) {}
+      }, true);
+    });
   } catch (_) {}
 
   // ─── Snapshot ─────────────────────────────────────────────────────
@@ -712,8 +734,19 @@
         }
         _mediaRefs = kept;
       }
+      /* W2412b — 谁在打: tag#id:play / tag#id:pause 各自多少次, 取前 6。
+       * 一个元素的 play 与 pause 两行【数值接近】= 它在震荡; 只有 play 没有 pause
+       * = 正常连播。这一条分得开"风暴"和"切歌", 总数分不开。 */
+      const evt = [];
+      try {
+        const keys = Object.keys(_mediaEvt);
+        for (let i = 0; i < keys.length; i++) evt.push({ k: keys[i].slice(0, 48), n: _mediaEvt[keys[i]] });
+        evt.sort(function (x, y) { return y.n - x.n; });
+      } catch (_) {}
       return {
         attached: els.length,
+        pauses: _pauseCount,
+        evt: evt.slice(0, 6),
         created: _mediaHookOk ? _mediaCreated : null,
         alive: _mediaHookOk ? alive : null,
         /* 这一个才是要盯的数: 脱离了 DOM 却还没被回收 = 解码器还扣着 */

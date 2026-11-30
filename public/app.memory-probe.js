@@ -446,9 +446,28 @@
     } catch (_) { return null; }
   }
   let _surfCache = null, _surfAt = 0;
+  /* CSSOS_WAVE_2413 20261130 — TTL 改成【危险时加密】。
+   *
+   * 为什么非改不可: 黑匣子(FDR)每 2s 覆写, 所以临死那份里 media/dom/images 都是
+   * 死前 ~2s 的新鲜值, 【只有 surface 是 60s 缓存】。而合成面恰恰是 Safari 真正
+   * 杀进程的那个量纲(见 safari-oom-is-compositing-not-heap)—— 我唯一拿不到
+   * 新鲜值的维度, 正好是唯一致命的那个维度。
+   *
+   * 实测证据(11-30 03:29:52 那次崩溃): 入库的 30s beacon 看到层数
+   * 26→58→101→128→68→51, 一场之内摆动 5 倍; 而临死黑匣子报 56 层。
+   * 那 56 可能是一分钟前的数 —— 最后 60 秒有没有冲到 400, 我完全看不见。
+   *
+   * 为什么不是直接把 TTL 降到 10s: 这个扫描实测 29ms(预算 90ms), 搬到高频上
+   * 就是每 10s 卡掉 2~5 帧 —— 看门狗自己变成病灶, 正是 W2345 的教训。
+   * 所以只在【已经危险】时加密: 上一次读数 layers > 80 → TTL 10s。
+   * 正常态(实测常驻 20~40 层)一分钱不多花; 真出事时黑匣子里那份最多陈 10s。
+   *
+   * 阈值 80 的来处: 平静段实测 20~31 层, 危险段 101/128/135/308。
+   * 80 落在两群之间的空档, 不是拍的。 */
   function surfaceCached(force) {
     const now = Date.now();
-    if (force || !_surfCache || (now - _surfAt) > 60000) {
+    const ttl = (_surfCache && (_surfCache.layers || 0) > 80) ? 10000 : 60000;
+    if (force || !_surfCache || (now - _surfAt) > ttl) {
       const s = compositingSurface();
       if (s) { _surfCache = s; _surfAt = now; }
     }
@@ -509,6 +528,8 @@
         surface: snap.surface || null,
         now_playing: snap.now_playing || null,   // W2404 — 黑匣子也要带上"在播哪首"
         media: snap.media || null,               // W2412 — 临死那一刻媒体管线扣着多少
+        tick_late: snap.tick_late || null,       // W2413 — 临死前主线程被拖住了没有
+        surf_age_ms: snap.surf_age_ms,           // W2413 — 上面那份 surface 有多陈
         visibility: snap.visibility,
         url: String(location.pathname + location.search).slice(0, 160),
         plays: _playCount,
@@ -902,6 +923,10 @@
       plays: _playCount,                     // W2392 — "切过多少首"
       now_playing: nowPlaying(),             // W2404 — 死在【哪一首】的第几秒
       media: mediaLoad(),                    // W2412 — 媒体管线(orphan / buffered / 解码量)
+      tick_late: tickLate(),                 // W2413 — 主线程被拖住了没有(挤死 vs 突然死)
+      /* W2413 — surface 是唯一用缓存的维度, 不报出龄期我下次又会把陈值当新值读。
+       * 见 audit-must-report-its-own-gaps「错尺子比不量更坏」。 */
+      surf_age_ms: _surfAt ? (now - _surfAt) : null,
       crash_recovered: crashRecovered,
       crash_source: crashSource || null,
       platform: isCapacitor ? "capacitor" : (isIOS ? "ios-safari" : "web"),
@@ -915,12 +940,40 @@
   function subscribe(fn) { subscribers.add(fn); return () => subscribers.delete(fn); }
 
   let lastSnap = null;
+  /* CSSOS_WAVE_2413 20261130 — tick 迟到量: 【被挤死】与【突然死】的分水岭。
+   *
+   * 今晚六次崩溃, 临死那一刻我能量的每个维度都是平的 —— 22 张图、~2900 节点、
+   * 0 blob、47 定时器、面 50~62MB。所以"哪一维在涨"这个问法已经走到尽头了,
+   * 下一个该问的是【它是被慢慢挤死的, 还是一瞬间被终止的】:
+   *
+   *   · 被内存挤压 → 主线程被 GC / 换页拖住 → 2000ms 的 tick 会明显漂
+   *   · 进程被直接干掉(WebKit 自己崩 / GPU 进程崩)→ 到死都精准 2000ms
+   *
+   * 这两种死法的修法完全相反, 而我现在分不出来 —— 一直在按第一种找, 找不到。
+   *
+   * 零成本: setInterval(tick, 2000) 本来就在跑, 这里只是减一下。
+   * 不新开 rAF —— 探针自己就在统计 rAF 泄漏源, 不该自己去加一条。 */
+  let _tickPrev = 0, _lateMax = 0, _lateRing = [];
   function tick() {
     try {
+      const t = Date.now();
+      if (_tickPrev) {
+        const late = t - _tickPrev - SAMPLE_MS;
+        if (late > _lateMax) _lateMax = late;
+        _lateRing.push(late > 0 ? late : 0);
+        if (_lateRing.length > 15) _lateRing.shift();   // 最近 30s
+      }
+      _tickPrev = t;
       lastSnap = snapshot();
       fdrWrite(lastSnap);                 // W2392 — 黑匣子: 每 tick 覆写一份(一个键, 不增长)
       subscribers.forEach((fn) => { try { fn(lastSnap); } catch (_) {} });
     } catch (_) {}
+  }
+  function tickLate() {
+    /* max = 开场至今最坏一次; w_max/w_sum = 最近 30s(临死那一段) */
+    let wm = 0, ws = 0;
+    for (let i = 0; i < _lateRing.length; i++) { ws += _lateRing[i]; if (_lateRing[i] > wm) wm = _lateRing[i]; }
+    return { max: _lateMax, w_max: wm, w_sum: ws, n: _lateRing.length };
   }
   origSetInterval(tick, SAMPLE_MS);
   setTimeout(tick, 100); // first sample fast

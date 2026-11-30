@@ -14951,6 +14951,16 @@ async function ensureTelemetryMemorySchema(): Promise<void> {
        * 解码器, 而 querySelectorAll("video") 看不见它们)、还握在手里的 buffered
        * 秒数与段数、以及累计解码字节(WebKit 专有计数器)。 */
       ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS media JSONB NULL;
+
+      /* CSSOS_WAVE_2413 20261130 — tick 迟到量 + surface 龄期。
+       * 六次崩溃, 临死那一刻我们量的每一维都是平的, 所以"哪一维在涨"这个问法
+       * 已经走到尽头。tick_late 换的是另一个问题:【它是被慢慢挤死的, 还是
+       * 一瞬间被终止的】—— 被内存挤压则 2000ms 的 tick 会漂, 进程被直接干掉
+       * 则到死都精准。两种死法修法相反, 不分出来就只能继续瞎找。
+       * surf_age_ms 是 surface 那一列的龄期: 它是唯一走缓存的维度, 不报龄期
+       * 就会被当成新鲜值读(见 audit-must-report-its-own-gaps)。 */
+      ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS tick_late JSONB NULL;
+      ALTER TABLE telemetry_memory_samples ADD COLUMN IF NOT EXISTS surf_age_ms INTEGER NULL;
     `));
     __telemetryMemorySchemaEnsured = true;
   } catch (e) {
@@ -14975,7 +14985,8 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         blob_urls, inflight_fetch, active_intervals, module_globals,
         script_tags_eager, script_tags_lazy,
         open_panels, open_panel_count, visibility, ua,
-        dom_hotspot, raf_sites, surface, post_mortem, now_playing, media
+        dom_hotspot, raf_sites, surface, post_mortem, now_playing, media,
+        tick_late, surf_age_ms
       ) VALUES (
         $1::uuid, $2, $3, $4, $5, $6,
         $7, $8, $9,
@@ -14983,7 +14994,8 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
         $14, $15, $16, $17,
         $18, $19,
         $20::jsonb, $21, $22, $23,
-        $24::jsonb, $25::jsonb, $26::jsonb, $27::jsonb, $28::jsonb, $29::jsonb
+        $24::jsonb, $25::jsonb, $26::jsonb, $27::jsonb, $28::jsonb, $29::jsonb,
+        $30::jsonb, $31
       )`,
       [
         userId, safeStr(b.platform, 32), safeStr(b.pressure, 16),
@@ -15135,6 +15147,18 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                         dec_mb: safeInt((pv.media as any).dec_mb, 10000000),
                       }
                     : null,
+                  /* W2413 — 【被挤死 vs 突然死】的分水岭。临死前 30s 主线程若被拖住,
+                   * w_max/w_sum 会明显 > 0; 到死都精准 = 不是内存挤压。 */
+                  tick_late: (pv.tick_late && typeof pv.tick_late === "object")
+                    ? {
+                        max: safeInt((pv.tick_late as any).max, 10000000),
+                        w_max: safeInt((pv.tick_late as any).w_max, 10000000),
+                        w_sum: safeInt((pv.tick_late as any).w_sum, 10000000),
+                        n: safeInt((pv.tick_late as any).n, 1000),
+                      }
+                    : null,
+                  /* W2413 — 下面那份 surface 有多陈(它是唯一走缓存的维度)。 */
+                  surf_age_ms: safeInt(pv.surf_age_ms, 100000000),
                   interval_sites: Array.isArray(pv.interval_sites)
                     ? pv.interval_sites.slice(0, 5).map((x: any) => safeStr(x, 120)) : [],
                   surface: pvSurf ? {
@@ -15209,6 +15233,17 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
               dec_mb: safeInt((b.media as any).dec_mb, 10000000),
             })
           : null,
+        /* W2413 — $30 tick_late(活体侧)。同一条规矩, 第五次了。 */
+        (b.tick_late && typeof b.tick_late === "object")
+          ? JSON.stringify({
+              max: safeInt((b.tick_late as any).max, 10000000),
+              w_max: safeInt((b.tick_late as any).w_max, 10000000),
+              w_sum: safeInt((b.tick_late as any).w_sum, 10000000),
+              n: safeInt((b.tick_late as any).n, 1000),
+            })
+          : null,
+        /* W2413 — $31 surf_age_ms: 同一行里 surface 那一列有多陈。 */
+        b.surf_age_ms != null ? safeInt(b.surf_age_ms, 100000000) : null,
       ],
     ));
     return res.json({ ok: true, stored: true });

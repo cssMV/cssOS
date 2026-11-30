@@ -758,6 +758,66 @@
   try {
     _tw = { sets: 0, same: 0, diff: 0, stacked: 0, who: Object.create(null), tail: [] };
   } catch (_) { _tw = null; }
+
+  /* CSSOS_WAVE_2417 20261130 —— 第二个积累源: play/pause 震荡。只盯主对两个元素。
+   *
+   * 为什么怀疑它(数, 不是感觉): W2415 那页活了 3771 秒才被杀, 期间
+   *   watch-video:play()  494 次  →  每 7.6 秒一次
+   *   watch-video:pause() 383 次
+   *   watch-audio-preview:play() 375 次
+   * 62.9 分钟最多播 15~20 首, play() 该是 20 次量级 —— 实际是【每首 25 次】。
+   * 每次 play/pause 都让 WebKit 动一次原生播放器状态, 与 W2415 那台永动机同一类账,
+   * 只是频率低 65 倍, 所以要一个钟头才攒到临界(面 94MB / 层 29 / 迟到窗峰 50ms,
+   * 与旧字节那页几乎同读数 —— 又一次证明死因不在那四样里)。
+   *
+   * W2412b 那一波只拿到"总数说明有震荡, 答不出是谁"。这次换三样事实:
+   *   ① who  —— 栈签名, 直接点名(签名带 + / - 前缀区分 play 和 pause)
+   *   ② gaps —— 间隔分布五桶。【判别力最强的一项】: 正常播放两次 play 之间是
+   *      分钟级, 震荡是秒级甚至毫秒级。短桶一旦堆起来, 性质立刻定性。
+   *   ③ seq  —— 最近 24 次事件的紧凑串, 如 "v+120 v-85 v+140 v-90" 一眼看出交替。
+   *
+   * 成本: 两个元素的 play/pause 合计约 0.3/s, 采栈上限 300 次(约 15 分钟采满),
+   * 之后只计数。记账全在 try/catch 里、放在原生调用【之前】—— 播放热路径的老规矩。 */
+  const _OSC_TAGS = { "video#watch-video": "v", "audio#watch-audio-preview": "a" };
+  const _OSC_STACK_MAX = 300, _OSC_SEQ_MAX = 24;
+  let _osc = null;
+  try {
+    _osc = { n: 0, stacked: 0, who: Object.create(null), gaps: [0, 0, 0, 0, 0], seq: [], last: 0 };
+  } catch (_) { _osc = null; }
+  function _oscNote(short, act) {
+    if (!_osc) return;
+    try {
+      _osc.n++;
+      const now = Date.now();
+      const gap = _osc.last ? (now - _osc.last) : -1;
+      _osc.last = now;
+      if (gap >= 0) {
+        /* 五桶: <50ms / <200ms / <1s / <5s / >=5s */
+        const b = gap < 50 ? 0 : gap < 200 ? 1 : gap < 1000 ? 2 : gap < 5000 ? 3 : 4;
+        _osc.gaps[b]++;
+      }
+      try {
+        _osc.seq.unshift(short + act + (gap < 0 ? "" : String(Math.min(gap, 99999))));
+        if (_osc.seq.length > _OSC_SEQ_MAX) _osc.seq.pop();
+      } catch (_) {}
+      if (_osc.stacked < _OSC_STACK_MAX) {
+        _osc.stacked++;
+        let sig = "?";
+        try {
+          const raw = String(new Error().stack || "").split("\n");
+          const fr = [];
+          for (let i = 0; i < raw.length && fr.length < 3; i++) {
+            const ln = raw[i].trim();
+            if (!ln || /app\.memory-probe\.js/.test(ln)) continue;   /* 跳过探针自己这几帧 */
+            fr.push(ln.replace(/https?:\/\/[^/]+\//g, "").replace(/\?v=[^:)]*/g, "").slice(0, 60));
+          }
+          if (fr.length) sig = fr.join(" < ");
+        } catch (_) {}
+        const key = short + act + " " + sig;
+        _osc.who[key] = (_osc.who[key] || 0) + 1;
+      }
+    } catch (_) { /* 记账失败绝不能影响播放 */ }
+  }
   function _twNote(el, v) {
     if (!_tw) return;
     try {
@@ -789,6 +849,28 @@
       }
     } catch (_) { /* 记账失败绝不能影响播放 */ }
   }
+  /* W2417 —— 读法写在这里, 省得查的时候再想:
+   *   gaps 前两桶(<50ms / <200ms)堆起来  = 真震荡, 同一帧或相邻帧里反复切
+   *   gaps 只有最后一桶(>=5s)有量         = 正常播放节奏, 震荡这条线可以排除
+   *   who 排第一那行                      = 调用方, 直接点名
+   *   seq 像 "v+120 v-85 v+140 v-90"      = play/pause 交替; 像 "v+ a+ v- a-" = 两个元素联动 */
+  function _oscOut() {
+    if (!_osc || !_osc.n) return null;
+    try {
+      const who = [];
+      const ks = Object.keys(_osc.who);
+      for (let i = 0; i < ks.length; i++) who.push({ k: ks[i].slice(0, 180), n: _osc.who[ks[i]] });
+      who.sort(function (x, y) { return y.n - x.n; });
+      return {
+        n: _osc.n, stacked: _osc.stacked,
+        gaps: _osc.gaps.slice(0, 5),                 /* [<50ms, <200ms, <1s, <5s, >=5s] */
+        seq: _osc.seq.slice(0, _OSC_SEQ_MAX).join(" ").slice(0, 400),
+        who_cut: Math.max(0, who.length - 5),
+        who: who.slice(0, 5),
+      };
+    } catch (_) { return null; }
+  }
+
   function _twOut() {
     if (!_tw || !_tw.sets) return null;
     try {
@@ -811,8 +893,13 @@
         if (typeof orig !== "function") return;
         MP[m] = function () {
           try {
-            const k = _mTag(this) + ":" + m + "()";
-            _mcall[k] = (_mcall[k] || 0) + 1;
+            const tag = _mTag(this);
+            _mcall[tag + ":" + m + "()"] = (_mcall[tag + ":" + m + "()"] || 0) + 1;
+            /* W2417 —— 主对的 play/pause 另记一份: 谁在调 / 间隔多短 / 交替模式 */
+            if (m !== "load") {
+              const short = _OSC_TAGS[tag];
+              if (short) _oscNote(short, m === "play" ? "+" : "-");
+            }
           } catch (_) { /* 记账失败绝不能影响播放 */ }
           return orig.apply(this, arguments);
         };
@@ -918,6 +1005,8 @@
         calls_cut: _mcallOk ? Math.max(0, calls.length - 14) : null,
         /* W2414 —— 去重为什么没拦住。who 里排第一的那一条就是 1/s 的调用方。 */
         thumb_why: _twOut(),
+        /* W2417 —— play/pause 震荡: gaps 定性, who 点名, seq 看交替模式。 */
+        osc: _oscOut(),
         created: _mediaHookOk ? _mediaCreated : null,
         alive: _mediaHookOk ? alive : null,
         /* 这一个才是要盯的数: 脱离了 DOM 却还没被回收 = 解码器还扣着 */

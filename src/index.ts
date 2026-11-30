@@ -15160,6 +15160,24 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                                 : null,
                             }
                           : null,
+                        /* W2417 — play/pause 震荡 */
+                        osc: ((pv.media as any).osc && typeof (pv.media as any).osc === "object")
+                          ? {
+                              n: safeInt((pv.media as any).osc.n, 10000000),
+                              stacked: safeInt((pv.media as any).osc.stacked, 10000000),
+                              gaps: Array.isArray((pv.media as any).osc.gaps)
+                                ? (pv.media as any).osc.gaps.slice(0, 5).map((x: any) => safeInt(x, 10000000))
+                                : null,
+                              seq: safeStr((pv.media as any).osc.seq, 400),
+                              who_cut: safeInt((pv.media as any).osc.who_cut, 100000),
+                              who: Array.isArray((pv.media as any).osc.who)
+                                ? (pv.media as any).osc.who.slice(0, 5).map((x: any) => ({
+                                    k: safeStr(x && x.k, 180),
+                                    n: safeInt(x && x.n, 10000000),
+                                  }))
+                                : null,
+                            }
+                          : null,
                         attached: safeInt((pv.media as any).attached, 10000),
                         created: safeInt((pv.media as any).created, 1000000),
                         alive: safeInt((pv.media as any).alive, 1000000),
@@ -15268,6 +15286,24 @@ app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, re
                       : null,
                     tail: Array.isArray((b.media as any).thumb_why.tail)
                       ? (b.media as any).thumb_why.tail.slice(0, 2).map((x: any) => safeStr(x, 32))
+                      : null,
+                  }
+                : null,
+              /* W2417 — play/pause 震荡 */
+              osc: ((b.media as any).osc && typeof (b.media as any).osc === "object")
+                ? {
+                    n: safeInt((b.media as any).osc.n, 10000000),
+                    stacked: safeInt((b.media as any).osc.stacked, 10000000),
+                    gaps: Array.isArray((b.media as any).osc.gaps)
+                      ? (b.media as any).osc.gaps.slice(0, 5).map((x: any) => safeInt(x, 10000000))
+                      : null,
+                    seq: safeStr((b.media as any).osc.seq, 400),
+                    who_cut: safeInt((b.media as any).osc.who_cut, 100000),
+                    who: Array.isArray((b.media as any).osc.who)
+                      ? (b.media as any).osc.who.slice(0, 5).map((x: any) => ({
+                          k: safeStr(x && x.k, 180),
+                          n: safeInt(x && x.n, 10000000),
+                        }))
                       : null,
                   }
                 : null,

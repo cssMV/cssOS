@@ -1433,7 +1433,7 @@ body[data-theme="light"] .watch-style-menu-item.is-active {
 .cssfx-spark-dot {
   position: absolute;
   line-height: 1;
-  will-change: transform, opacity;
+  /* W2422 — 去掉常驻 will-change(Jing yes 2026-11-30)。动画中的 transform/opacity 本来就自动合成, 画面一个像素不变; 去掉的只是【动画前的预分配】和【opacity:0 等删除那段时间的滞留合成面】。 */
   transform: translate(-50%, -50%);
   animation: cssfxSparkOut var(--sk-dur, 1.3s) cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 }
@@ -1452,7 +1452,7 @@ body[data-theme="light"] .watch-style-menu-item.is-active {
   position: absolute;
   line-height: 1;
   opacity: 0;
-  will-change: transform, opacity;
+  /* W2422 — 同上: 去掉常驻 will-change。 */
   filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
   animation: cssfxEdgeIn var(--ed-dur, 2.6s) ease-in-out forwards;
 }
@@ -1467,7 +1467,7 @@ body[data-theme="light"] .watch-style-menu-item.is-active {
   line-height: 1;
   filter: drop-shadow(0 0 38px rgba(var(--cb-rgb, 255, 224, 140), 0.7)) saturate(1.2);
   transform: scale(1);
-  will-change: transform, opacity;
+  /* W2422 — 同上: 去掉常驻 will-change。 */
   animation: cssfxCenterEmojiPulse var(--cb-dur, 0.7s) ease-out both;
   pointer-events: none;
   user-select: none;
@@ -1489,7 +1489,7 @@ body[data-theme="light"] .watch-style-menu-item.is-active {
   letter-spacing: 0.01em;
   color: #fff;   /* W705 — 峰值满不透明(第一眼看得真切), 透明度由关键帧从 1 缓慢淡到 0 */
   white-space: nowrap;
-  will-change: transform, opacity;
+  /* W2422 — 同上: 去掉常驻 will-change。 */
   text-shadow:
     0 0 calc(18px + 30px * var(--cb-glow, 0.6)) rgba(var(--cb-rgb, 255, 224, 140), 0.9),
     0 0 calc(40px + 60px * var(--cb-glow, 0.6)) rgba(var(--cb-rgb, 255, 224, 140), 0.5),

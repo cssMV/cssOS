@@ -262,6 +262,86 @@
   // 直到整句铺完(看起来是完整一句, 不死板但能读), 再【整句一起慢慢淡出】; 然后下一句。
   // "智能随机"= 按阅读顺序铺成松散网格(左→右、上→下)+ 抖动, 不是乱撒。字号 ∝ 情绪强度(每字不同)。
   var _lineStage = { key: null, els: [], spawned: null };
+
+  /* CSSOS_WAVE_2425 20261201 — Jing「继续挖, 找到那个不释放的地方」。找到了, 而且算术对得上。
+   *
+   * ── 现场 ────────────────────────────────────────────────────────────────
+   * 崩溃现场的占面名单(探针实测):
+   *     div.cssfx-center-grp.is-line   2.0 MB 一块
+   *     div.cssfx-center-emoji         2.0 MB 一块
+   * emoji 是 sz×2.2rem(约 140~210px)外加 drop-shadow 0 0 38px —— 光晕【按包围盒算面】,
+   * 每边各加 76px, 再乘 Retina 2× → 一块就是 2MB。(同 W2345: 8px 光晕付整屏 80MB。)
+   * 而这些元素【是逐字新建的】: 一个字 = 一个 grp(2MB) + 一个 emoji(2MB) + 一个 word。
+   *
+   * ── 三个量级独立对上 ────────────────────────────────────────────────────
+   *   正常唱速 2~3 字/秒 × ~4MB  =  8~12 MB/s   ← 实测【可见时】中位 9.40 MB/s
+   *   高潮段字密 + 粒子多         =  40~110 MB/s ← 实测峰值 112 MB/s
+   *   7~9 GB ÷ 9.4 MB/s          ≈ 12 分钟连唱  ← 加器乐段与隐藏时段正好是实测的 16~80 分钟
+   * 这不是相关性, 是对账。
+   *
+   * ── 为什么上限挡不住 ────────────────────────────────────────────────────
+   * GRP_CAP / SPARK_CAP 管的是【同时在屏几个】, 管不住【每秒新建几个】。一首歌 300 个字
+   * 就新建 300 次, 每次 4MB, 上限一个字节都省不下来。W1446q 的注释说「删追不上」——
+   * 真正要治的不是删得慢, 是建得多。
+   *
+   * ── 判据: 为什么确定漏的是合成面而不是 DOM ─────────────────────────────
+   * 页面隐藏时字幕 cue 照常走(timeupdate 只被节流不被停), 元素照建照删, 唯一不发生的是
+   * 【画】。而隐藏时 0.80 MB/s、可见时 9.40 MB/s(245 个配对窗口)。
+   * 元素 churn 两种状态都有, 内存只在可见时涨 → 账在合成层的后备存储上。
+   *
+   * ── 修法: 复用, 不新建。画面一个像素不变(Jing 2026-12-01 明确同意)──────
+   * 预建一池 grp 循环用: emoji / 字 / 发光 / 动画 / 数量 / 上限 全部照旧, 只是元素不再销毁,
+   * 于是合成面不再被反复申请。
+   *
+   * ⚠ 动画是 class 驱动的(cssfxLineIn + cssfxBreathe 在 .is-line 上,
+   *   cssfxCenterEmojiPulse 在 .cssfx-center-emoji 上, cssfxLineFade 在 .is-line-fade 上)。
+   *   复用时必须【清 class → 强制重排 → 再加回去】, 否则动画不会重跑, 字会直接定格出现 ——
+   *   那就是改了观感, 正是这一波承诺不碰的东西。 */
+  var _grpPool = [];
+  var GRP_POOL_MAX = 64;          // ≥ GRP_CAP(40) + 正在淡出的上一句, 留足余量
+  var _useSeq = 0;                // 代次戳 —— 见下面 _releaseIfStill 的理由
+
+  /* 清干净再交出去。
+   * 动画为什么会重跑: _releaseGrp 归池前一定先把元素【摘出 DOM】, 而 CSS 动画是跟着
+   * 渲染盒走的 —— 脱离时取消, 重新挂回去时从头开始。所以不需要"清 class 再强制重排"
+   * 那套把戏(对脱离 DOM 的元素读 offsetWidth 根本不触发重排, 写了也是空转)。
+   * 这里清 class / 清内联样式, 是为了不把上一次的 is-line-fade、is-nopunch、随机色、
+   * 随机字体、随机倾角带到下一个字身上。 */
+  function _resetGrpForReuse(grp) {
+    grp.className = "";
+    grp.style.cssText = "";
+    var kids = grp.children;
+    for (var i = 0; i < kids.length; i++) { kids[i].className = ""; kids[i].style.cssText = ""; }
+  }
+  /* 取一个 grp。池空就新建 —— 新建的也带齐两个子元素, 这样结构永远一致, 复用时不用再 append。 */
+  function _acquireGrp() {
+    var g = _grpPool.pop();
+    if (g) { g.__cssosPooled = 0; _resetGrpForReuse(g); }
+    else {
+      g = document.createElement("div");
+      g.appendChild(document.createElement("div"));   // [0] = 背景 emoji
+      g.appendChild(document.createElement("div"));   // [1] = 大字
+    }
+    g.__cssosUse = ++_useSeq;      // 这一次使用的身份
+    return g;
+  }
+  /* 只在【这个元素还是当初那一次使用】时才归池。
+   *
+   * 不加这道闸就会出一个很难查的毛病: 一个 grp 可能先被上限摘走并归池、紧接着被下一个字
+   * 取出来用; 而上一句的 _fadeLine 在 1600ms 后还攥着它的引用, 到时候会给【一个正在用的
+   * 新字】加 is-line-fade 并摘掉它 —— 屏幕上就是"字随机消失"。
+   * 在复用之前这条路径无害(元素早已脱离 DOM, 摘了也是摘空气), 复用把它变成了真 bug。
+   * 同一个道理也适用于 no-accumulate 的 900ms 延时。 */
+  function _releaseIfStill(g, use) { if (g && g.__cssosUse === use) _releaseGrp(g); }
+  /* 归池。__cssosPooled 是必须的: 同一个 grp 可能【既被上限摘掉、又在 _lineStage.els 里等淡出】,
+   * 两条路都会调到这里。不挡住就会同一个元素进池两次 → 被同时取出用在两个字上 → 画面错乱。 */
+  function _releaseGrp(g) {
+    if (!g || g.__cssosPooled) return;
+    try { if (g.parentNode) g.parentNode.removeChild(g); } catch (_e) {}
+    if (_grpPool.length >= GRP_POOL_MAX) return;
+    g.__cssosPooled = 1;
+    _grpPool.push(g);
+  }
   // 返回【中心点】坐标(% of viewport)。CSS 用 translate(-50%,-50%) 以此为中心 → 贴边的字会
   // 超出屏幕约一半(媒体框只显示半个字), 但中心点 clamp 永远不会完全出屏。
   // CSSOS_WAVE_721 — 竖排(vertical): 拉丁语/移动端用竖排(横排会挤爆窄屏); CJK 桌面横排网格。
@@ -318,9 +398,11 @@
   }
   function _fadeLine(stage) {
     if (!stage || !stage.els || !stage.els.length) return;
-    var els = stage.els.slice();
-    els.forEach(function (el) { try { el.classList.add("is-line-fade"); } catch (e) {} });
-    setTimeout(function () { els.forEach(function (el) { try { if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {} }); }, 1600);
+    /* W2425 — 带着代次戳一起拿。只给【还是这一次使用】的元素加淡出 / 归池,
+     * 被上限提前摘走又被别的字领走的那些, 现在已经不归这一句管了。 */
+    var els = stage.els.map(function (el) { return { el: el, use: el.__cssosUse }; });
+    els.forEach(function (r) { try { if (r.el.__cssosUse === r.use) r.el.classList.add("is-line-fade"); } catch (e) {} });
+    setTimeout(function () { els.forEach(function (r) { _releaseIfStill(r.el, r.use); }); }, 1600);
   }
   globalThis.cssosFadeBurstLine = function () {
     if (_lineStage.key !== null) { _fadeLine(_lineStage); _lineStage = { key: null, els: [], spawned: null }; }
@@ -542,7 +624,7 @@
       var vertical = _lineStage.vertical;
       // W731v — 非 CJK(拉丁)竖排强制单列(一词一行); CJK 竖排可双列。
       var pos = _stagePos(i, Math.max(1, n), vertical, _lineStage.side, _lineStage.band, !isCJK);
-      var grp = document.createElement("div");
+      var grp = _acquireGrp();   // W2425 — 复用, 不新建。下面的赋值与原来逐字一样, 一处没改。
       // CSSOS_WAVE_729 ② — 爆大→延迟→收回(默认开); 关 = 直接到本身大小(加 is-nopunch)。
       grp.className = "cssfx-center-grp is-line" + (globalThis.cssosBurstScalePunch === false ? " is-nopunch" : "");
       grp.style.cssText = "--cb-rgb:" + rgb + ";left:" + pos.x.toFixed(1) + "%;top:" + pos.y.toFixed(1) + "%;";
@@ -556,15 +638,19 @@
       // CSSOS_WAVE_721 #2 — 每字【大背景 emoji】: 比字大、半透明、随字驻留(不消失), 衬在字后。
       var bpool = _themePool(EMO_PETALS[String(emotion || "").toLowerCase()] || PETALS);
       var bemo = bpool[(Math.random() * bpool.length) | 0];
+      /* W2425 — 两个子元素在池里就建好了, 这里只填内容。
+       * 没有 bemo 时【不给 class 也不给内容】—— 那样它既不跑动画也不占合成面,
+       * 和原来"根本不创建这个元素"在屏幕上完全等价。 */
+      var bg = grp.children[0];
       if (bemo) {
-        var bg = document.createElement("div");
         bg.className = "cssfx-center-emoji";
         bg.textContent = bemo;
         bg.style.cssText = "font-size:" + (parseFloat(sz) * 2.2).toFixed(2) + "rem;"
           + (_charColor ? "text-shadow:0 0 18px " + _charColor + ",0 0 38px " + _charColor + ";" : "");
-        grp.appendChild(bg);
+      } else {
+        bg.className = ""; bg.textContent = ""; bg.style.cssText = "";
       }
-      var el = document.createElement("div");
+      var el = grp.children[1];
       el.className = "cssfx-center-word";
       el.textContent = t;
       // CSSOS_WAVE_745 — Jing「爆字幕/情绪字幕逐字随机切换字体」: 每字从脚本感知的字体池随机取
@@ -584,7 +670,7 @@
         + "transform:rotate(" + _tilt + "deg);"
         + (_burstFont ? "font-family:" + _burstFont + ";" : "");
       if (_charColor) el.style.color = _charColor;
-      grp.appendChild(el);
+      // W2425 — 两个子元素由池保证已在位, 不再 appendChild(重复 append 会把顺序搞反)。
       // CSSOS_WAVE_1446q — 中央爆字 grp(每个含 emoji+word 两个 DIV)同样加硬顶: 高潮段逐字爆快
       // 时 grp 靠 per-line setTimeout 删追不上 → DIV 无限累积(DOM+2345/min)→ OOM。超上限即删最旧。
       /* CSSOS_WAVE_2409 20261129 — 120 这个上限挡住了 DOM, 没挡住【合成层】, 而后者才是
@@ -616,13 +702,14 @@
       try {
         var GRP_CAP = 40;
         var _go = (layer.childElementCount || 0) - GRP_CAP;
-        for (var _g = 0; _g < _go && layer.firstChild; _g++) layer.removeChild(layer.firstChild);
+        // W2425 — 摘下来归池, 不丢掉。上限的行为(超了就摘最旧)一个字没改。
+        for (var _g = 0; _g < _go && layer.firstChild; _g++) _releaseGrp(layer.firstChild);
       } catch (_eGc) {}
       layer.appendChild(grp);
       // W1591 — 不累积模式(同框 cssosBurstNoAccumulate=true): 每字爆完 ~900ms 就【自移除】(不进整句
       //   淡出队列)+ 少喷烟花 → "爆完马上释放内存"。默认关 → MV 仍整句累积淡出(招牌不动)。
       if (globalThis.cssosBurstNoAccumulate === true) {
-        setTimeout(function () { try { if (grp && grp.parentNode) grp.parentNode.removeChild(grp); } catch (_e) {} }, 900);
+        (function (_g, _u) { setTimeout(function () { _releaseIfStill(_g, _u); }, 900); })(grp, grp.__cssosUse);   // W2425 — 归池, 带代次戳
         _fireworkAt(pos.x, pos.y, emotion, 4 + Math.round(inten * 4));   // 少喷(4–8), 快清
       } else {
         _lineStage.els.push(grp);

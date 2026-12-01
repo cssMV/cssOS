@@ -3196,25 +3196,48 @@ async function backfillTempLanguageTrackAudio(): Promise<number> {
 // 根因是这些 works 的 cover_image 当初直接存了临时 URL, 没走转存。这里一次性把所有
 // 仍指向过期源的 cover_image 下载并转存到稳定存储(persistRemoteImageToStable → 本域
 // /artifacts/mv-fallback + 镜像 R2), 回填 DB → 封面永不再 404。开机跑一次 + 不阻塞启动。
+//
+// CSSOS_WAVE_2423 20261201 — Jing「控制台还有很多资产没转到资产服务器, 为什么?」
+// 真因不是这个清扫器没跑, 是它的【厂商白名单过期了】。W458 写的时候生图厂商是
+// replicate / fal, 后来全平台迁到 KIE(出图在 tempfile.aiquickdraw.com), 而这张清单
+// 一个字没改 → KIE 出的封面从来没被扫过, 24h 后全部 404。
+//
+// 修法照搬平台自己已有的正确写法: W415 的音频清扫器用的是【反过来的判据】——
+// `audio_url NOT LIKE '%cdn.cssstudio.app%'`, 任何不在自家 CDN 上的一律转存。
+// 所以音频一条残留都没有, 而图片有 6 条。白名单会随厂商更迭失效, 反向判据不会。
+// 纪律会松, 结构不会。
+//
+// 一并补上 preview_image_url —— 它和 cover_image 是同一个值的两处写法, 只扫一处
+// 等于只修一半(那 6 个作品正是两列都指向死链)。
 let _coverRehostRunning = false;
 async function backfillTempWorkCovers(): Promise<number> {
   if (_coverRehostRunning) return 0;
   _coverRehostRunning = true;
   try {
-    const rows = await withClient((c) => c.query<{ id: string; cover_image: string | null }>(
-      `SELECT id, cover_image
+    // W2423 — 反向判据: 绝对 http(s) 地址且【不在自家域】的一律转存。
+    // 只认绝对地址, 是因为库里另有 95 个作品的 cover_image 是【相对路径】(见 W1xxx 存量
+    // 注记), 它们是另一个毛病, 不能被这条顺手改掉 —— 相对路径喂给 persistRemoteImage
+    // 只会失败, 白跑 95 次。data: 内联同理, 本来就不需要转存。
+    const rows = await withClient((c) => c.query<{
+      id: string; cover_image: string | null; preview_image_url: string | null;
+    }>(
+      `SELECT id, cover_image, preview_image_url
          FROM user_works
-        WHERE cover_image IS NOT NULL
-          AND cover_image ~* '(replicate\\.delivery|fal\\.media|fal\\.run)'
+        WHERE ( (cover_image      ~* '^https?://' AND cover_image      !~* '^https?://([a-z0-9-]+\\.)?cssstudio\\.app/')
+             OR (preview_image_url ~* '^https?://' AND preview_image_url !~* '^https?://([a-z0-9-]+\\.)?cssstudio\\.app/') )
         LIMIT 5000`));
     let fixed = 0;
     for (const r of rows.rows) {
       const cur = String(r.cover_image || "");
-      if (!cur) continue;
-      const next = await persistRemoteImageToStable(cur).catch(() => cur);
-      if (next && next !== cur) {
+      const curP = String(r.preview_image_url || "");
+      // 同一个地址只下载一次 —— 这两列绝大多数时候是同一个值。
+      const next = cur ? await persistRemoteImageToStable(cur).catch(() => cur) : cur;
+      const nextP = curP === cur ? next
+        : (curP ? await persistRemoteImageToStable(curP).catch(() => curP) : curP);
+      if ((next && next !== cur) || (nextP && nextP !== curP)) {
         await withClient((c) => c.query(
-          `UPDATE user_works SET cover_image=$2 WHERE id=$1`, [r.id, next])).catch(() => {});
+          `UPDATE user_works SET cover_image=$2, preview_image_url=$3 WHERE id=$1`,
+          [r.id, next || null, nextP || null])).catch(() => {});
         fixed++;
       }
     }

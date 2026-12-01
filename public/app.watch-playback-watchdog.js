@@ -33,7 +33,82 @@
   var COOLDOWN_S = 20;   // 两次介入的最小间隔, 防抖防连跳
 
   var lastSrc = "", lastT = -1, sameFor = 0, endedFor = 0, resumes = 0, lastActAt = 0;
-  var acted = { resume: 0, advance: 0 };
+  var acted = { resume: 0, advance: 0, video: 0, realign: 0 };
+
+  /* CSSOS_WAVE_2424 20261201 — Jing「画面被冻结了, 没有平时的崩溃状态, 播了 30+ 分钟」。
+   *
+   * ── 这道看门狗有两只眼, 以前只睁了一只 ──────────────────────────────────
+   * 下面 el() 的写法是【挑一个元素来盯】:
+   *     if (as && (!a.paused || !vs)) return a;   // 音频有源且在播 → 盯音频, 直接返回
+   *     if (vs) return v;                          // ← 音频在播时永远走不到
+   * 可按平台的四轨铁律, 放真视频时【视频是静音的, 声音在 <audio> 里】—— 两个元素
+   * 同时在跑。于是只要音频健康, 这道看门狗就报"一切正常", 而那个卡死的 <video>
+   * 它从头到尾没看过一眼。
+   *
+   * 现场实测(W2424 当天): 音频时钟一路前进 47→76→106→139→169→199→217, 连切歌都正常
+   * (217→14→42), 屏幕上却是一张冻住的画。看门狗全程零介入 —— 因为它盯的是会动的那个。
+   *
+   * ── 判据: 必须拿【音频在动】当参照, 不能单看视频 ────────────────────────
+   * 单看"视频 currentTime 不动"会误伤一大片: 缓冲、暂停、视频比音频短而已经 ended、
+   * 后台挂起。只有在【同一时刻音频确实在前进】时, 视频不动才是真的半死。
+   * 所以这段只在主逻辑判定音频健康(sameFor 归零)之后才跑。
+   *
+   * ── 为什么要比主判据急 ──────────────────────────────────────────────────
+   * 主判据 STALL_S=30s 是给"整个播放停了"用的, 保守是对的。但画面冻住时声音还在响,
+   * 用户是【看着】一张死图听完半首歌 —— 那 30 秒每一秒都在损失体验。而且这里的证据
+   * 比主判据硬得多(有音频这把参照尺), 误判空间小, 所以用 8 秒。 */
+  var VIDEO_STALL_S = 8;    // 音频在走而画面不走, 多少秒算冻住
+  var VIDEO_MAX     = 2;    // play() 试几次, 之后改用对齐音频时钟再播
+  var VIDEO_COOL_S  = 10;   // 自己的冷却, 不和主判据共用(共用会互相把对方挡住)
+  var vLastT = -1, vSameFor = 0, vTries = 0, vLastActAt = 0;
+
+  function videoShowing(v) {
+    if (!v) return false;
+    try {
+      if (v.style && v.style.display === "none") return false;
+      var cs = getComputedStyle(v);
+      return cs.display !== "none" && cs.visibility !== "hidden";
+    } catch (e) { return false; }
+  }
+
+  /* 画面这只眼。audioAdvanced = 本 tick 音频确实前进了(唯一可信的参照)。 */
+  function checkVideoCompanion(a, audioAdvanced) {
+    var v = document.getElementById("watch-video");
+    if (!v) { vSameFor = 0; return; }
+    var vs = "";
+    try { vs = String(v.currentSrc || v.getAttribute("src") || ""); } catch (e) {}
+    /* 没有源 / 不在显示(幻灯模式) / 已放完(视频比音频短是正常的) → 不是它的事 */
+    if (!vs || !videoShowing(v) || v.ended) { vSameFor = 0; vTries = 0; return; }
+    /* 和主判据同样让开两种"有人故意停的" */
+    if (intentPaused()) { vSameFor = 0; return; }
+    try { if (v.dataset && v.dataset.cssosLimitPaused === "1") { vSameFor = 0; return; } } catch (e) {}
+
+    var vt = Math.round((v.currentTime || 0) * 2) / 2;   // 半秒粒度: 比整秒灵敏, 又不会被浮点抖动骗
+    if (!audioAdvanced) { vLastT = vt; return; }          // 音频没动就没有参照, 本 tick 不判
+    if (vt !== vLastT) { vLastT = vt; vSameFor = 0; vTries = 0; return; }
+
+    vSameFor += TICK_MS / 1000;
+    if (vSameFor < VIDEO_STALL_S) return;
+    if ((Date.now() - vLastActAt) / 1000 < VIDEO_COOL_S) return;
+    vLastActAt = Date.now();
+    vSameFor = 0;
+    vTries++;
+
+    if (vTries <= VIDEO_MAX) {
+      acted.video++;
+      try { console.warn("[watchdog] 画面冻住(音频仍在走), 尝试续播画面 第 " + vTries + " 次"); } catch (e) {}
+      try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+      return;
+    }
+    /* 试了还不动 → 多半是解码器真的停了。把画面对齐到【音频时钟】再播。
+     * 对齐方向只能是「画面追音频」—— 反过来动音频就是在用户耳朵里制造跳音,
+     * 而且会和 cssosSeekBy / 音频权威打架(见 W2139: 只 seek 一个会音画分家)。 */
+    acted.realign++;
+    try { console.warn("[watchdog] 画面续播无效, 对齐到音频时钟 " + Math.round(a.currentTime || 0) + "s"); } catch (e) {}
+    try { v.currentTime = a.currentTime || 0; } catch (e) {}
+    try { var p2 = v.play(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) {}
+    vTries = 0;
+  }
 
   function el() {
     var a = document.getElementById("watch-audio-preview");
@@ -64,8 +139,10 @@
 
   setInterval(function () {
     try {
-      if (document.visibilityState !== "visible") { sameFor = 0; endedFor = 0; return; }  // 后台挂起是正常的
-      if (!panelOpen()) { sameFor = 0; endedFor = 0; return; }
+      /* 后台挂起是正常的。W2424 — 画面那只眼也要一起归零: 否则切回前台的第一个 tick
+       * 会拿着后台攒下的 vSameFor 立刻误判一次。回前台后画面本就需要一两帧才接上。 */
+      if (document.visibilityState !== "visible") { sameFor = 0; endedFor = 0; vSameFor = 0; vLastT = -1; return; }
+      if (!panelOpen()) { sameFor = 0; endedFor = 0; vSameFor = 0; vLastT = -1; return; }
       var m = el();
       if (!m || !srcOf(m)) return;
 
@@ -90,8 +167,12 @@
         sameFor += TICK_MS / 1000;
       } else {
         var t = Math.round(m.currentTime || 0);
-        if (t === lastT) sameFor += TICK_MS / 1000;
+        var advanced = (t !== lastT);
+        if (!advanced) sameFor += TICK_MS / 1000;
         else { lastT = t; sameFor = 0; resumes = 0; }
+        /* W2424 — 第二只眼: 被盯的是音频时, 顺带看一眼画面是不是冻住了。
+         * 放在这里而不是循环开头, 是因为它必须拿【本 tick 音频有没有前进】当参照。 */
+        if (m.id === "watch-audio-preview") checkVideoCompanion(m, advanced);
       }
 
       if (sameFor >= STALL_S) {                        // ① 卡死
@@ -110,7 +191,12 @@
 
   globalThis.cssosPlaybackWatchdogState = function () {
     var m = el();
+    var v = document.getElementById("watch-video");
     return { 源: srcOf(m).split("/").pop(), 卡住秒: sameFor, 放完秒: endedFor,
-             已续播: acted.resume, 已强制前进: acted.advance, 可见: document.visibilityState };
+             已续播: acted.resume, 已强制前进: acted.advance, 可见: document.visibilityState,
+             /* W2424 — 画面那只眼。画面冻住秒 > 0 就是正在发生, 不用等它救。 */
+             画面冻住秒: vSameFor, 已救画面: acted.video, 已对齐时钟: acted.realign,
+             画面在显示: videoShowing(v), 画面位置: v ? Math.round(v.currentTime || 0) : null,
+             音频位置: m ? Math.round(m.currentTime || 0) : null };
   };
 })();

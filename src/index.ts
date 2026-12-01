@@ -10192,7 +10192,7 @@ app.get("/api/account/fingerprint-optin", async (req, res) => {
  * 两处不一致的隐患 —— 下一个人按代码读会读错。 */
 const KIE_CLAUDE_MODEL = (process.env.KIE_CLAUDE_MODEL || "claude-opus-5-5").trim();
 /* 工具类调用(内容审核/歌词识别/JSON 抽取/图像分析)刻意走 sonnet 档控成本, 单独一个旋钮。 */
-const KIE_CLAUDE_UTILITY_MODEL = (process.env.KIE_CLAUDE_UTILITY_MODEL || "claude-sonnet-5").trim();
+const KIE_CLAUDE_UTILITY_MODEL = (process.env.KIE_CLAUDE_UTILITY_MODEL || "claude-sonnet-5-5").trim(); /* 2026-12-01 月检: 兜底跟上线上 env(sonnet-5-5) */
 const AGENT_MODEL = (process.env.AGENT_MODEL || KIE_CLAUDE_MODEL).trim();
 const AGENT_FALLBACK_MODEL = (process.env.AGENT_FALLBACK_MODEL || "claude-haiku-4-5").trim();
 /* W2313 — 工具调用的第二顺位(KIE 的 codex/responses 通道)。Claude 的 tools 修好之前,

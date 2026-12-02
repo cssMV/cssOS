@@ -57,14 +57,66 @@
     writeIndex(idx);
   }
 
+  /* W2429 20261202 — 这个模块【已经静默死了很久】。
+   *
+   * 它唯一的作品 id 来源是 globalThis.currentWatchPreviewWork, 而那个全局早就不存在了
+   * (实测 typeof 为 "undefined")。于是 getCurrentWorkId() 恒返回空串 →
+   * 快照不写、恢复不读, 两头都是空操作。现场证据: 正在播到 139 秒时, localStorage 里
+   * 那条记录还停在 9 天前的 {"t":22}。崩溃重载后同一首从 0 开始, 就是这么来的。
+   *
+   * 改成按顺序问四个来源, 全都是现在真实存在的:
+   *   cssosCurrentWorkId() → cssosCurrentWork() → #watch-panel[data-active-work-id]
+   *   → 旧的 currentWatchPreviewWork(留着, 万一哪天又有了) → URL 的 ?cssMV=
+   *
+   * 不留"静默失败": 取不到 id 时在 verbose 控制台吼一声, 不再默默什么都不做 ——
+   * 这个 bug 能藏这么久, 正因为它失败时毫无声息。 */
+  var _warnedNoId = false;
   function getCurrentWorkId() {
+    try {
+      var f = globalThis.cssosCurrentWorkId;
+      if (typeof f === "function") { var id = String(f() || "").trim(); if (id) return id; }
+    } catch (_e) {}
+    try {
+      var g = globalThis.cssosCurrentWork;
+      if (typeof g === "function") {
+        var v = g();
+        var id2 = String((v && (v.id || v.work_id)) || v || "").trim();
+        if (id2 && id2 !== "[object Object]") return id2;
+      }
+    } catch (_e) {}
+    try {
+      var p = document.getElementById("watch-panel");
+      var id3 = p && String(p.getAttribute("data-active-work-id") || "").trim();
+      if (id3) return id3;
+    } catch (_e) {}
     var w = globalThis.currentWatchPreviewWork;
     if (w && (w.id || w.work_id)) return String(w.id || w.work_id).trim();
-    // Try the share-link query param as a last resort.
     try {
       var sp = new URLSearchParams(window.location.search);
       var fromUrl = String(sp.get("cssMV") || "").trim();
       if (fromUrl) return fromUrl;
+    } catch (_e) {}
+    if (!_warnedNoId) {
+      _warnedNoId = true;
+      try {
+        var O = globalThis.__cssosConsoleOrig;
+        (O && O.warn ? O.warn : console.warn)(
+          "[cssos-resume] 取不到当前作品 id —— 续播功能这一会儿是停的。" +
+          "检查 cssosCurrentWorkId / #watch-panel[data-active-work-id]。");
+      } catch (_e2) {}
+    }
+    return "";
+  }
+
+  /* 版本身份只能是音频 URL, 不能是作品 id ——
+   * 一个作品有 ♪1..♪N(多声线胶囊), 只按作品 id 存会把 ♪1 的进度续到 ♪3 上。
+   * 四轨分离下声音的权威是 <audio>; 没有音轨的作品(纯视频)才退回 <video>。 */
+  function currentSrcTag() {
+    try {
+      var a = document.getElementById("watch-audio-preview");
+      if (a && a.currentSrc) return String(a.currentSrc).slice(-40);
+      var v = document.getElementById("watch-video");
+      if (v && v.currentSrc) return "V" + String(v.currentSrc).slice(-40);
     } catch (_e) {}
     return "";
   }
@@ -87,7 +139,8 @@
   function writeResume(workId, t) {
     if (!workId || !(t > 0)) return;
     try {
-      localStorage.setItem(KEY_PREFIX + workId, JSON.stringify({ t: Math.floor(t), ts: Date.now() }));
+      localStorage.setItem(KEY_PREFIX + workId,
+        JSON.stringify({ t: Math.floor(t), ts: Date.now(), src: currentSrcTag() }));
       pruneIfNeeded(workId);
     } catch (_e) {}
   }
@@ -117,6 +170,10 @@
       if (!workId) return;
       var rec = readResume(workId);
       if (!rec) return;
+      /* W2429 — 只有【同一个音频 URL】才续。旧记录没有 src 字段, 一律不续:
+       * 宁可从头播, 也不把 ♪1 的进度坐到 ♪3 身上。 */
+      var tag = currentSrcTag();
+      if (!rec.src || !tag || rec.src !== tag) return;
       if (rec.t < MIN_RESUME_SECONDS) return;
       if (rec.t > el.duration - TAIL_BUFFER_SECONDS) return;
       try {

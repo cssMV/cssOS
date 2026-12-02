@@ -332,8 +332,29 @@
     // 顺序: [模式][来源](=playlistPill, 内含【头像+Loop list】) [倍速] [🎨] [...常用摊平动作] [⋯更多]。
     var flat = [].slice.call(cap.querySelectorAll(".cssmv-flat-act"));
     var order = [playlistPill, speed, style].concat(flat).concat([actionsPill]).filter(function (el) { return el && el.parentNode === cap; });
-    var current = [].slice.call(cap.children).filter(function (el) { return el.style.display !== "none"; });
-    var mismatch = order.some(function (el, i) { return current[i] !== el; });
+    /* CSSOS_WAVE_2434 20261202 — 【永不间断】: 这里原来是一条永动的重排循环。
+     *
+     * 原写法把 current 过滤成「style.display !== 'none' 的子节点」, 却拿它去对
+     * 没有过滤的 order。而胶囊里本来就有两颗是刻意隐藏的(倍速 .cssmv-speed-btn 与
+     * 🎨 #watch-style-shift, 实测 disp=none)—— 于是 current 比 order 少两项, 从
+     * order[1] 起永远对不上, mismatch 恒为真, 每一轮都把 7 个节点全量 appendChild
+     * 一遍。把已在原位的节点再 appendChild, 照样产出 removedNodes+addedNodes 两条
+     * 变更记录(实测 cap 上 7 条/秒, 经全场 subtree 观察器扇出后 ≈75 条/秒)。
+     * 更糟的是本模块自己的观察器就盯着 #watch-panel 的 childList+subtree ——
+     * 它派发的这些记录又回头触发 scheduleConsolidate, 自己喂自己, 永不收敛。
+     * (与 W2427 的 app.pill-left-concave.js 是同一类毛病: 自激循环。)
+     *
+     * 判据改成【相对顺序对不对】, 不再比下标: order 里的元素在 cap.children 中
+     * 只要仍按原序出现就算对。隐藏与否与排序无关, 这样两张表才是可比的。
+     * 收敛后的 DOM 顺序与原写法逐节点一致 —— 原写法第一轮就已经排好了,
+     * 之后每一轮都在把同样的节点append回同样的位置。只是不再写了。 */
+    var kids = [].slice.call(cap.children);
+    var mismatch = false;
+    for (var oi = 0, prevAt = -1; oi < order.length; oi += 1) {
+      var at = kids.indexOf(order[oi]);
+      if (at < prevAt) { mismatch = true; break; }
+      prevAt = at;
+    }
     if (mismatch) order.forEach(function (el) { cap.appendChild(el); });
 
     // CSSOS_WAVE_572 — 接入【真·胶囊宪法】: cap=data-pill-bar(紧凑+单色绿), 每个直接子=data-pill-key,

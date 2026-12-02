@@ -1002,9 +1002,51 @@
       try { if (_enhObs && _enhHost) _enhObs.observe(_enhHost, { childList: true, subtree: true }); } catch (_e) {}
     }, 120);
   }
+  /* CSSOS_WAVE_2434 20261202 — 【永不间断】: 断开自己还不够, 它是被【别人】喂着转的。
+   *
+   * W2427 那一手(画之前 disconnect)只堵住了【自我回灌】。可这个观察器盯的是整个
+   * #watch-panel 的 childList+subtree, 而同一个面板里还住着进度条(.cssmv-glow-edge
+   * 的 style 61 条/秒 + rect 的 stroke-dasharray 43 条/秒)、情绪字幕的火花
+   * (#cssfx-spark childList 39 条/秒)、音环…… 这些跟多语言胶囊八竿子打不着的变更,
+   * 每一条都在把 schedule() 顶到 120ms 的地板上 —— 于是 enhance() 照样 8.3 次/秒
+   * 整条重建, 实测这一片(cell 的 class / lang-name 的文本 / mode-ico / mq-inner /
+   * bar 自己的 style)合计 142 条/秒, 占当时全场 486 条/秒的 29%。
+   *
+   * 所以这一刀切在【触发】上, 不在【绘制】上: 只有真正可能影响 enhance 的变更才排。
+   * enhance() 读的东西只有三样 ——
+   *   ① #watch-language-pill 自己和它的子树(cell 被 render() 重建)
+   *   ② 它在树里的位置(W1110: 别的模块会把 bar 甩回 .watch-screen, 要收回 fold)
+   *   ③ JS 全局(curMode / resolveOwn / loginCopy)—— 这些【本来就不产生变更记录】,
+   *      宽观察器从来也没有替它们兜住过, narrow 掉不丢任何东西。
+   * 于是判据: 变更落在 bar 之内、或落在某个【包含 bar 的祖先】上(覆盖 ① ② 与
+   * <html lang> 改语言), 或者 removedNodes 里带着 bar(bar 被整个摘走 —— 这一类
+   * 摘完之后祖先已经不再 contains 它, 必须单独看)。
+   *
+   * 不用"值没变就不写"是因为上面那条注释说得对: enhance 是整条重建, 没有值可比。
+   * 但"要不要重建"是可以判的 —— 判的是输入变没变, 不是输出。 */
+  function relevant(records) {
+    var bar = document.getElementById("watch-language-pill");
+    if (!bar) return true;                       // 胶囊还没造出来 → 照常排, 别把首次构建挡掉
+    for (var i = 0; i < records.length; i += 1) {
+      var r = records[i], t = r.target;
+      if (t === bar) return true;
+      if (t && t.nodeType === 1 && (bar.contains(t) || t.contains(bar))) return true;
+      if (t && t.nodeType === 3 && t.parentNode && bar.contains(t.parentNode)) return true;
+      var rn = r.removedNodes;
+      for (var j = 0; rn && j < rn.length; j += 1) {
+        var n = rn[j];
+        if (n === bar || (n && n.nodeType === 1 && n.contains && n.contains(bar))) return true;
+      }
+    }
+    return false;
+  }
+
   function start() {
     _enhHost = document.getElementById("watch-panel") || document.body;
-    try { _enhObs = new MutationObserver(schedule); _enhObs.observe(_enhHost, { childList: true, subtree: true }); } catch (_e) {}
+    try {
+      _enhObs = new MutationObserver(function (records) { if (relevant(records)) schedule(); });
+      _enhObs.observe(_enhHost, { childList: true, subtree: true });
+    } catch (_e) {}
     schedule();
   }
   if (document.readyState === "loading") {

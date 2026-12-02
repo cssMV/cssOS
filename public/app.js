@@ -29312,6 +29312,21 @@ function renderMusicRuntimeBoard(statusPayload, musicSnapshot = {}) {
 
 function renderMusicWaveform(progress = 0, stageLabel = "") {
   if (!waveformEl) return;
+  /* CSSOS_WAVE_2434 20261202 — 【永不间断】: 画给没人看的地方。
+   *
+   * #waveform 住在 index.html 的 #music-engine-surface 里, 而那一层自 W2210 删掉
+   * 音乐/视频引擎面板起就是 `hidden aria-hidden="true" style="display:none"`。
+   * 元素刻意保留(W2211: 数据面是生成流程真在读写的东西, 删了不报错、只会静默改行为),
+   * 但这个函数每次调用都 clearChildren + 重建 24 个 <span> —— 实测 24 删 + 24 增
+   * = 48 条变更记录, 全扇出给平台所有 subtree 观察器, 画面上却一个像素都看不到。
+   *
+   * 所以只跳过【画这一步】, 函数、元素、调用点一律不动(与 W2432 同一条思路:
+   * 只动写入频次, 不动任何被读的东西)。全文件只有 append, 没有任何地方读
+   * waveformEl 的子节点, 所以不画不影响任何人; 面板一旦重新显示, 下一拍就重画。
+   *
+   * 判据用 offsetParent —— 实测本元素 position:static(fixed 元素的 offsetParent
+   * 也是 null, 那种情况下这个判据会误判, 但它不是)。 */
+  if (waveformEl.offsetParent === null) return;
   clearChildren(waveformEl);
   const normalizedProgress = clampPercent(progress);
   const bucketCount = Math.max(12, Number(MUSIC_WAVEFORM_BAR_COUNT || 24));

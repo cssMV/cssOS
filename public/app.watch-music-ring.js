@@ -292,6 +292,20 @@
   function setAttr(el, n, v) { if (el && el.getAttribute(n) !== v) el.setAttribute(n, v); }
   function setOpacity(el, v) { if (el && el.style.opacity !== v) el.style.opacity = v; }
 
+  /* W2431 — 按【看得见的精度】量化, 别写人眼和屏幕都分辨不出的变化。
+   *
+   * 几何尺度: PERIMETER = 2π·94 ≈ 590.6 个 viewBox 单位, 环在屏幕上约 200px 宽
+   * → 1 单位 ≈ 1/3 个 CSS 像素。原来写的是 toFixed(3), 等于每帧都在写【千分之一个单位】的变化,
+   * 于是 render 每跑一帧(ProMotion 上 ~120Hz)就必然产生一次真实属性变更。
+   *
+   * 一首 307 秒的歌: 弧长推进 1.92 单位/秒, 进度 0.326%/秒。
+   * 量化到 0.25 单位(≈0.08 CSS 像素)和 0.02%(≈0.05 像素)之后,
+   * 每秒只剩 8 次和 16 次写入 —— 画面一个像素不差, 变更从 245/秒降到 ~25/秒。
+   *
+   * 量化步长是【保守】选的: 0.08 像素比一个物理像素还小一个数量级(Retina 2x 下 0.16 设备像素),
+   * 不是"差不多看不出", 是根本画不出来。 */
+  function q(v, step) { return Math.round(v / step) * step; }
+
   function render() {
     if (!state.trail) return;
     const pct = computePct();
@@ -307,7 +321,7 @@
       setAttr(
         state.trail,
         "stroke-dasharray",
-        `${visible.toFixed(3)} ${rest.toFixed(3)}`,
+        `${q(visible, 0.25).toFixed(2)} ${q(rest, 0.25).toFixed(2)}`,
       );
       setOpacity(state.trail, "1");
     }
@@ -319,7 +333,7 @@
       // Ride the progress head: startOffset = pct%.
       // At 0% and 100% this sits on the total (both at 12 o'clock) →
       // the "overlap at start, overlap at end" behavior the user asked for.
-      setAttr(state.curText, "startOffset", pct.toFixed(3) + "%");
+      setAttr(state.curText, "startOffset", q(pct, 0.02).toFixed(2) + "%");
     }
     if (state.durText) {
       setText(state.durText, fmtTime(

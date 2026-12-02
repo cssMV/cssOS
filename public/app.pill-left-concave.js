@@ -32,6 +32,17 @@
     (document.head || document.documentElement).appendChild(st);
   }
 
+  /* W2427 — 这个模块是【自己喂自己】的第四处, 而且范围最宽: 它监听 document.body 整个子树的 class,
+   * 而 apply() 干的事就是改 class → 80ms 一轮永动(12.5 Hz), 外面什么都没变也照转。
+   * 实测(2026-12-01, 内置浏览器, 播放中):
+   *   第 55 行的 classList.remove 1116 次/秒, 第 46 行 204 次/秒。
+   * classList.remove 一个【本来就不存在】的类, 照样会把 class 属性重新序列化并写回,
+   * 于是产生一条真实的 attribute mutation, 再扇出给全场 69 个 subtree 观察器。
+   * 修法与 W2426/W2427 同: 不会改变结果就别写。加一层 contains 判断即可,
+   * 类名集合完全不变, 凹咬几何一个像素不动。 */
+  function clsAdd(el, n) { if (el && !el.classList.contains(n)) el.classList.add(n); }
+  function clsDel(el, n) { if (el && el.classList.contains(n)) el.classList.remove(n); }
+
   function apply() {
     var bars = document.querySelectorAll("[data-pill-bar]");
     bars.forEach(function (bar) {
@@ -43,16 +54,16 @@
       // CSSOS_WAVE_678c — 语言条(#watch-language-pill)整条交给 app.lang-flag-pills.js 的 paintConcave
       // (统一凹咬模型 + 激活前置 + 头/cell 区别处理), 全局左凹一律不插手; 清掉历史 laft 防双系统打架。
       if (bar.id === "watch-language-pill") {
-        kids.forEach(function (c) { c.classList.remove("cssos-pill-laft"); });
+        kids.forEach(function (c) { clsDel(c, "cssos-pill-laft"); });
         return;
       }
       var activeIdx = -1;
       kids.forEach(function (c, i) { if (c.classList.contains("active")) activeIdx = i; });
       kids.forEach(function (c, i) {
         // CSSOS_WAVE_678b — 模式头(🌐多语言/🎤多声线)永远实心, 绝不咬合(否则 Languages 头会 calc(100%+20px) 盖住 Voices 头, 图1)。
-        if (c.classList.contains("cssos-mode-cap")) { c.classList.remove("cssos-pill-laft"); return; }
-        if (activeIdx >= 0 && i < activeIdx) c.classList.add("cssos-pill-laft");
-        else c.classList.remove("cssos-pill-laft");
+        if (c.classList.contains("cssos-mode-cap")) { clsDel(c, "cssos-pill-laft"); return; }
+        if (activeIdx >= 0 && i < activeIdx) clsAdd(c, "cssos-pill-laft");
+        else clsDel(c, "cssos-pill-laft");
       });
     });
   }

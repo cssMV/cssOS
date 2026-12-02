@@ -963,14 +963,41 @@
     } catch (_e) {}
   };
 
+  /* W2427 — 这个观察器会【自己喂自己】, 修法照抄本文件 760 行 _ccGo 已有的那一手。
+   *
+   * 环: MutationObserver(#watch-panel, childList, subtree) → schedule()
+   *     → 120ms 后 enhance() → enhance 就在 #watch-panel 里重建整条胶囊
+   *     → 又触发同一个观察器 → 永远 8.3 Hz(=1000/120), 外面什么都没变也照转。
+   *
+   * 现场实测(2026-12-01, 内置浏览器里跑同一个作品):
+   *   paintModeSwitch 8 次/秒 · mkGuide 33 次/秒 —— 与 1000/120 = 8.33 完全对上。
+   *   #watch-panel 子树(548 个节点)每秒 2147 条 mutation record:
+   *     加节点 454/秒 · 删节点 453/秒 · 属性 1646/秒。
+   *   全场 69 个 subtree 观察器, 每条变更要给每个各造一份 record + 两个 NodeList
+   *   → 记录形状 1 : 0.87 : 1.53, 与 Safari 原生堆里那三档(256B : 32B : 16B =
+   *     1 : 0.87 : 1.53)逐位吻合, 速率 2147×N 也正好框住实测的 3.5 万 / 7.4 万每秒。
+   *
+   * 本文件 760 行早就知道这个坑, 注释原话:
+   *   「【绝不监听 class】: paintConcave 自己改 class → 若监听 class 会自我回灌 → 反复重绘」
+   * 那里用的是 disconnect → 画 → 重新 observe。外层这个 schedule 漏了这一手, 照补。
+   *
+   * 为什么不改成"值没变就不写": enhance 是整条重建(mkGuide 造节点), 不是逐条赋值,
+   * 没有"值"可比。断开观察器才是对症的那一下。
+   * 断开期间丢掉的是【我们自己造的】那些变更; 真有外部变化, 下一次变更照样会触发。 */
+  var _enhObs = null, _enhHost = null;
   function schedule() {
     if (pending) return;
     pending = true;
-    setTimeout(function () { pending = false; try { enhance(); } catch (_e) {} }, 120);
+    setTimeout(function () {
+      pending = false;
+      try { if (_enhObs) _enhObs.disconnect(); } catch (_e) {}
+      try { enhance(); } catch (_e) {}
+      try { if (_enhObs && _enhHost) _enhObs.observe(_enhHost, { childList: true, subtree: true }); } catch (_e) {}
+    }, 120);
   }
   function start() {
-    var host = document.getElementById("watch-panel") || document.body;
-    try { new MutationObserver(schedule).observe(host, { childList: true, subtree: true }); } catch (_e) {}
+    _enhHost = document.getElementById("watch-panel") || document.body;
+    try { _enhObs = new MutationObserver(schedule); _enhObs.observe(_enhHost, { childList: true, subtree: true }); } catch (_e) {}
     schedule();
   }
   if (document.readyState === "loading") {

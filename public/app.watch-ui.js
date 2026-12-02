@@ -8632,28 +8632,49 @@ function ensureAuthorAvatarModule() {
   // CSSOS_WAVE_854 — Jing 手绘: 头像在 Loop list 胶囊【里面】(圆形, 文字左边), 不是单独一段/顶头/椭圆。
   // 头像模块做【唯一所有者】: 把头像移进 #watch-playlist-pill 内最左, 圆形定死(aspect-ratio 防椭圆)。
   // 带重试(pill 由胶囊 consolidate 异步建)。styleCircle 暴露给 refresh, 换歌重画头像后再上一次圆形。
+  /* W2427 — styleCircle 被下面那个 MutationObserver 以【子树每一次变更】的频率调用。
+   * 实测(2026-12-01, 内置浏览器): #watch-panel 子树每秒加删 ~450 个节点(多语言胶囊在重建),
+   * 于是这里每秒把同样的 18 条样式重写几百遍。写的值从头到尾一模一样, 但每一次写都产生一条
+   * mutation record, 再扇出给全场 69 个 subtree 观察器 —— 那才是真正的开销。
+   * 修法与 W2426 同: 值没变就不写。语义上本来就是空操作, 头像位置/大小一个像素不变。 */
+  /* 比值时必须考虑 CSSOM 的【归一化】: 写 "0" 读回来是 "0px", 直接比两串永不相等, 守卫等于没装
+   * (实测 margin / padding 仍以 25 次/秒在写)。记住【写进去的原串】+【写完归一化成什么】, 两者都没变才跳过。 */
+  function _spc(el, prop, val) {
+    if (!el || !el.style) return;
+    var c = el.__cssosSpMemo || (el.__cssosSpMemo = Object.create(null));
+    var m = c[prop];
+    try {
+      if (m && m[0] === val
+          && el.style.getPropertyValue(prop) === m[1]
+          && el.style.getPropertyPriority(prop) === "important") return;
+    } catch (_e) {}
+    try {
+      el.style.setProperty(prop, val, "important");
+      c[prop] = [val, el.style.getPropertyValue(prop)];
+    } catch (_e2) {}
+  }
   function styleCircle() {
     try {
       // CSSOS_WAVE_907 — Jing「隐藏左上 For You pill; 头像/搜索框/关闭同一行」: 头像不再塞进 playlist pill,
       // 改作【顶部左侧独立工具栏圆头】, 与搜索框(top safe+4)、关闭 ✕(top:12 right:12)同一行。
-      avatar.style.setProperty("position", "absolute", "important");
-      avatar.style.setProperty("left", "12px", "important");
-      avatar.style.setProperty("top", "calc(env(safe-area-inset-top,0px) + 8px)", "important");
-      avatar.style.setProperty("right", "auto", "important");
-      avatar.style.setProperty("bottom", "auto", "important");
+      _spc(avatar, "position", "absolute");
+      _spc(avatar, "left", "12px");
+      _spc(avatar, "top", "calc(env(safe-area-inset-top,0px) + 8px)");
+      _spc(avatar, "right", "auto");
+      _spc(avatar, "bottom", "auto");
       ["width", "height", "min-width", "max-width", "min-height", "max-height"].forEach(function (p) {
-        avatar.style.setProperty(p, "40px", "important");
+        _spc(avatar, p, "40px");
       });
-      avatar.style.setProperty("box-sizing", "border-box", "important");
-      avatar.style.setProperty("border-radius", "50%", "important");
-      avatar.style.setProperty("margin", "0", "important");
-      avatar.style.setProperty("z-index", "61", "important");   // 高于搜索框(60), 保证可点
-      avatar.style.setProperty("transform", "none", "important");
-      avatar.style.setProperty("overflow", "hidden", "important");
-      avatar.style.setProperty("padding", "0", "important");
-      avatar.style.setProperty("border-width", "1.5px", "important");
+      _spc(avatar, "box-sizing", "border-box");
+      _spc(avatar, "border-radius", "50%");
+      _spc(avatar, "margin", "0");
+      _spc(avatar, "z-index", "61");   // 高于搜索框(60), 保证可点
+      _spc(avatar, "transform", "none");
+      _spc(avatar, "overflow", "hidden");
+      _spc(avatar, "padding", "0");
+      _spc(avatar, "border-width", "1.5px");
       var im = avatar.querySelector("img");
-      if (im) { im.style.setProperty("width", "100%", "important"); im.style.setProperty("height", "100%", "important"); im.style.setProperty("object-fit", "cover", "important"); im.style.setProperty("border-radius", "50%", "important"); }
+      if (im) { _spc(im, "width", "100%"); _spc(im, "height", "100%"); _spc(im, "object-fit", "cover"); _spc(im, "border-radius", "50%"); }
     } catch (_e) {}
   }
   avatar.__styleCircle = styleCircle;

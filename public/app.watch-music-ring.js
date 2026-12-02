@@ -275,40 +275,58 @@
     return Math.max(0, Math.min(100, (t / d) * 100));
   }
 
+  /* W2427 — render() 挂在 rAF 上, 在 ProMotion 屏上就是 ~120 Hz。实测(2026-12-01, 内置浏览器)
+   * 这里每秒往 SVG 文本写 236 次 textContent, 而写进去的值几乎从不变:
+   *   durText 是歌曲总长 —— 一辈子不变, 却每秒重写 118 次;
+   *   curText 是 m:ss —— 一秒才变一次, 其余 117 次是写同样的字;
+   *   durText 的 startOffset 恒为 "0%", trail 的 opacity 多数时候也不变。
+   *
+   * 代价不在"写"本身, 在【写 textContent 会删掉旧文本节点再建一个新的】:
+   *   236 次/秒 × 2(删+建) = 472 次节点增删/秒, 与实测 #watch-panel 子树
+   *   「加 436 / 删 437 每秒」正好对上 —— 这就是全场 childList churn 的源头。
+   *   每一次变更再扇出给 69 个 subtree 观察器, 各造一份 MutationRecord + 两个 NodeList
+   *   (形状 1 : 0.87 : 1.53, 与 Safari 原生堆里 256B : 32B : 16B 三档逐位吻合)。
+   *
+   * 修法: 值没变就不写。画面一帧都不差 —— 本来写的就是同一个值。 */
+  function setText(el, v) { if (el && el.textContent !== v) el.textContent = v; }
+  function setAttr(el, n, v) { if (el && el.getAttribute(n) !== v) el.setAttribute(n, v); }
+  function setOpacity(el, v) { if (el && el.style.opacity !== v) el.style.opacity = v; }
+
   function render() {
     if (!state.trail) return;
     const pct = computePct();
     const visible = (pct / 100) * PERIMETER;
     const rest = Math.max(0, PERIMETER - visible);
     if (pct >= 99.98) {
-      state.trail.setAttribute("stroke-dasharray", `${PERIMETER} 0`);
-      state.trail.style.opacity = "1";
+      setAttr(state.trail, "stroke-dasharray", `${PERIMETER} 0`);
+      setOpacity(state.trail, "1");
     } else if (pct < 0.05) {
-      state.trail.setAttribute("stroke-dasharray", `0 ${PERIMETER}`);
-      state.trail.style.opacity = "0";
+      setAttr(state.trail, "stroke-dasharray", `0 ${PERIMETER}`);
+      setOpacity(state.trail, "0");
     } else {
-      state.trail.setAttribute(
+      setAttr(
+        state.trail,
         "stroke-dasharray",
         `${visible.toFixed(3)} ${rest.toFixed(3)}`,
       );
-      state.trail.style.opacity = "1";
+      setOpacity(state.trail, "1");
     }
 
     const a = state.audio;
     if (state.curText) {
-      state.curText.textContent = fmtTime(a ? a.currentTime : 0);
+      setText(state.curText, fmtTime(a ? a.currentTime : 0));
       // CSSOS_PHASE2_MUSIC_TIMECODE_SHARED_ARC 20260420 —
       // Ride the progress head: startOffset = pct%.
       // At 0% and 100% this sits on the total (both at 12 o'clock) →
       // the "overlap at start, overlap at end" behavior the user asked for.
-      state.curText.setAttribute("startOffset", pct.toFixed(3) + "%");
+      setAttr(state.curText, "startOffset", pct.toFixed(3) + "%");
     }
     if (state.durText) {
-      state.durText.textContent = fmtTime(
+      setText(state.durText, fmtTime(
         a && Number.isFinite(a.duration) ? a.duration : 0,
-      );
+      ));
       // Stay pinned at 12 o'clock.
-      state.durText.setAttribute("startOffset", "0%");
+      setAttr(state.durText, "startOffset", "0%");
     }
   }
 

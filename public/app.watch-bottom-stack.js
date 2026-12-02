@@ -37,14 +37,26 @@
    *   • 调大 rAF 节流 —— 治的是频率不是环, 环还在, 慢一点而已。
    *
    * f.style.cssText(创建分支)【故意没动】: 它一生只跑一次, 不在环上。 */
+  /* W2427 修正 W2426 的一个真 bug: 上一版直接拿 getPropertyValue(prop) 跟要写的串比,
+   * 但 CSSOM 会【归一化】—— 写 "0" 读回来是 "0px", 两串永不相等 → 守卫对 min-width/margin/
+   * padding 这类值从来没生效过。实测它们仍以 353 次/秒、236 次/秒在写。
+   * 改成记住【我们上次写进去的原串】+【写完浏览器归一化成什么】, 两者都没变才跳过;
+   * 外面若真把这条样式改了(归一化串对不上), 照常重写。 */
   function sp(el, prop, val, pri) {
     if (!el || !el.style) return;
     pri = pri || "";
+    var c = el.__cssosSpMemo || (el.__cssosSpMemo = Object.create(null));
+    var k = prop + "|" + pri;
+    var m = c[k];
     try {
-      if (el.style.getPropertyValue(prop) === val
+      if (m && m[0] === val
+          && el.style.getPropertyValue(prop) === m[1]
           && el.style.getPropertyPriority(prop) === pri) return;
     } catch (_e) {}
-    try { el.style.setProperty(prop, val, pri); } catch (_e2) {}
+    try {
+      el.style.setProperty(prop, val, pri);
+      c[k] = [val, el.style.getPropertyValue(prop)];
+    } catch (_e2) {}
   }
   function rp(el, prop) {
     if (!el || !el.style) return;
@@ -257,7 +269,10 @@
     // CSSOS_WAVE_1122 — 桌面: 多语言并入中列居中(清掉它自身的绝对定位, 由本行 grid 接管)。
     // CSSOS_WAVE_1260 — App 端多语言已独立成行(不在本网格), 这段中列样式仅桌面跑; App 居左由 makeFlowChild 接管。
     if (lang && !isApp) {
-      sp(lang, "position", "static", "important");
+      /* W2427 — 原来这里先写 position:static, 十几行后又写 position:relative(z-index 需要定位上下文)。
+       * 两条都在同一个 if 块里, 净效果本来就只有 relative; 但每次调用都写两遍 = 每帧两次真实属性变更
+       * (实测 static→relative 与 relative→static 各 118 次/秒, 自己跟自己打架)。
+       * 删掉这条被自己覆盖的 static —— 最终计算值完全相同。清绝对定位靠下面那行 left/right/top/bottom:auto。 */
       ["left", "right", "bottom", "top"].forEach(function (p) { sp(lang, p, "auto", "important"); });
       sp(lang, "transform", "none", "important");
       sp(lang, "margin", "0", "important");

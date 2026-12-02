@@ -410,9 +410,11 @@
       // CSSOS_WAVE_678f — 两个头【永远都显】: 未激活头是宪法凹咬编排的主角(咬向激活组), 不可隐藏。
       b.classList.remove("cssos-cap-hidden");
       // CSSOS_WAVE_587c — 短 title(长串原生 tooltip 浮在轨道上很乱, 见图2)。
-      b.title = mode === "lang" ? (zh ? "多语言" : "Languages")
+      /* W2431b — 模式头的 title 也是每次重绘无条件写。值没变就不写, 显示完全一致。 */
+      var _bt = mode === "lang" ? (zh ? "多语言" : "Languages")
         : mode === "visual" ? (zh ? "多画面" : "Visuals")
         : mode === "take" ? (zh ? "多版本(♪1/♪2)" : "Takes (♪1/♪2)") : (zh ? "多声线" : "Voices");
+      if (b.title !== _bt) b.title = _bt;
     });
   }
   // CSSOS_WAVE_678c 胶囊宪法 v2 — 统一凹咬模型(本条由 paintConcave 全权控制, 全局凹凸已跳过本 bar)。
@@ -840,7 +842,9 @@
         if (extra) { var xp = document.createElement("span"); xp.className = "cssos-vspec"; xp.textContent = extra; p.appendChild(xp); }
         if (xtxt) { var xs = document.createElement("span"); xs.className = "cssos-xcount"; xs.textContent = xtxt; p.appendChild(xs); }
       }
-      p.title = tip + (xc > 1 ? " · " + xtxt : "");
+      /* W2431b — 同上: cell 的 title 每次重绘都写(实测 101 条/秒), 内容几乎从不变。 */
+      var _pt = tip + (xc > 1 ? " · " + xtxt : "");
+      if (p.title !== _pt) p.title = _pt;
     });
     // ── 上下文引导胶囊(胶囊宪法 v2 / CSSOS_WAVE_678) ──
     // W2088 起: 三颗各模式引导(➕加语言 / 🎤加声线 / 🎞加画面), 由门控按模式 show/hide,
@@ -861,9 +865,12 @@
         g.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); onClick(); }, false);
         bar.appendChild(g);
       } else { g.className = cls + " " + key; }
-      g.querySelector(".lang-flag").textContent = glyph;
-      g.querySelector(".lang-name").textContent = label;
-      g.title = tip;
+      /* W2431b — 这三行每次重绘都写, 而值几乎从不变。写 textContent 会删旧文本节点再建新的,
+       * 写 title 会重写属性 —— 每一次都是一条真实 mutation, 再扇出给订阅方。
+       * 实测: 这两行各 22~33 条/秒。值没变就不写, 显示完全一致。 */
+      var _gf = g.querySelector(".lang-flag"); if (_gf && _gf.textContent !== glyph) _gf.textContent = glyph;
+      var _gn = g.querySelector(".lang-name"); if (_gn && _gn.textContent !== label) _gn.textContent = label;
+      if (g.title !== tip) g.title = tip;
       return g;
     }
     function rm(sel) { var el = bar.querySelector(sel); if (el) el.remove(); }

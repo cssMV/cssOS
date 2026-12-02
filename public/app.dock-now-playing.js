@@ -74,7 +74,8 @@
     var playing = isPlaying();
 
     if (minimized && hasMedia) {
-      item.dataset.cssosNowPlaying = "1";
+      /* W2431b — dataset 写同样的值照样重写属性 = 一条真实 mutation(实测 62 条/秒)。 */
+      if (item.dataset.cssosNowPlaying !== "1") item.dataset.cssosNowPlaying = "1";
       /* W2427 — toggle 即使状态没变也会重写 class 属性 = 一条真实 mutation(实测 45 次/秒),
        * 而 app.pill-left-concave.js 监听的正是 document.body 子树的 class, 每次都被叫醒。 */
       if (item.classList.contains("is-paused") === !!playing) item.classList.toggle("is-paused", !playing);
@@ -83,7 +84,7 @@
       var tip = (playing ? "▶ " : "❚❚ ") + title;
       if (item.getAttribute("title") !== tip) item.setAttribute("title", tip);
     } else {
-      item.dataset.cssosNowPlaying = "";
+      if (item.dataset.cssosNowPlaying !== "") item.dataset.cssosNowPlaying = "";
       if (item.classList.contains("is-paused")) item.classList.remove("is-paused");
       if (item.getAttribute("title")) item.removeAttribute("title");
     }

@@ -14,6 +14,50 @@
   if (globalThis.__cssosBottomFlowWired) return;
   globalThis.__cssosBottomFlowWired = true;
 
+  /* W2426 — 止住【每帧自我喂食】的死循环(Safari 原生侧 24 MB/s 的主来源, 2026-12-01 实测)。
+   *
+   * 环是这样闭合的:
+   *   MutationObserver(#watch-panel, subtree, attributes:["class","style","hidden"])
+   *     → schedule() → rAF → adopt() → ensurePriceLine()
+   *     → 无条件往子树里写 ~80 条 !important 内联样式
+   *     → 又触发同一个观察器 … 一秒 60 圈, 永不停止。
+   *
+   * 实测(探针挂在 CSSStyleDeclaration.prototype 上, 现场取 10 秒):
+   *   style.setProperty 4851 次/秒 ÷ 80 条 = 60.6 = 正好每帧一次。
+   *   同期原生侧(footprint/heap)只有一项在涨: non-object 小块 3276 万 → 5431 万 → 8121 万,
+   *   其余每一类纹丝不动(CachedFont 恒 1616 / Text ~5500 / div ~1300), 整个 DOM 不到 3 MB。
+   *
+   * 修法只有一条: 【值没变就不写】。写同样的值在 CSSOM 语义上本来就是空操作,
+   * 所以布局一个像素都不会动 —— 但它不再产生 mutation record, 环断在第一帧。
+   * 这是针对【环】的修, 不是针对布局的修: 下面那几十条声明一条都没改过。
+   *
+   * 不接受的替代方案(留档, 别回头去做):
+   *   • 把 attributeFilter 里的 "style" 去掉 —— 会漏掉别的模块真改 style 的情况;
+   *   • 只在观察器回调里加"自写标志" —— 只挡我们这一路, 换个模块写 style 照样把环喂活;
+   *   • 调大 rAF 节流 —— 治的是频率不是环, 环还在, 慢一点而已。
+   *
+   * f.style.cssText(创建分支)【故意没动】: 它一生只跑一次, 不在环上。 */
+  function sp(el, prop, val, pri) {
+    if (!el || !el.style) return;
+    pri = pri || "";
+    try {
+      if (el.style.getPropertyValue(prop) === val
+          && el.style.getPropertyPriority(prop) === pri) return;
+    } catch (_e) {}
+    try { el.style.setProperty(prop, val, pri); } catch (_e2) {}
+  }
+  function rp(el, prop) {
+    if (!el || !el.style) return;
+    try { if (el.style.getPropertyValue(prop) === "") return; } catch (_e) {}
+    try { el.style.removeProperty(prop); } catch (_e2) {}
+  }
+  function sct(el, val) {
+    if (!el || !el.style) return;
+    // cssText 读回来是浏览器归一化过的串, 跟写进去的原串比不相等 → 自己记一份写过的原串。
+    if (el.__cssosLastCssText === val) return;
+    try { el.style.cssText = val; el.__cssosLastCssText = val; } catch (_e) {}
+  }
+
   // 从下往上的成员(列容器是 column-reverse → 第一个 DOM 子 = 最底)。
   // CSSOS_WAVE_762 — Jing 拍板从下往上(每个一 div, 隐藏=0 高度):
   //   价格条 → 左下信息包 → 多语言/多声线 → CTA(播放结束前的作品卡片队列) → Want(创作引导卡)。
@@ -86,33 +130,33 @@
   function makeFlowChild(el, force) {
     if (!el) return;
     try { if (!force && getComputedStyle(el).position === "static") return; } catch (_e) {}
-    el.style.setProperty("position", "static", "important");
-    ["left", "right", "top", "bottom"].forEach(function (p) { el.style.setProperty(p, "auto", "important"); });
-    el.style.setProperty("transform", "none", "important");
-    el.style.setProperty("margin", "0", "important");
-    el.style.setProperty("pointer-events", "auto", "important");
-    el.style.setProperty("z-index", "auto", "important");
+    sp(el, "position", "static", "important");
+    ["left", "right", "top", "bottom"].forEach(function (p) { sp(el, p, "auto", "important"); });
+    sp(el, "transform", "none", "important");
+    sp(el, "margin", "0", "important");
+    sp(el, "pointer-events", "auto", "important");
+    sp(el, "z-index", "auto", "important");
     // 宽成员(CTA 作品卡片队列)铺满容器宽; 其余保持内容自然宽(靠左)。
     if (el.id && FULLWIDTH[el.id]) {
-      el.style.setProperty("align-self", "stretch", "important");
-      el.style.setProperty("width", "100%", "important");
-      el.style.setProperty("max-width", "100%", "important");
+      sp(el, "align-self", "stretch", "important");
+      sp(el, "width", "100%", "important");
+      sp(el, "max-width", "100%", "important");
     } else if (el.id === "cssos-lang-fold") {
       // CSSOS_WAVE_1260 — App 端多语言独立成行【居左】(容器 W1259 已 right:64px 让位右轨 → 居左即不压右轨);
       //   桌面端多语言不在本列(并入 priceline 中列), 不会走到这分支。
       var _isAppMf = false;
       try { _isAppMf = document.documentElement.classList.contains("cssos-app") || (window.innerWidth || 9999) < 640; } catch (_e) {}
-      el.style.setProperty("align-self", _isAppMf ? "flex-start" : "center", "important");
-      el.style.setProperty("max-width", "100%", "important");
+      sp(el, "align-self", _isAppMf ? "flex-start" : "center", "important");
+      sp(el, "max-width", "100%", "important");
     } else {
-      el.style.setProperty("align-self", "center", "important");   // W767 — 底部居中(原 flex-start 靠左)
+      sp(el, "align-self", "center", "important");   // W767 — 底部居中(原 flex-start 靠左)
     }
     // CSSOS_WAVE_768 — Jing「传统普通字幕那一行请保持高度」: 它从头驻留到播放结束、不随空内容塌 0、
     // 不随 10 秒无操作隐藏(常驻三件套: 价格条/AI助理/传统普通字幕)。强制始终占一行高度 + 不被 :empty 收起。
     if (el.id === "watch-subtitle") {
-      el.style.setProperty("display", "block", "important");
-      el.style.setProperty("min-height", "1.5em", "important");
-      el.style.setProperty("visibility", "visible", "important");
+      sp(el, "display", "block", "important");
+      sp(el, "min-height", "1.5em", "important");
+      sp(el, "visibility", "visible", "important");
     }
   }
 
@@ -169,63 +213,63 @@
     // CSSOS_WAVE_1262 — Jing 诊断: 网格不对称(右列 minmax44,auto)→ 左列1fr把中列多语言挤到右边, 没居中。
     //   改【左右对称 1fr】→ 中列(桌面=多语言/价格)真正居中。字幕左、AI 右对称留位。
     // CSSOS_WAVE_1263 — Jing「字幕/多语言/AI 都要贴底」: 网格三列【底部对齐】end(原 center 让较矮的字幕显得偏上)。
-    line.style.cssText = "display:grid;grid-template-columns:minmax(72px,1fr) auto minmax(72px,1fr);align-items:end;column-gap:6px;width:100%;min-width:0;min-height:" + AI_FAB_H + ";box-sizing:border-box;";
+    sct(line, "display:grid;grid-template-columns:minmax(72px,1fr) auto minmax(72px,1fr);align-items:end;column-gap:6px;width:100%;min-width:0;min-height:" + AI_FAB_H + ";box-sizing:border-box;");
     if (sub) {
-      sub.style.setProperty("min-width", "0", "important");
-      sub.style.setProperty("white-space", "nowrap", "important");
-      sub.style.setProperty("overflow", "hidden", "important");
-      sub.style.setProperty("text-overflow", "ellipsis", "important");
-      sub.style.setProperty("text-align", "left", "important");
-      sub.style.setProperty("position", "static", "important");
-      ["left", "right", "bottom", "top"].forEach(function (p) { sub.style.setProperty(p, "auto", "important"); });
-      sub.style.setProperty("transform", "none", "important");
-      sub.style.setProperty("opacity", "1", "important");
-      sub.style.setProperty("justify-self", "start", "important");
-      sub.style.setProperty("align-self", "end", "important");   // W1263 — 底部对齐, 与多语言/AI 贴底齐平
-      sub.style.setProperty("grid-row", "1", "important");          // 上行
-      sub.style.setProperty("grid-column", "1", "important");       // 左列(右列 52px 留给 AI FAB)
+      sp(sub, "min-width", "0", "important");
+      sp(sub, "white-space", "nowrap", "important");
+      sp(sub, "overflow", "hidden", "important");
+      sp(sub, "text-overflow", "ellipsis", "important");
+      sp(sub, "text-align", "left", "important");
+      sp(sub, "position", "static", "important");
+      ["left", "right", "bottom", "top"].forEach(function (p) { sp(sub, p, "auto", "important"); });
+      sp(sub, "transform", "none", "important");
+      sp(sub, "opacity", "1", "important");
+      sp(sub, "justify-self", "start", "important");
+      sp(sub, "align-self", "end", "important");   // W1263 — 底部对齐, 与多语言/AI 贴底齐平
+      sp(sub, "grid-row", "1", "important");          // 上行
+      sp(sub, "grid-column", "1", "important");       // 左列(右列 52px 留给 AI FAB)
       // CSSOS_WAVE_1126 — Jing 报「多语言整合后点不动」: 传统字幕是纯展示文字, 其左列的框(1fr)可能盖住
       //   中列多语言、拦截点击。字幕设 pointer-events:none → 点击穿过字幕落到多语言上(字幕从不需点)。
-      sub.style.setProperty("pointer-events", "none", "important");
-      sub.style.setProperty("max-width", "100%", "important");
+      sp(sub, "pointer-events", "none", "important");
+      sp(sub, "max-width", "100%", "important");
       // CSSOS_WAVE_908 — Jing「字幕时有时无, AI 助理跳上跳下」根治: 把传统字幕这行【钉死固定高度 = AI FAB 42px】,
       //   空内容也不塌、有字也不长高 → alignAgentFab 测到的中心恒定, AI 助理稳定不跳。
-      sub.style.setProperty("height", AI_FAB_H, "important");
-      sub.style.setProperty("min-height", AI_FAB_H, "important");
-      sub.style.setProperty("max-height", AI_FAB_H, "important");
-      sub.style.setProperty("line-height", AI_FAB_H, "important");
-      sub.style.setProperty("display", "block", "important");
+      sp(sub, "height", AI_FAB_H, "important");
+      sp(sub, "min-height", AI_FAB_H, "important");
+      sp(sub, "max-height", AI_FAB_H, "important");
+      sp(sub, "line-height", AI_FAB_H, "important");
+      sp(sub, "display", "block", "important");
     }
     if (price) {
-      price.style.setProperty("position", "static", "important");
-      ["left", "right", "bottom", "top"].forEach(function (p) { price.style.setProperty(p, "auto", "important"); });
-      price.style.setProperty("transform", "none", "important");
-      price.style.setProperty("margin", "0", "important");
-      price.style.setProperty("justify-self", "center", "important");
-      price.style.setProperty("align-self", "end", "important");   // W1263 贴底
+      sp(price, "position", "static", "important");
+      ["left", "right", "bottom", "top"].forEach(function (p) { sp(price, p, "auto", "important"); });
+      sp(price, "transform", "none", "important");
+      sp(price, "margin", "0", "important");
+      sp(price, "justify-self", "center", "important");
+      sp(price, "align-self", "end", "important");   // W1263 贴底
       // CSSOS_WAVE_864 — 价格条自适应 + 装不下横滑: min-width:0(可收缩)+ 有界 max-width → 宪法 overflow-x:auto 接管。
-      price.style.setProperty("min-width", "0", "important");
+      sp(price, "min-width", "0", "important");
       // CSSOS_WAVE_1020 — 统一单行: 价格条恒在【中列】, 窄屏靠宪法横滑收纳, 不再下沉成第二行。
-      price.style.setProperty("grid-row", "1", "important");
-      price.style.setProperty("grid-column", "2", "important");
-      price.style.setProperty("max-width", isApp ? "min(58vw, 420px)" : "min(72vw, 640px)", "important");
+      sp(price, "grid-row", "1", "important");
+      sp(price, "grid-column", "2", "important");
+      sp(price, "max-width", isApp ? "min(58vw, 420px)" : "min(72vw, 640px)", "important");
     }
     // CSSOS_WAVE_1122 — 桌面: 多语言并入中列居中(清掉它自身的绝对定位, 由本行 grid 接管)。
     // CSSOS_WAVE_1260 — App 端多语言已独立成行(不在本网格), 这段中列样式仅桌面跑; App 居左由 makeFlowChild 接管。
     if (lang && !isApp) {
-      lang.style.setProperty("position", "static", "important");
-      ["left", "right", "bottom", "top"].forEach(function (p) { lang.style.setProperty(p, "auto", "important"); });
-      lang.style.setProperty("transform", "none", "important");
-      lang.style.setProperty("margin", "0", "important");
-      lang.style.setProperty("grid-row", "1", "important");
-      lang.style.setProperty("grid-column", "2", "important");       // 中列
-      lang.style.setProperty("justify-self", "center", "important"); // 居中
-      lang.style.setProperty("align-self", "end", "important");   // W1263 贴底
-      lang.style.setProperty("min-width", "0", "important");
-      lang.style.setProperty("max-width", isApp ? "min(64vw, 460px)" : "min(70vw, 680px)", "important");
-      lang.style.setProperty("pointer-events", "auto", "important");
-      lang.style.setProperty("z-index", "8", "important");          // W1126 — 抬到字幕之上, 确保可点
-      lang.style.setProperty("position", "relative", "important");  // z-index 生效需定位上下文(此处 relative 不脱流)
+      sp(lang, "position", "static", "important");
+      ["left", "right", "bottom", "top"].forEach(function (p) { sp(lang, p, "auto", "important"); });
+      sp(lang, "transform", "none", "important");
+      sp(lang, "margin", "0", "important");
+      sp(lang, "grid-row", "1", "important");
+      sp(lang, "grid-column", "2", "important");       // 中列
+      sp(lang, "justify-self", "center", "important"); // 居中
+      sp(lang, "align-self", "end", "important");   // W1263 贴底
+      sp(lang, "min-width", "0", "important");
+      sp(lang, "max-width", isApp ? "min(64vw, 460px)" : "min(70vw, 680px)", "important");
+      sp(lang, "pointer-events", "auto", "important");
+      sp(lang, "z-index", "8", "important");          // W1126 — 抬到字幕之上, 确保可点
+      sp(lang, "position", "relative", "important");  // z-index 生效需定位上下文(此处 relative 不脱流)
     }
     return line;
   }
@@ -302,12 +346,12 @@
           if (_pl && _pl.parentNode === f && _pl.nextSibling) f.insertBefore(_lf, _pl.nextSibling);
           else f.appendChild(_lf);
         }
-        _lf.style.setProperty("position", "static", "important");
-        _lf.style.setProperty("align-self", "flex-start", "important");
-        ["left", "right", "top", "bottom"].forEach(function (p) { _lf.style.setProperty(p, "auto", "important"); });
-        _lf.style.setProperty("transform", "none", "important");
-        _lf.style.setProperty("margin", "0", "important");
-        _lf.style.setProperty("max-width", "calc(100% - 2px)", "important");   // 容器已 right:64 让位右轨 → 居左即不压
+        sp(_lf, "position", "static", "important");
+        sp(_lf, "align-self", "flex-start", "important");
+        ["left", "right", "top", "bottom"].forEach(function (p) { sp(_lf, p, "auto", "important"); });
+        sp(_lf, "transform", "none", "important");
+        sp(_lf, "margin", "0", "important");
+        sp(_lf, "max-width", "calc(100% - 2px)", "important");   // 容器已 right:64 让位右轨 → 居左即不压
         /* CSSOS_WAVE_2387 20261123 — Jing:「胶囊应该和搜索框一样, 底部居中。」
          *
          * 居左(flex-start)是【竖屏】才对的: 那时容器 right:64 为右轨让了位, 居左才不压它。
@@ -319,19 +363,19 @@
           var _wp = document.getElementById("watch-panel");
           _rotNow = !!(_wp && _wp.getAttribute("data-media-rotated") === "1");
         } catch (_e) {}
-        _lf.style.setProperty("align-self", _rotNow ? "center" : "flex-start", "important");
+        sp(_lf, "align-self", _rotNow ? "center" : "flex-start", "important");
         // CSSOS_WAVE_1262b — 真凶: 探针实测里面的 #watch-language-pill 轨道【绝对定位 + max-width:96vw≈397px】
         //   逃出外壳、又长又压右轨(外壳因此塌成宽0)。这里【每轮强制】把轨道本身 static + 封顶宽度清右轨。
         var _bar = document.getElementById("watch-language-pill");
         if (_bar) {
-          _bar.style.setProperty("position", "static", "important");
-          ["left", "right", "top", "bottom"].forEach(function (p) { _bar.style.setProperty(p, "auto", "important"); });
-          _bar.style.setProperty("transform", "none", "important");
-          _bar.style.setProperty("margin", "0", "important");
+          sp(_bar, "position", "static", "important");
+          ["left", "right", "top", "bottom"].forEach(function (p) { sp(_bar, p, "auto", "important"); });
+          sp(_bar, "transform", "none", "important");
+          sp(_bar, "margin", "0", "important");
           /* W2379 — 100vw → var(--cssos-stage-w): 媒体转横屏后这条轨落在 100vh 宽的
            * 画布里, 再按设备视口的 430 封顶就只能用到 346 / 916。
            * 竖屏时变量就是 100vw, 与改动前逐字等价。84px 仍是给右轨让的位, 没动。 */
-          _bar.style.setProperty("max-width", "calc(var(--cssos-stage-w, 100vw) - 84px)", "important");   // 竖屏 414→330; 右缘≤8+330=338 < 右轨353
+          sp(_bar, "max-width", "calc(var(--cssos-stage-w, 100vw) - 84px)", "important");   // 竖屏 414→330; 右缘≤8+330=338 < 右轨353
         }
       }
     }
@@ -355,18 +399,18 @@
     //   只有 watch/影院真正打开时字幕才在底部那一行; 着陆页/大厅字幕元素飘在屏幕中部, 对齐它会把 FAB
     //   顶到中间。改: 仅 cssos-watch-open 时才对齐字幕; 否则清掉内联 bottom → 回落 CSS 默认(Dock 上方)。
     if (!document.documentElement.classList.contains("cssos-watch-open")) {
-      fab.style.removeProperty("bottom");
+      rp(fab, "bottom");
       return;
     }
     // CSSOS_WAVE_1263 — Jing: AI 助理要和字幕/多语言【同一行】(左中右)。原来只 App 实测对齐, 桌面用 CSS
     //   默认 bottom → 飘在别处不贴那一行。改: App+桌面【都】实测字幕行竖直中心, 把 FAB 中心对齐过去 = 同一行。
     var sub = document.getElementById("watch-subtitle");
-    if (!sub) { fab.style.removeProperty("bottom"); return; }
+    if (!sub) { rp(fab, "bottom"); return; }
     var sr = sub.getBoundingClientRect();
-    if (!sr || !sr.height) { fab.style.removeProperty("bottom"); return; }
+    if (!sr || !sr.height) { rp(fab, "bottom"); return; }
     // W1263 — 对齐字幕【底边】(而非中心), 让 AI 和字幕/多语言一起贴底齐平。
     var bottomPx = Math.max(8, Math.round(window.innerHeight - sr.bottom));
-    fab.style.setProperty("bottom", bottomPx + "px", "important");
+    sp(fab, "bottom", bottomPx + "px", "important");
   }
 
   var rafPending = false;

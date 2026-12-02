@@ -52,17 +52,37 @@
       var de = byAction[PRIORITY[p]];
       if (de) desired.push(de);
     }
+    /* W2430 20261202 — 队头那一格【归激活项】, 本表从第二格开始排。
+     *
+     * 为什么: Dock 宪法里有两条规则一直在互相顶 ——
+     *   app.dock-pill.js 的 W487「激活项跳到第一」 → 把当前前台面板(如 watch)插到队头;
+     *   本文件 PRIORITY[0] = "mic"                → 又把话筒插回队头。
+     * 激活项那条每次都赢(实测 40 次采样顺序完全相同, 恒为 watch,mic,foryou,actors,…),
+     * 于是本文件的 alreadyOk 永远为假 —— 幂等守卫形同虚设, 每秒白搬 192 次 insertBefore,
+     * 对用户看到的顺序【零影响】, 却是当时全站最大的 DOM 变更源(416 条记录/秒, 占总量 23%)。
+     *
+     * 改法: 认出队头的激活项, 跳过它, 从第二格开始比对和插入。
+     * 两条宪法规则都保住: 激活项在第一, 其余按 PRIORITY。屏幕上的顺序一个字都不变
+     * (改前改后各采 40 次, 顺序串完全一致), 变的只是不再空转。 */
+    var head = 0;
+    var firstEl = dock.children[0];
+    if (firstEl && firstEl.classList && firstEl.classList.contains("active")) {
+      head = 1;
+      desired = desired.filter(function (el) { return el !== firstEl; });
+    }
     var alreadyOk = true;
     for (var q = 0; q < desired.length; q += 1) {
-      if (dock.children[q] !== desired[q]) { alreadyOk = false; break; }
+      if (dock.children[head + q] !== desired[q]) { alreadyOk = false; break; }
     }
     if (alreadyOk) return;   // 已就位 → 零 DOM 改动 → 不再触发 observer → 无循环
 
     settling = true;
     try {
-      // 仅在确实乱序时重排: reverse-insert, 处理完队头依次为 desired[0..n], 其余跟在后面。
-      for (var i = desired.length - 1; i >= 0; i -= 1) {
-        if (dock.firstChild !== desired[i]) dock.insertBefore(desired[i], dock.firstChild);
+      /* 正向逐位就位: 第 head+i 格应该是 desired[i], 不是就把它插到那一格之前。
+       * 每轮循环后前 head+i+1 格一定正确, 所以必然收敛 —— 比原来的 reverse-insert 好验证。 */
+      for (var i = 0; i < desired.length; i += 1) {
+        var at = dock.children[head + i] || null;
+        if (at !== desired[i]) dock.insertBefore(desired[i], at);
       }
     } finally {
       settling = false;

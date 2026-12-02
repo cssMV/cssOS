@@ -503,6 +503,53 @@
     homeLayer(_sparkLayer);
     return _sparkLayer;
   }
+  /* CSSOS_WAVE_2434b 20261202 — 【永不间断】: 火花层只改【写入频次】, 粒子一个不少。
+   * (Jing 2026-12-02 明确同意: 「只少写、不改数量/颜色/四方飘入的任何参数, 画面逐帧一致」。)
+   *
+   * 实测这一层 89.5 条变更记录/秒, 其中:
+   *     增  4.9 条/秒 携 102.5 个节点   ← 已经用 DocumentFragment, 一条带一批, 写得对
+   *     删 84.6 条/秒 携  93.5 个节点   ← 逐个 removeChild, 一个点一条记录
+   * 也就是说 94% 的量全出在【删】这一侧, 而删法本身是对的、只是没批量。
+   *
+   * 批量删只有一条路: DOM 规范里唯一能把多个 removedNodes 塞进一条记录的是
+   * "replace all"(replaceChildren / innerHTML)。但那会把幸存粒子【摘下来再插回去】
+   * → CSS 动画重启 → 每秒 5 次重启等于火花永远停在起点, 绝对不行。
+   * 所以改成【按爆发分组】: 一次爆发的粒子装进一个 display:contents 的壳,
+   * 删的时候删壳 = 一条记录带走整团。
+   *
+   * 为什么 display:contents 是安全的(不是"应该没事"):
+   *   · 它【不生成任何盒子】→ 绝对定位的粒子的包含块仍然是 #cssfx-spark 本身
+   *     (position:fixed; inset:0; 无 padding —— 已核对 style.watch.css:1426),
+   *     left/top 的百分比解析分毫不差;
+   *   · font-size 的 em 照常继承穿过它;
+   *   · CSS 里没有任何 `#cssfx-spark > .cssfx-spark-dot` 这类子代选择器(已 grep 全仓),
+   *     .cssfx-spark-dot / .cssfx-edge-dot 都是单类选择器, 多一层祖先不影响命中。
+   *
+   * 两种删法的区别, 以及为什么其中一种可以放手改:
+   *   · 到点回收(3400/3800ms)—— 粒子的动画最长 3.0s, 到这一刻它【早已 opacity:0】。
+   *     所以"删哪几个"在视觉上完全无差, 改成"各自带走自己那一团"是零风险。
+   *   · 撞顶驱逐(SPARK_CAP=90, W2411)—— 这一种会在动画【进行中】杀掉粒子, 看得见。
+   *     所以 _sparkEvict 一个粒子都不多删不少删: 仍然【从最旧的往后】按个数精确驱逐,
+   *     只有当最旧那一团整团都该走时才整团删(省记录), 否则进壳里逐个修剪。
+   *     顺序与数量与原来逐个 removeChild(layer.firstChild) 完全一致。 */
+  function _sparkDots(layer) {
+    var n = 0, c = layer.children;
+    for (var i = 0; i < c.length; i += 1) n += (c[i].tagName === "SPAN") ? 1 : c[i].childElementCount;
+    return n;
+  }
+  function _sparkEvict(layer, need) {
+    var guard = 0;
+    while (need > 0 && layer.firstElementChild && guard < 400) {
+      guard += 1;
+      var w = layer.firstElementChild;
+      var c = (w.tagName === "SPAN") ? 1 : w.childElementCount;
+      if (c === 0) { layer.removeChild(w); continue; }                 // 空壳: 顺手收掉, 不抵扣
+      if (c <= need) { layer.removeChild(w); need -= c; continue; }    // 整团走 = 一条记录
+      for (var i = 0; i < need && w.firstChild; i += 1) w.removeChild(w.firstChild);
+      need = 0;
+    }
+  }
+
   function _fireworkAt(xPct, yPct, emotion, count) {
     try {
       if (globalThis.cssosEmotionSubtitlesOff === true) return;   // W726 — 字心烟花只受主开关管(不再被"天女散花"开关误关)
@@ -558,14 +605,13 @@
        * 单次爆发的 10~24 个一个不少, 观感变化只在最密的那几秒。
        * cssosSparkCapOverride 照旧可改; 若 Jing 觉得淡了, 调它即可, 但每 +30 约多 30 层。 */
       var SPARK_CAP = (typeof globalThis.cssosSparkCapOverride === "number" && globalThis.cssosSparkCapOverride > 0) ? globalThis.cssosSparkCapOverride : 90;
-      try {
-        var _over = (layer.childElementCount || 0) + nn - SPARK_CAP;
-        for (var _q = 0; _q < _over && layer.firstChild; _q++) layer.removeChild(layer.firstChild);
-      } catch (_eCap) {}
-      layer.appendChild(frag);
-      setTimeout(function () {
-        try { var kids = layer.querySelectorAll(".cssfx-spark-dot"); for (var z = 0; z < Math.min(kids.length, nn); z++) if (kids[z]) layer.removeChild(kids[z]); } catch (_e) {}
-      }, 3400);
+      try { _sparkEvict(layer, _sparkDots(layer) + nn - SPARK_CAP); } catch (_eCap) {}
+      var _burst = document.createElement("div");
+      _burst.className = "cssfx-spark-burst";
+      _burst.style.display = "contents";
+      _burst.appendChild(frag);
+      layer.appendChild(_burst);
+      setTimeout(function () { try { _burst.remove(); } catch (_e) {} }, 3400);
     } catch (e) {}
   }
   globalThis.cssosFireworkAt = _fireworkAt;
@@ -760,10 +806,14 @@
           "--ed-dur:" + (2.0 + Math.random() * 1.6).toFixed(2) + "s;";
         frag.appendChild(p);
       }
-      layer.appendChild(frag);
-      setTimeout(function () {
-        try { var kids = layer.querySelectorAll(".cssfx-edge-dot"); for (var z = 0; z < Math.min(kids.length, nn); z++) if (kids[z]) layer.removeChild(kids[z]); } catch (_e) {}
-      }, 3800);
+      /* W2434b — 同 _fireworkAt: 一团一壳(display:contents), 到点删壳 = 一条记录。
+       * 这一路的粒子动画最长 3.6s(--ed-dur 2.0~3.6), 3800ms 时同样早已 opacity:0。 */
+      var _eBurst = document.createElement("div");
+      _eBurst.className = "cssfx-spark-burst";
+      _eBurst.style.display = "contents";
+      _eBurst.appendChild(frag);
+      layer.appendChild(_eBurst);
+      setTimeout(function () { try { _eBurst.remove(); } catch (_e) {} }, 3800);
     } catch (e) {}
   };
 

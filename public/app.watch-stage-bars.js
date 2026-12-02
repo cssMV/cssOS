@@ -618,8 +618,55 @@ html.cssos-app .cssmv-glow-edges.is-viewport {
      * 改成在元素上拦一层: 以后不管谁、在哪儿写属性, 孪生那条自动跟上。
      *
      * 只镜像属性, 不镜像 stroke-width —— 粗细是 CSS 给的, 两条本来就不一样。 */
+    /* CSSOS_WAVE_2434c 20261202 — 【永不间断】: 这条属性写给一个【不画出来的】元素。
+     * (Jing 2026-12-02 明确同意改进度条这三项的写入频次。宪法锁的数值一个没动。)
+     *
+     * 宪法第一条就是 `.cssmv-trail { opacity: 0 !important; }` —— 那条 5px 实心描边
+     * 【不再画出来】, 屏幕上看得见的只有色带(.cssmv-glow-edge)。而 stroke-dasharray
+     * 每秒往它身上写 42 次, 每一次都产出一条 attribute mutation, 再扇出给全场观察器。
+     * 换句话说: 这 42 条/秒【没有任何一条影响到一个像素】。
+     *
+     * 全仓 grep 过: 除了下面这个闸门自己做同值比较之外, 没有任何地方读过 trail 的
+     * stroke-dasharray(读 `stroke` 的有三处, 那个照常写)。app.watch-music-ring.js 里
+     * 那些 stroke-dasharray 是音环自己的元素, 与这里无关。
+     *
+     * 所以: 不画出来的时候, 值存在 JS 里, 不落进 DOM 属性。
+     *   · 色带照常画 —— paintGlowEdges 拿到的值、调用的次数、画出来的几何一模一样,
+     *     所以【画面逐帧一致, 不是"几乎一致"】。这不是拿画质换寿命。
+     *   · getAttribute 一并接管 —— 元素对外仍然如实回答, 宪法说的「进度的唯一真源」
+     *     与「闸门装在 setAttribute 上」两条都原样成立, 11 个写入点一个都不用改。
+     *   · 判据是实测 opacity 而不是写死 —— 将来哪一波把 .cssmv-trail 重新画出来,
+     *     这里会自动恢复写属性。不留"以后一定会忘"的坑。
+     * 顺带: 宪法锁定的 BAND_PX / BAND_A0 / BAND_A1 / HUE_TWEEN_MS / TWEEN_FPS_MS /
+     * STAGE_HUE 一个字都没碰。 */
+    var _dashShadow = null, _hiddenFlag = null, _hiddenAt = 0;
+    function _trailNotPainted() {
+      var now = (globalThis.performance && performance.now) ? performance.now() : Date.now();
+      if (_hiddenFlag === null || now - _hiddenAt > 1000) {
+        _hiddenAt = now;
+        try { _hiddenFlag = Number(getComputedStyle(trail).opacity) === 0; }
+        catch (_e) { _hiddenFlag = false; }          // 量不到就按【要画】处理, 宁可多写
+      }
+      return _hiddenFlag;
+    }
+    const _trailGetAttr = trail.getAttribute.bind(trail);
+    trail.getAttribute = function (name) {
+      if (name === "stroke-dasharray" && _dashShadow !== null) return _dashShadow;
+      return _trailGetAttr(name);
+    };
+
     const _trailSetAttr = trail.setAttribute.bind(trail);
     trail.setAttribute = function (name, value) {
+      /* W2434c — 不画出来 → 只记值 + 照常驱动色带, 不落 DOM 属性(见上方长注释)。 */
+      if (name === "stroke-dasharray" && _trailNotPainted()) {
+        _dashShadow = String(value);
+        try { paintGlowEdges(parseFloat(_dashShadow) || 0); } catch (_e) {}
+        return;
+      }
+      if (name === "stroke-dasharray" && _dashShadow !== null) {
+        /* 又要画出来了(有人改回 opacity>0): 把攒着的值先落回属性, 再走正常路径。 */
+        _dashShadow = null;
+      }
       /* W2432b — setAttribute 写【同样的值】照样产生一条 attribute mutation
        * (这一点和 style.x = 同值不同: 后者我们一判就能跳过)。
        * 实测 stroke-dasharray 仍是 123 条/秒 —— W2432 把数值量化到设备像素之后,

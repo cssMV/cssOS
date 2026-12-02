@@ -91,7 +91,10 @@
     try {
       var all = document.getElementsByTagName("*").length; if (all > _agMemPeak) _agMemPeak = all;
       var pet = _agProbeCnt(".cssfx-petal"), grp = _agProbeCnt(".cssfx-center-grp"), med = _agProbeLiveMedia();
-      var sparkEl = document.getElementById("cssfx-spark"), spark = sparkEl ? sparkEl.childElementCount : 0;
+      /* W2434b — 火花现在按爆发装进 display:contents 的壳里(app.emotion-fx.js),
+       * 所以 childElementCount 数的是【团数】不是【粒子数】。这条探针的阈值是按粒子数
+       * 定的(W1651: 硬崩时 spark 300), 继续数团等于把它悄悄废掉 —— 改成数粒子。 */
+      var spark = _agProbeCnt("#cssfx-spark .cssfx-spark-dot,#cssfx-spark .cssfx-edge-dot");
       var load = med * 15 + grp * 3 + pet * 2 + spark;
       var mem = (window.performance && performance.memory) ? Math.round(performance.memory.usedJSHeapSize / 1048576) + "MB" : "n/a";
       var line = "DOM " + all + " (peak " + _agMemPeak + ") · GPU~" + load + " · burst " + grp + " · petal " + pet + " · spark " + spark + " · media " + med + " · rec " + (_agF2fRec ? "ON" : "off") + " · heap " + mem;
@@ -3448,6 +3451,9 @@
     applyHud();
     function _cnt(sel) { try { return document.querySelectorAll(sel).length; } catch (e) { return -1; } }
     function _kids(id) { var e = document.getElementById(id); return e ? e.childElementCount : 0; }
+    /* W2434b — 同上: 火花按团装壳后 childElementCount 数的是团数, 阈值按粒子数定的,
+     * 所以火花这一项单独走 querySelectorAll 数粒子。其余层(confetti/center-burst)未改结构。 */
+    function _sparkKids() { try { return document.querySelectorAll("#cssfx-spark .cssfx-spark-dot,#cssfx-spark .cssfx-edge-dot").length; } catch (e) { return -1; } }
     // W1645 — media 只数【仍带活动源】的(currentSrc / srcObject): 断源释放解码器后应降到 ~1(同框摄像头), 不再虚高触发 SPIKE。
     function _liveMedia() { try { var ms = document.querySelectorAll("audio,video"), n = 0; for (var i = 0; i < ms.length; i++) { var m = ms[i]; if ((m.currentSrc && m.currentSrc.length) || m.srcObject) n++; } return n; } catch (e) { return -1; } }
     var _memPeak = 0;
@@ -3457,7 +3463,7 @@
     var memTimer = setInterval(function () {
       var all = document.getElementsByTagName("*").length; if (all > _memPeak) _memPeak = all;
       var pet = _cnt(".cssfx-petal"), grp = _cnt(".cssfx-center-grp"), med = _liveMedia();
-      var spark = _kids("cssfx-spark");
+      var spark = _sparkKids();
       // W1651 — GPU 合成负载代理: DOM 探针照不到 GPU 进程内存(硬崩的真凶), 用【可数的合成层】估。
       //   每路活动媒体(视频解码器)最重 ×15, 中心爆组 ×3, 天女散花 ×2, 字心烟花 ×1。之前每次硬崩
       //   此值都 >400(spark 300/media 6…), 这条能提前拉响。

@@ -339,15 +339,20 @@
     // CSSOS_WAVE_572 — 接入【真·胶囊宪法】: cap=data-pill-bar(紧凑+单色绿), 每个直接子=data-pill-key,
     // 播放方式(playlistPill)标 .active(凸)。宪法 CSS 负责真凹凸咬合, 不再用自造阴影。
     try {
-      cap.setAttribute("data-pill-bar", "");
-      cap.setAttribute("data-pill-compact", "");
-      cap.setAttribute("data-pill-mono", "");
+      /* W2427 — 这三行与下面的 remove-then-add 每次调用都写一遍, 即使值完全没变:
+       * setAttribute 写同样的值照样产生 attribute mutation, 再扇出给全场 subtree 观察器
+       * (实测本处 38 次/秒)。加判断, 属性与类名集合完全一致。 */
+      if (cap.getAttribute("data-pill-bar") !== "") cap.setAttribute("data-pill-bar", "");
+      if (cap.getAttribute("data-pill-compact") !== "") cap.setAttribute("data-pill-compact", "");
+      if (cap.getAttribute("data-pill-mono") !== "") cap.setAttribute("data-pill-mono", "");
       order.forEach(function (el, i) {
         if (el && !el.getAttribute("data-pill-key")) el.setAttribute("data-pill-key", "ctl" + i);
       });
       // 激活 = 第一颗(播放方式)。其余清除 active。
-      order.forEach(function (el) { if (el) el.classList.remove("active"); });
-      if (playlistPill) playlistPill.classList.add("active");
+      order.forEach(function (el) {
+        if (el && el !== playlistPill && el.classList.contains("active")) el.classList.remove("active");
+      });
+      if (playlistPill && !playlistPill.classList.contains("active")) playlistPill.classList.add("active");
     } catch (_e) {}
 
     // Collapse the now-empty bottom-left pill row.

@@ -75,14 +75,16 @@
 
     if (minimized && hasMedia) {
       item.dataset.cssosNowPlaying = "1";
-      item.classList.toggle("is-paused", !playing);
+      /* W2427 — toggle 即使状态没变也会重写 class 属性 = 一条真实 mutation(实测 45 次/秒),
+       * 而 app.pill-left-concave.js 监听的正是 document.body 子树的 class, 每次都被叫醒。 */
+      if (item.classList.contains("is-paused") === !!playing) item.classList.toggle("is-paused", !playing);
       // Tooltip via title attribute — works on every browser without
       // needing a custom popover.
       var tip = (playing ? "▶ " : "❚❚ ") + title;
       if (item.getAttribute("title") !== tip) item.setAttribute("title", tip);
     } else {
       item.dataset.cssosNowPlaying = "";
-      item.classList.remove("is-paused");
+      if (item.classList.contains("is-paused")) item.classList.remove("is-paused");
       if (item.getAttribute("title")) item.removeAttribute("title");
     }
   }

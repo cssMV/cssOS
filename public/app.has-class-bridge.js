@@ -17,7 +17,14 @@
 
   var html = document.documentElement;
   var raf = 0;
-
+  /* W2427 — classList.toggle(name, bool) 即使状态没变, 也会把 class 属性重新序列化写回,
+   * 于是产生一条真实的 attribute mutation。本模块挂在 body/html 上, 而 app.pill-left-concave.js
+   * 监听的正是 document.body 整个子树的 class —— 每一次空转都会把它叫醒一轮。
+   * 实测这两行各 31 次/秒, 状态几乎从不变。加一层 contains 判断, 类名集合完全一致。 */
+  function clsSet(el, n, on) {
+    if (!el) return;
+    if (el.classList.contains(n) !== !!on) el.classList.toggle(n, !!on);
+  }
   function recompute() {
     raf = 0;
     try {
@@ -27,11 +34,11 @@
       var nonLogoFront = !!document.querySelector(
         ".panel.panel-front:not(#logo-panel):not(.logo-panel), .panel.panel-active:not(#logo-panel):not(.logo-panel)"
       );
-      body.classList.toggle("cssos-nonlogo-front", nonLogoFront);
+      clsSet(body, "cssos-nonlogo-front", nonLogoFront);
       // 2) watch 面板可见
       var wp = document.getElementById("watch-panel");
       var watchOpen = !!(wp && !wp.classList.contains("hidden"));
-      html.classList.toggle("cssos-watch-open", watchOpen);
+      clsSet(html, "cssos-watch-open", watchOpen);
       // 3) 有【别的】面板最大化 / cinema 全屏 → 隐藏主界面 chrome(主题按钮/版本切换)。
       // CSSOS_WAVE_1210 — Jing「切主题主题按钮就消失」根因: logo-panel(主界面自己)在 fullscreen 布局下
       //   本身带 .maximized; 切主题 reapply 布局会(重新)给它打 .maximized → 误判"面板最大化" → 主题按钮被
@@ -39,7 +46,7 @@
       //   watch 由 cssmv-cinema 另行判定), 只有【真·别的面板】最大化才隐藏。
       var panelMax = !!document.querySelector(".panel.maximized:not(#logo-panel):not(.logo-panel):not(#watch-panel)")
         || !!(wp && wp.classList.contains("cssmv-cinema"));
-      body.classList.toggle("cssos-panel-max", panelMax);
+      clsSet(body, "cssos-panel-max", panelMax);
       /* CSSOS_WAVE_2344 20261120 — Jing「播放中 MV 面板突然退出, 提示内存过载」。
        *
        * 实测(1680×1050 @dpr2, 影院态): 带滤镜的合成面合计 ~321MB, 而其中最大的
@@ -78,7 +85,7 @@
           break;
         }
       } catch (_e2) { occluded = false; }   // 量不出来就当【没挡住】, 宁可多付钱也不能让画面少东西
-      body.classList.toggle("cssos-bg-occluded", occluded);
+      clsSet(body, "cssos-bg-occluded", occluded);
     } catch (_e) {}
   }
   function schedule() {

@@ -3251,6 +3251,71 @@ async function backfillTempWorkCovers(): Promise<number> {
   }
 }
 
+/* ============================================================================
+ * CSSOS_WAVE_2437 20261202 — Jing「两件都做, 立波修」。
+ *
+ * 【W2423 只扫了一半。】它把反向判据(不在自家域的绝对 http(s) 地址一律转存)用在了
+ * `user_works.cover_image` / `preview_image_url` 两列上 —— 但平台真正存画面的地方是
+ * `work_assets`: 幻灯(slideshow_frame)、封面(cover_image)、预览图(preview_image)、
+ * 分部封面(cover_slide) 全在那张表里, 一行也没被扫过。
+ *
+ * 实证: 《The Diary of an Old》(078cb56e) 的 idx 0 至今指着
+ * `tempfile.aiquickdraw.com/r/60501e2a-….jpg`, 实测 **404** —— 厂商临时地址 24h 过期。
+ * 作品级那两列早就被 W2423 救了, 幻灯没人管。
+ *
+ * ── 一句要说清楚的话 ──────────────────────────────────────────────────────
+ * 这个清扫器**救不回已经死掉的**。源地址 404 了, 字节就是没了, 下载必然失败,
+ * 失败时原值保留(绝不写空)。它能做的是【把还活着的那些在过期之前搬回家】——
+ * 所以它必须一直跑着, 而不是补跑一次就算完。
+ *
+ * ── 为什么只认这四种 asset_type ──────────────────────────────────────────
+ * `work_assets` 里还住着音频/视频(audio_track_1/2, final_mv, canonical_mv…),
+ * 它们不能走 persistRemoteImageToStable(那是图像路径, sharp 会在非图像字节上失败)。
+ * 音频那条路另有 backfillTempLanguageTrackAudio(W414) 在管。
+ * 【将来加新的图像 asset_type, 记得同步加进这张清单】—— 不加就是静默漏扫,
+ * 和 W2423 的厂商白名单过期是同一类病(清单会老, 所以判据用反向的, 但类型只能列举)。
+ * ========================================================================== */
+const REHOSTABLE_IMAGE_ASSET_TYPES = [
+  "slideshow_frame", "cover_image", "preview_image", "cover_slide",
+];
+let _assetRehostRunning = false;
+async function backfillTempWorkAssetImages(): Promise<number> {
+  if (_assetRehostRunning) return 0;
+  _assetRehostRunning = true;
+  try {
+    const rows = await withClient((c) => c.query<{ id: string; url: string; asset_type: string }>(
+      `SELECT id, url, asset_type
+         FROM work_assets
+        WHERE asset_type = ANY($1::text[])
+          AND url ~* '^https?://'
+          AND url !~* '^https?://([a-z0-9-]+\\.)?cssstudio\\.app/'
+        ORDER BY created_at DESC
+        LIMIT $2`,
+      [REHOSTABLE_IMAGE_ASSET_TYPES, Number(process.env.ASSET_REHOST_BATCH || 300)]));
+    let fixed = 0, dead = 0;
+    for (const r of rows.rows) {
+      const cur = String(r.url || "");
+      const next = await persistRemoteImageToStable(cur).catch(() => cur);
+      /* 失败 → persistRemoteImageToStable 原样返回入参; 原值保留, 绝不写空。
+       * (源已 404 的那些就落在这一支 —— 字节早没了, 这里救不回来, 只能如实计数。) */
+      if (!next || next === cur) { dead += 1; continue; }
+      await withClient((c) => c.query(
+        `UPDATE work_assets SET url = $2 WHERE id = $1::uuid`, [r.id, next])).catch(() => {});
+      fixed += 1;
+    }
+    if (fixed || dead) {
+      console.log("[asset-rehost] %d 张转存到稳定存储, %d 张源已不可达(字节已失, 原值保留)",
+        fixed, dead);
+    }
+    return fixed;
+  } catch (err) {
+    console.warn("[asset-rehost] backfill failed:", err instanceof Error ? err.message : String(err));
+    return 0;
+  } finally {
+    _assetRehostRunning = false;
+  }
+}
+
 // CSSOS_WAVE_612 — Jing「3 小时多线程电影 / 50 幕歌剧必须分批」: 后台生成队列。
 // W611 给大型多部作品的【超出同步上限的叶子】写入"[seed] <焦点>"占位; 这个后台 worker 周期扫描这些
 // 种子叶子, 小批量并发补全【完整京典歌词】, 写回 lyrics_preview。这样 create_work 秒返回完整结构,
@@ -15002,6 +15067,133 @@ async function ensureTelemetryMemorySchema(): Promise<void> {
     console.warn("[telemetry-memory] schema ensure failed:", (e as Error)?.message);
   }
 }
+/* CSSOS_WAVE_2435 20261202 — 【永不间断】的那把尺子。
+ *
+ * Jing:「我想打造一个永不间断的播放平台。」而在这一波之前, 平台能回答的只有
+ * 「有没有报错」「内存多大」—— 唯独答不上来最该答的那一句: **播放到底断没断。**
+ * 没有这个数, "一年365天不间断"就只能是感觉; 有了它, 才是一个可以被证伪的说法。
+ *
+ * 口径只有一个, 写死在这里免得以后各处各算一套:
+ *     不间断率 = advancing_s / (visible_s - intent_paused_s)
+ *   分子 = 音频【真的在前进】的秒数(时间的唯一真源是音频, 见平台四轨分离铁律);
+ *   分母里要减掉【有意暂停】—— 用户自己按的暂停不是断播, 把它算进去等于诬告平台。
+ *
+ * unknown_s 是这张表里最要紧的一列, 它是【我没查到】而不是【没发生】:
+ * 标签页被节流/冻结时心跳本身就停了, 那段时间既不能算在播、也不能算断。
+ * 把它压进任何一边都是在撒谎 —— 平台在"检测器 100% 命中=没有检测器"这件事上
+ * 栽过(W2392 的 pressure 永远为红), 这次先把不知道的那部分单独记出来。
+ *
+ * stalls / longest_stall_s 回答「断了几次、最长一次多久」—— 这两个数才是用户的体感;
+ * heals 回答「自愈了几次」(W2433 不许变黑的三档: play / reopen / reload)。
+ * 两者一起看才有意义: 自愈多而断口短 = 系统在兜底; 自愈多而断口也长 = 兜底没兜住。
+ *
+ * 和既有两张表的分工: error_reports 记【出了什么事】, telemetry_memory_samples
+ * 记【内存什么形状】, 这张记【服务有没有在提供】。前两张都答不了第三个问题。
+ */
+let __uptimeSchemaEnsured = false;
+async function ensurePlaybackUptimeSchema(): Promise<void> {
+  if (__uptimeSchemaEnsured || !DATABASE_URL) return;
+  try {
+    await withClient((c) => c.query(`
+      CREATE TABLE IF NOT EXISTS playback_uptime_samples (
+        id BIGSERIAL PRIMARY KEY,
+        user_id UUID NULL,
+        platform TEXT NOT NULL DEFAULT 'web',
+        window_s INTEGER NOT NULL DEFAULT 0,
+        visible_s INTEGER NOT NULL DEFAULT 0,
+        advancing_s INTEGER NOT NULL DEFAULT 0,
+        intent_paused_s INTEGER NOT NULL DEFAULT 0,
+        unknown_s INTEGER NOT NULL DEFAULT 0,
+        stalls INTEGER NOT NULL DEFAULT 0,
+        longest_stall_s INTEGER NOT NULL DEFAULT 0,
+        page_uptime_s INTEGER NOT NULL DEFAULT 0,
+        heals JSONB NOT NULL DEFAULT '{}'::jsonb,
+        work_id TEXT NULL,
+        ua TEXT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS playback_uptime_samples_ts_idx
+        ON playback_uptime_samples (created_at DESC);
+      CREATE INDEX IF NOT EXISTS playback_uptime_samples_stall_idx
+        ON playback_uptime_samples (created_at DESC)
+        WHERE stalls > 0;
+    `));
+    __uptimeSchemaEnsured = true;
+  } catch { /* best-effort — 记账失败绝不能影响播放 */ }
+}
+
+app.post("/api/telemetry/uptime", express.json({ limit: "4kb" }), async (req, res) => {
+  noStore(res);
+  try {
+    if (!DATABASE_URL) return res.json({ ok: true, stored: false });
+    await ensurePlaybackUptimeSchema();
+    const userId = (req.session as any)?.user_id || null;
+    const b = (req.body && typeof req.body === "object") ? req.body as any : {};
+    const i = (v: any, max = 100_000_000) => Math.min(max, Math.max(0, Number.parseInt(String(v ?? 0), 10) || 0));
+    const s = (v: any, max = 256) => String(v ?? "").slice(0, max);
+    const heals = (b.heals && typeof b.heals === "object")
+      ? { play: i((b.heals as any).play, 100000), reopen: i((b.heals as any).reopen, 100000), reload: i((b.heals as any).reload, 100000) }
+      : {};
+    await withClient((c) => c.query(`
+      INSERT INTO playback_uptime_samples (
+        user_id, platform, window_s, visible_s, advancing_s, intent_paused_s,
+        unknown_s, stalls, longest_stall_s, page_uptime_s, heals, work_id, ua
+      ) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)`,
+      [
+        userId, s(b.platform, 32), i(b.window_s, 86400), i(b.visible_s, 86400),
+        i(b.advancing_s, 86400), i(b.intent_paused_s, 86400), i(b.unknown_s, 86400),
+        i(b.stalls, 100000), i(b.longest_stall_s, 86400), i(b.page_uptime_s, 31536000),
+        JSON.stringify(heals), s(b.work_id, 64), s(req.headers["user-agent"], 240),
+      ]));
+    return res.json({ ok: true, stored: true });
+  } catch (e) {
+    return res.status(200).json({ ok: false, error: String((e as Error)?.message || e) });
+  }
+});
+
+/* W2435 — 读侧: 把上面那一个口径算出来。admin 专用。
+ * 刻意把 unknown_s 一并返回 —— 看这个数的人必须同时看见【我有多少时间没查到】,
+ * 否则一个 99.9% 可能只是因为 90% 的时间没在记。 */
+app.get("/api/admin/playback-uptime", async (req, res) => {
+  noStore(res);
+  try {
+    if (!(await isAdminRequest(req))) return res.status(403).json({ ok: false, error: "admin only" });
+    await ensurePlaybackUptimeSchema();
+    const days = Math.min(90, Math.max(1, Number.parseInt(String(req.query.days ?? "7"), 10) || 7));
+    const r = await withClient((c) => c.query(`
+      SELECT platform,
+             count(*)                        AS samples,
+             sum(window_s)                   AS window_s,
+             sum(visible_s)                  AS visible_s,
+             sum(advancing_s)                AS advancing_s,
+             sum(intent_paused_s)            AS intent_paused_s,
+             sum(unknown_s)                  AS unknown_s,
+             sum(stalls)                     AS stalls,
+             max(longest_stall_s)            AS longest_stall_s,
+             max(page_uptime_s)              AS longest_page_s,
+             sum((heals->>'play')::int)      AS heal_play,
+             sum((heals->>'reopen')::int)    AS heal_reopen,
+             sum((heals->>'reload')::int)    AS heal_reload
+        FROM playback_uptime_samples
+       WHERE created_at > now() - ($1 || ' days')::interval
+       GROUP BY platform ORDER BY 3 DESC`, [String(days)]));
+    const rows = r.rows.map((x: any) => {
+      const denom = Math.max(0, Number(x.visible_s || 0) - Number(x.intent_paused_s || 0));
+      return {
+        ...x,
+        uptime_pct: denom > 0 ? Number(((Number(x.advancing_s || 0) / denom) * 100).toFixed(3)) : null,
+        /* 覆盖率: 这段时间里我们到底记到了多少。它低的时候上面那个百分比不可信。 */
+        coverage_pct: Number(x.window_s || 0) > 0
+          ? Number((((Number(x.window_s || 0) - Number(x.unknown_s || 0)) / Number(x.window_s || 0)) * 100).toFixed(1))
+          : null,
+      };
+    });
+    return res.json({ ok: true, days, rows });
+  } catch (e) {
+    return res.status(200).json({ ok: false, error: String((e as Error)?.message || e) });
+  }
+});
+
 app.post("/api/telemetry/memory", express.json({ limit: "8kb" }), async (req, res) => {
   noStore(res);
   try {
@@ -46869,17 +47061,49 @@ async function generateCoverPoolForWork(
   source = "cover-pool",
 ): Promise<{ ok: boolean; code?: string; slides: string[] }> {
   const wr = await withClient((c) =>
-    c.query<{ title: string; style: string; lyrics_preview: string; cover_image: string }>(
-      `SELECT title, style, lyrics_preview, cover_image
+    c.query<{ title: string; style: string; civilization: string | null; lyrics_preview: string; cover_image: string }>(
+      `SELECT title, style, civilization, lyrics_preview, cover_image
          FROM user_works WHERE id = $1::uuid LIMIT 1`,
       [workId],
     ),
   );
   const work = wr.rows[0];
   if (!work) return { ok: false, code: "WORK_NOT_FOUND", slides: [] };
-  const basePrompt = [work.title, work.style, String(work.lyrics_preview || "").slice(0, 200)]
-    .filter(Boolean)
-    .join(" — ");
+  /* CSSOS_WAVE_2436 20261202 — Jing「两件都做, 立波修」。
+   *
+   * 【这是 W2391b 漏掉的第二个调用点。】W2391b 的根治(deriveVisualBrief)只落在
+   * `enqueueSlideshowPoolGeneration` 上, 而这一条到今天仍是:
+   *
+   *     basePrompt = [title, style, lyrics_preview.slice(0,200)].join(" — ")
+   *
+   * 也就是【标题 + 曲风 + 歌词原文直接进提示词】—— 正是 W2391b 判定的病灶本身。
+   * 实证: 《The Diary of an Old》(078cb56e) 两张幻灯上印着
+   *   "The Diary a Old — post-punk as a haif, half remembered dream — [Vesse 1]
+   *    I sit abandoned on the cold brownstone stair…"
+   * 连那两个破折号都对得上, 逐字就是这一行拼出来的。全库所有
+   * meta.source = 'cover-pool-pipeline' / 'cover-pool-admin' 的幻灯都出自这里。
+   *
+   * 同一个坑第二次。W1800 当年也是只改了一处、漏了六处(见 CLEAN_FRAME_POSITIVE 的注释)。
+   * 【以后再给提示词动刀, 先 grep 出全部调用点, 不要只改手边这一个。】
+   *
+   * 歌词要剥掉方括号行 —— 那些是曲风/配器/舞台说明, 不是画面(与姐妹函数同一判据)。 */
+  const _sceneLines = String(work.lyrics_preview || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !/^[[【]/.test(l) && !l.startsWith("[seed]"))
+    .slice(0, 6)
+    .join(" / ")
+    .slice(0, 260);
+  const visualBrief = await deriveVisualBrief(work.title, work.style, work.civilization, _sceneLines);
+  /* 失败一律 fail-safe(退到剥掉 CJK 的最简描述), 绝不退回拼原文 —— 那等于把病放回去。 */
+  const basePrompt = [
+    visualBrief || stripCjkForPrompt(
+      [work.civilization ? `set in the ${work.civilization} cultural frame` : "",
+       work.style ? `in the visual mood of ${work.style}` : ""].filter(Boolean).join(", "),
+    ) || "Cinematic scene",
+    NATURAL_FACE_POSITIVE,
+    CLEAN_FRAME_POSITIVE,
+  ].filter(Boolean).join(", ");
   const angles = [
     "wide cinematic establishing shot, warm key light",
     "intimate close-up, shallow depth of field, cool rim light",
@@ -46901,7 +47125,11 @@ async function generateCoverPoolForWork(
       : { size: PHONE_FULLSCREEN.size, orientation: "portrait", framing: PHONE_FULLSCREEN.framing };
     try {
       const img = await callImageGen({
-        prompt: `${basePrompt}. ${angles[i % angles.length]}. ${orient.framing}. album cover art, no text, no warped or distorted faces.`,
+        /* W2436 — 末尾那句 `album cover art, no text, no warped or distorted faces.` 已删。
+         * ImageGenRequest 没有 negative prompt 字段, 这一串是当作【要画的东西】送进去的;
+         * 「no text」本身就是 text。正面措辞已收在 basePrompt 里的
+         * NATURAL_FACE_POSITIVE / CLEAN_FRAME_POSITIVE 两个常量(W2391 的结论)。 */
+        prompt: `${basePrompt}. ${angles[i % angles.length]}. ${orient.framing}`,
         size: orient.size,
         output_format: "webp",
       });
@@ -46920,9 +47148,29 @@ async function generateCoverPoolForWork(
   }
   if (!slides.length) return { ok: false, code: "ALL_GENERATIONS_FAILED", slides: [] };
   await withClient(async (c) => {
+    /* CSSOS_WAVE_2436 20261202 — Jing「两件都做, 立波修」。
+     *
+     * 【原来这里是 DELETE 整池。】那一行直接违反两条铁律:
+     *   ·「完整的东西只增版本, 不覆盖」—— 覆盖, 就是删掉。旧那一版的画面永远拍不成了。
+     *   ·「多出来的版本一律不删」—— Jing:「不要删, 放在胶囊轨道里让用户选择。」
+     * 而且它是【连坐】的: 池子里有 N 张, 只要有一张要换, 另外 N-1 张干净的也一起没了。
+     * W2391d 正是因为这一行不敢调这个端点 —— 那作品 4 张里有 2 张是干净的。
+     *
+     * 改成【退役】: 只改 asset_type(带本行自己的 id 做后缀, 因为
+     * `work_assets_work_asset_type_idx` 对非 slideshow_frame 的类型是唯一索引),
+     * url 原样不动 → 字节一个都不少, meta 里留 restore_sql 可一条 SQL 恢复。
+     * 这是平台自己已经用过两次的写法(W2390 摘标语图 / W2391b 摘印字幻灯)。 */
     await c.query(
-      `DELETE FROM work_assets WHERE work_id = $1::uuid AND asset_type = 'slideshow_frame'`,
-      [workId],
+      `UPDATE work_assets
+          SET asset_type = 'retired_slideshow_frame_w2436_' || substr(md5(id::text), 1, 10),
+              meta = meta || jsonb_build_object(
+                'retired_at', now()::text,
+                'retired_from', 'slideshow_frame',
+                'retired_w2436', true,
+                'retired_reason', 'superseded by a regenerated cover pool (' || $2::text || ')',
+                'restore_sql', 'UPDATE work_assets SET asset_type=''slideshow_frame'' WHERE id=''' || id::text || ''';')
+        WHERE work_id = $1::uuid AND asset_type = 'slideshow_frame'`,
+      [workId, source],
     );
     for (let i = 0; i < slides.length; i++) {
       await c.query(
@@ -68552,8 +68800,12 @@ async function start() {
       // storage so marketplace covers never 404. Re-sweep hourly to catch any
       // new work whose cover slipped through with a temp URL.
       void backfillTempWorkCovers();
+      // W2437 — 同一条反向判据也扫 work_assets 的图像行(幻灯/封面/预览/分部封面)。
+      // 与上面那条同一个节律: 厂商临时地址 24h 过期, 补跑一次没用, 必须一直跑着。
+      void backfillTempWorkAssetImages();
       const runCoverRehostLoop = async () => {
         try { await backfillTempWorkCovers(); } catch (_e) { /* logged inside */ }
+        try { await backfillTempWorkAssetImages(); } catch (_e) { /* logged inside */ }
         finally { setTimeout(runCoverRehostLoop, Number(process.env.MV_COVER_REHOST_SWEEP_MS || 3600000)); }
       };
       setTimeout(runCoverRehostLoop, Number(process.env.MV_COVER_REHOST_SWEEP_MS || 3600000));

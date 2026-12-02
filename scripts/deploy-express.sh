@@ -86,8 +86,16 @@ build_and_restart() {
     if [ ! -e "${RELEASE_DIR}/node_modules" ]; then
       sudo ln -sfn /srv/cssos/repo/node_modules "${RELEASE_DIR}/node_modules"
     fi
-    if [ -d /srv/cssos/repo/migrations ] && [ ! -e "${RELEASE_DIR}/migrations" ]; then
-      sudo ln -sfn /srv/cssos/repo/migrations "${RELEASE_DIR}/migrations"
+    # CSSOS_WAVE_2438 20261202 — 原判据是 `[ ! -e "${RELEASE_DIR}/migrations" ]`:
+    # 只要 release 里已经躺着一个【真目录】(老版本留下的快照), 这一支就永远不执行,
+    # 符号链接永远建不起来 → 进程读的是那份冻住的旧迁移。
+    # 实测: repo/migrations 已是新版, 而 current/migrations 还是旧版, 改了也白改。
+    # 判据必须是「它是不是那条链接」, 不是「它存不存在」。
+    if [ -d /srv/cssos/repo/migrations ]; then
+      if [ "$(readlink -f "${RELEASE_DIR}/migrations" 2>/dev/null)" != /srv/cssos/repo/migrations ]; then
+        sudo rm -rf "${RELEASE_DIR}/migrations"
+        sudo ln -sfn /srv/cssos/repo/migrations "${RELEASE_DIR}/migrations"
+      fi
     fi
     sudo chown -R www-data:www-data "${TARGET_DIR}"
     sudo chmod -R a+rX "${TARGET_DIR}"

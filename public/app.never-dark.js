@@ -130,6 +130,16 @@
   }
 
   function report(what, extra) {
+    /* W2435 — 除了往 error_reports 发一条事件, 再在 window 上记个【次数】。
+     * 两边都留着是为了互相印证: 事件表回答"什么时候、为什么", 这个计数器喂给
+     * app.uptime-heartbeat.js 的 5 分钟汇总, 回答"这一段里兜了几次底"。
+     * 只有把【自愈次数】和【断口长度】放在一起看才有意义 ——
+     * 自愈多而断口短 = 系统在兜底; 自愈多而断口也长 = 兜底没兜住。 */
+    try {
+      var H = globalThis.__cssosNeverDarkHeals;
+      if (!H || typeof H !== "object") H = globalThis.__cssosNeverDarkHeals = { play: 0, reopen: 0, reload: 0 };
+      if (Object.prototype.hasOwnProperty.call(H, what)) H[what] += 1;
+    } catch (_e) {}
     try {
       fetch("/api/telemetry/error", {
         method: "POST", credentials: "include",

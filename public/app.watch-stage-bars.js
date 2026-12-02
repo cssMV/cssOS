@@ -620,6 +620,21 @@ html.cssos-app .cssmv-glow-edges.is-viewport {
      * 只镜像属性, 不镜像 stroke-width —— 粗细是 CSS 给的, 两条本来就不一样。 */
     const _trailSetAttr = trail.setAttribute.bind(trail);
     trail.setAttribute = function (name, value) {
+      /* W2432b — setAttribute 写【同样的值】照样产生一条 attribute mutation
+       * (这一点和 style.x = 同值不同: 后者我们一判就能跳过)。
+       * 实测 stroke-dasharray 仍是 123 条/秒 —— W2432 把数值量化到设备像素之后,
+       * 绝大多数帧写进去的是同一个字符串, 但记录照出不误。
+       *
+       * 所以这里【只跳过真正的 DOM 写入】, 下面驱动色带的那两行照常跑 ——
+       * 闸门的行为一个字不变(色带仍然由每一次 setAttribute 驱动, 色相补间照常送达),
+       * 省掉的只是那条没有信息量的记录。 */
+      if (String(value) === trail.getAttribute(name)) {
+        try {
+          if (name === "stroke-dasharray") paintGlowEdges(parseFloat(String(value)) || 0);
+          else if (name === "stroke") setGlowColor(value);
+        } catch (_e) {}
+        return;
+      }
       _trailSetAttr(name, value);
       /* W2345 的做法保留: 闸门装在 setAttribute 本身, 不去补调用点。
        * 全文件有 11 处写 trail 的属性, 将来还会加 —— 一个一个补必漏。
@@ -943,10 +958,37 @@ html.cssos-app .cssmv-glow-edges.is-viewport {
       return a.length ? a : ["#00f5a0", "#00f5a0"];
     } catch (_e) { return ["#00f5a0", "#00f5a0"]; }
   }
+  /* W2432 20261202 — 只改【写入频次】, 一个数值、一层结构都没动(Jing 明确同意)。
+   *
+   * 为什么动: 单页寿命已从今晚起点的 14 分钟做到 17.3 小时, 剩下 449 条 mutation/秒 里
+   * 本文件占 240 条(53%) —— 不动它就到不了 24 小时。
+   * 泄漏 = 每秒变更数 × 308 字节(一条 MutationRecord + 两个 NodeList 的实测形状)。
+   *
+   * 三件事, 每一件都是"写了也看不见":
+   *   ① _syncGlowClasses / render 里的 classList.toggle —— 实测调用 618+360 次/秒,
+   *      绝大部分状态根本没变。DOM 规范下 toggle 到同一状态照样重写 class 属性 = 一条真实变更。
+   *   ② paintGlowEdges 的 left/top/width/height —— 闸门每次唤醒就重写四条边,
+   *      而【已经画满的那几条边盒子是常量】, 写的是同一个字符串。
+   *   ③ stroke-dasharray 按设备像素量化(0.5 CSS px = Retina 2x 下 1 个设备像素)。
+   *      满屏时周长约 4600px, 一首 307 秒的歌推进 15px/秒 —— 量化后每秒 30 次更新,
+   *      比绝大多数视频还密; 而 0.5px 以下的变化屏幕根本画不出来。
+   *
+   * 【没动的东西, 逐条列出备查】
+   *   BAND_PX / BAND_A0 / BAND_A1 / HUE_TWEEN_MS / TWEEN_FPS_MS / STAGE_HUE 六个种子
+   *   最短弧走法 · easeInOutSine · 闸只装 advanceRotation() · 开场不渐变
+   *   .cssmv-trail{opacity:0}(那条 5px 实心线仍然不画出来)· 色带的三层结构
+   *   trail 元素本身(它是进度真源, 也是色带的驱动闸门)· setAttribute 那层拦截
+   *   _applyGlowShadow 的去重 key(它本来就有闸, 本波没碰)
+   * 改的只是"值没变就不写"和"写到看得见的精度为止"。 */
+  function _tog(el, k, on) { if (el && el.classList.contains(k) !== !!on) el.classList.toggle(k, !!on); }
+  function _sty(el, k, v) { if (el && el.style[k] !== v) el.style[k] = v; }
+  var _DEVPX = 0.5;   // Retina 2x 下 = 1 个设备像素
+  function _qpx(v) { return Math.round(v / _DEVPX) * _DEVPX; }
+
   function _syncGlowClasses() {
     if (!state.glowHost || !state.svg) return;
     ["is-active", "is-fading", "is-waiting", "is-done-static", "is-end-burst"].forEach(function (k) {
-      state.glowHost.classList.toggle(k, state.svg.classList.contains(k));
+      _tog(state.glowHost, k, state.svg.classList.contains(k));
     });
   }
   function paintGlowEdges(visibleLen) {
@@ -966,8 +1008,8 @@ html.cssos-app .cssmv-glow-edges.is-viewport {
       if (!d) return;
       var len = Math.max(0, Math.min(rem, sg.cap));
       rem -= sg.cap;
-      if (len < 1) { d.style.display = "none"; return; }
-      d.style.display = "block";
+      if (len < 1) { _sty(d, "display", "none"); return; }
+      _sty(d, "display", "block");
       /* 逐属性设置, **绝不用 cssText +=** —— 那会每帧往同一个字符串后面接一截,
        * 跑几分钟就是几万条重复声明, 正是"内存慢慢涨"的经典做法。
        *
@@ -978,10 +1020,10 @@ html.cssos-app .cssmv-glow-edges.is-viewport {
       else if (sg.k === "r") box = [g.w - BAND_PX,       g.top,             BAND_PX, len];
       else if (sg.k === "b") box = [g.inset + g.rw - len, g.h - BAND_PX,    len,     BAND_PX];
       else                   box = [0,                   g.top + g.rh - len, BAND_PX, len];
-      d.style.left   = box[0].toFixed(1) + "px";
-      d.style.top    = box[1].toFixed(1) + "px";
-      d.style.width  = box[2].toFixed(1) + "px";
-      d.style.height = box[3].toFixed(1) + "px";
+      _sty(d, "left",   box[0].toFixed(1) + "px");
+      _sty(d, "top",    box[1].toFixed(1) + "px");
+      _sty(d, "width",  box[2].toFixed(1) + "px");
+      _sty(d, "height", box[3].toFixed(1) + "px");
     });
   }
 
@@ -1066,9 +1108,9 @@ html.cssos-app .cssmv-glow-edges.is-viewport {
     const pct = computeCurrentPct();
     const isWaiting = state.mode === "render" && !isDone && pct === 0;
 
-    state.svg.classList.toggle("mode-playback", state.mode === "playback");
-    state.svg.classList.toggle("is-waiting", isWaiting);
-    state.svg.classList.toggle("is-done-static", state.mode === "render" && isDone);
+    _tog(state.svg, "mode-playback", state.mode === "playback");
+    _tog(state.svg, "is-waiting", isWaiting);
+    _tog(state.svg, "is-done-static", state.mode === "render" && isDone);
 
     if (isWaiting) {
       // Dot is rendered via CSS keyframes — nothing else to paint.
@@ -1090,7 +1132,7 @@ html.cssos-app .cssmv-glow-edges.is-viewport {
 
     const visibleLen = (pct / 100) * state.perimeter;
     const rest = Math.max(0, state.perimeter - visibleLen);
-    state.trail.setAttribute("stroke-dasharray", `${visibleLen} ${rest}`);
+    state.trail.setAttribute("stroke-dasharray", `${_qpx(visibleLen)} ${_qpx(rest)}`);
   }
 
   // ---------- rotation (render mode) --------------------------------------

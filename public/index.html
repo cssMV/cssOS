@@ -2230,6 +2230,10 @@
          Keep window.__CSSOS_BUILD and public/build.txt bumped to the SAME value
          on every deploy so a stale device auto-reloads to the latest build. -->
     <script>window.__CSSOS_BUILD = "20260604-w622";</script>
+    <!-- CSSOS_WAVE_2428 — MutationObserver 多路复用垫片。必须在【任何会创建观察器的脚本】之前,
+         否则先创建的那些仍然各自占一个真观察器, 扇出照旧。它只接管根是 document/html/body 的,
+         别的根原样放行(见文件头的理由)。 -->
+    <script src="app.mo-multiplex.js?v=20261202-w2428"></script>
     <!-- CSSOS_WAVE_513 — neutralize JS-injected :has() (iOS/macOS WebKit crash). MUST be first. -->
     <script src="app.cinema-teardown-debug.js?v=20260606-w655"></script>
     <script src="app.has-neutralizer.js?v=20260530-w515-backdrop"></script>

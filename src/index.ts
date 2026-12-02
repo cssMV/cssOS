@@ -10215,12 +10215,21 @@ app.get("/api/account/fingerprint-optin", async (req, res) => {
  * 两处不一致的隐患 —— 下一个人按代码读会读错。 */
 const KIE_CLAUDE_MODEL = (process.env.KIE_CLAUDE_MODEL || "claude-opus-5-5").trim();
 /* 工具类调用(内容审核/歌词识别/JSON 抽取/图像分析)刻意走 sonnet 档控成本, 单独一个旋钮。 */
-const KIE_CLAUDE_UTILITY_MODEL = (process.env.KIE_CLAUDE_UTILITY_MODEL || "claude-sonnet-5").trim();
+const KIE_CLAUDE_UTILITY_MODEL = (process.env.KIE_CLAUDE_UTILITY_MODEL || "claude-sonnet-5-5").trim(); /* 2026-12-01 月检: 兜底跟上线上 env(sonnet-5-5) */
 const AGENT_MODEL = (process.env.AGENT_MODEL || KIE_CLAUDE_MODEL).trim();
 const AGENT_FALLBACK_MODEL = (process.env.AGENT_FALLBACK_MODEL || "claude-haiku-4-5").trim();
 /* W2313 — 工具调用的第二顺位(KIE 的 codex/responses 通道)。Claude 的 tools 修好之前,
  * 实际干活的就是它。留成 env 可覆盖, 省得下次换型号还要改代码 + 发版。 */
-const AGENT_FALLBACK_TOOL_MODEL = (process.env.AGENT_FALLBACK_TOOL_MODEL || "gpt-5-6-sol").trim();
+/* 2026-12-01 月检(Jing「升级这两棒」)— GPT / Gemini 两棒也收敛成旋钮, 与 KIE_CLAUDE_MODEL 同理:
+ * 此前 gpt-5-6-sol 写死 4 处、gemini-3-pro + /gemini-3.1-pro 路径写死 4 处, 换代要人肉全改。
+ *   GPT    gpt-5-6-sol  → gpt-6-2-astra   ⚠ 6.2 代起旗舰叫 Astra, Sol 降为日常档(5.6 时 Sol 才是旗舰)
+ *   Gemini gemini-3-pro → gemini-4-carbon(KIE 标「最强推理」), 路径跟着换成 /gemini-4-carbon-openai/...
+ * 上线前在 KIE 实测过: 纯文本非流式 ✅ · 流式 ✅ · 带 tools 回 function_call/tool_calls ✅。
+ * Gemini 的型号与路径必须成对换 —— 只换型号会 422 "The model is not supported"。 */
+const KIE_GPT_MODEL = (process.env.KIE_GPT_MODEL || "gpt-6-2-astra").trim();
+const KIE_GEMINI_MODEL = (process.env.KIE_GEMINI_MODEL || "gemini-4-carbon").trim();
+const KIE_GEMINI_PATH = (process.env.KIE_GEMINI_PATH || "/gemini-4-carbon-openai/v1/chat/completions").trim();
+const AGENT_FALLBACK_TOOL_MODEL = (process.env.AGENT_FALLBACK_TOOL_MODEL || KIE_GPT_MODEL).trim();
 const AGENT_MAX_TURNS = 8;
 const AGENT_TURNS_PER_USER_PER_HOUR = 60;
 
@@ -10556,10 +10565,10 @@ async function kieGeminiToolTurn(opts: {
       parameters: t.input_schema || { type: "object", properties: {} } },
   }));
 
-  const r = await fetch("https://api.kie.ai/gemini-3.1-pro/v1/chat/completions", {
+  const r = await fetch(`https://api.kie.ai${KIE_GEMINI_PATH}`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: "gemini-3-pro", max_tokens: maxTokens, messages: oa, tools: oaTools }),
+    body: JSON.stringify({ model: KIE_GEMINI_MODEL, max_tokens: maxTokens, messages: oa, tools: oaTools }),
   });
   const j: any = await r.json().catch(() => null);
   /* KIE 一律回 HTTP 200, 真状态在体里的 code(见 memory「KIE 状态在体里的 code」)——
@@ -12913,7 +12922,7 @@ app.post("/api/agent/chat", express.json({ limit: "12mb" }), async (req, res) =>
             { name: AGENT_FALLBACK_TOOL_MODEL, run: () => kieCodexToolTurn({
                 apiKey, model: AGENT_FALLBACK_TOOL_MODEL, systemPrompt, tools: AGENT_TOOLS, maxTokens: 2048,
                 messages: messages.map((m) => ({ role: m.role, content: m.content })) }) },
-            { name: "gemini-3-pro", run: () => kieGeminiToolTurn({
+            { name: KIE_GEMINI_MODEL, run: () => kieGeminiToolTurn({
                 apiKey, systemPrompt, tools: AGENT_TOOLS, maxTokens: 2048,
                 messages: messages.map((m) => ({ role: m.role, content: m.content })) }) },
           ];
@@ -29602,8 +29611,8 @@ const LLM_PROVIDER_DEFAULTS = {
    * 这两格把 GPT 和 Gemini 也搬上 KIE, 于是三强【三棒都在同一个有余额的账户上】。
    * kie_gemini 复用现成的 openai dialect —— KIE 的 Gemini 通道就是 OpenAI 兼容格式, 零新代码;
    * kie_gpt 走 Responses API, 需要下面的 kie_responses 分支。 */
-  kie_gpt:     { url: "https://api.kie.ai/codex/v1/responses",                                         model: "gpt-5-6-sol",                                   keyEnv: "KIE_API_KEY",         dialect: "kie_responses" },
-  kie_gemini:  { url: "https://api.kie.ai/gemini-3.1-pro/v1/chat/completions",                         model: "gemini-3-pro",                                  keyEnv: "KIE_API_KEY",         dialect: "openai" },
+  kie_gpt:     { url: "https://api.kie.ai/codex/v1/responses",                                         model: KIE_GPT_MODEL,                                   keyEnv: "KIE_API_KEY",         dialect: "kie_responses" },
+  kie_gemini:  { url: `https://api.kie.ai${KIE_GEMINI_PATH}`,                                           model: KIE_GEMINI_MODEL,                                keyEnv: "KIE_API_KEY",         dialect: "openai" },
   /* CSSOS_WAVE_2335 20261116 — groq 下架了 llama-3.3-70b-versatile, 这一格【一直是死的】,
    * 兜底链每次都白白空转一跳 —— 与 W1807 记的 gemini-2.0-flash 那次是同一种烂法,
    * 也是 Jing 那条「模型 ID 必须跟最新版, 不留过期下架版本」第二次被同一个方式违反。
@@ -36966,9 +36975,9 @@ async function kieTextTrio(system: string, user: string, maxTokens = 4000): Prom
   } catch (_e) { /* 落到 ② */ }
   // ② Gemini
   try {
-    const r = await fetch("https://api.kie.ai/gemini-3.1-pro/v1/chat/completions", {
+    const r = await fetch(`https://api.kie.ai${KIE_GEMINI_PATH}`, {
       method: "POST", headers: { ...H, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: "gemini-3-pro", max_tokens: maxTokens,
+      body: JSON.stringify({ model: KIE_GEMINI_MODEL, max_tokens: maxTokens,
         messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
     });
     const j: any = await r.json();
@@ -36979,7 +36988,7 @@ async function kieTextTrio(system: string, user: string, maxTokens = 4000): Prom
   try {
     const r = await fetch("https://api.kie.ai/codex/v1/responses", {
       method: "POST", headers: H,
-      body: JSON.stringify({ model: "gpt-5-6-sol", stream: false, input: `${system}\n\n${user}` }),
+      body: JSON.stringify({ model: KIE_GPT_MODEL, stream: false, input: `${system}\n\n${user}` }),
     });
     const j: any = await r.json();
     const t = typeof j?.output_text === "string" ? j.output_text
@@ -54725,7 +54734,7 @@ async function streamKieGeminiInto(
   model: string, system: string, msgs: AskMsg[], maxTokens: number, temperature: number,
   onText: (t: string) => void,
 ): Promise<void> {
-  const path = (process.env.KIE_GEMINI_PATH || "/gemini-3.1-pro/v1/chat/completions").trim();
+  const path = KIE_GEMINI_PATH;
   const r = await kieChatFetch(`${KIE_CHAT_BASE}${path}`, {
     model,
     messages: system ? [{ role: "system", content: system }, ...msgs] : msgs,
@@ -55059,8 +55068,8 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
         const STREAM_ATTEMPTS = 2;
         outer:
         for (const step of [
-          { name: "kie-gpt",    model: (process.env.KIE_GPT_MODEL    || "gpt-5-6-sol").trim(),  run: streamKieGptInto },
-          { name: "kie-gemini", model: (process.env.KIE_GEMINI_MODEL || "gemini-3-pro").trim(), run: streamKieGeminiInto },
+          { name: "kie-gpt",    model: KIE_GPT_MODEL,    run: streamKieGptInto },
+          { name: "kie-gemini", model: KIE_GEMINI_MODEL, run: streamKieGeminiInto },
         ]) {
           for (let attempt = 1; attempt <= STREAM_ATTEMPTS; attempt++) {
             try {

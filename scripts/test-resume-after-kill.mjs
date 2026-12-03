@@ -133,8 +133,15 @@ console.log("── 反向: 五道安全闸必须原样还在 ──");
 ok("① pagehide 盖章仍在", /addEventListener\("pagehide", stamp/.test(R));
 ok("② 60 秒内只试一次(防无限重启循环)",
    /RETRY_LOCK_MS = 60 \* 1000/.test(R) && /Date\.now\(\) - last < RETRY_LOCK_MS/.test(R));
-ok("③ 记录超过 10 分钟不用", /STALE_MS = 10 \* 60 \* 1000/.test(R)
-   && /Date\.now\(\) - cand\.at > STALE_MS/.test(R));
+/* ③ 这道闸的【职责】是不变的: 太旧的记录不用。变的只有阈值
+ * (W2441c: 10 分钟 → 24 小时, 为了让过夜/重启也能续播)。
+ * 所以分两条判: 比较必须在(闸没被拆), 且阈值是写死的那个数(改它是有意为之, 不是手滑)。 */
+ok("③ 过期闸还在(比较没被拆掉)", /Date\.now\(\) - cand\.at > STALE_MS/.test(R));
+ok("③ 阈值钉在 24 小时", /STALE_MS = 24 \* 60 \* 60 \* 1000/.test(R),
+   "W2441c 起是 24 小时(覆盖过夜+一个工作日)。要改先问 Jing —— 这个数直接决定" +
+   "【机器重启/过夜/出门一趟】这三类断口闭不闭合");
+ok("③ 过期那一支仍然留话", /note\(["']不续播·记录过期/.test(R),
+   "不留话 = 这个阈值定得对不对永远看不出来");
 ok("④ 一个字都不碰静音状态",
    !/\.muted\s*=/.test(R) && !/\.volume\s*=/.test(R),
    "浏览器策略本就不允许, 而且突然出声会吓人; 声音交给 Tap-for-sound(W1890)");
@@ -150,7 +157,7 @@ ok("不跟降级逻辑抢视频(尊重 cssosW2392Paused)",
 
 console.log("── 加载与缓存 ──");
 ok("index.html 两个脚本的 ?v= 都已 bump",
-   /app\.resume-after-kill\.js\?v=20261203-w2441b/.test(HTML) &&
+   /app\.resume-after-kill\.js\?v=20261203-w2441c/.test(HTML) &&
    /app\.memory-probe\.js\?v=20261202-w2441/.test(HTML),
    "独立 <script src?v=> 改内容不 bump = 浏览器照旧跑旧文件");
 {

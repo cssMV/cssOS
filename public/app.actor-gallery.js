@@ -252,6 +252,29 @@
         if (root && root.contains(m)) return;
         if (ov && ov.contains(m)) return;
         try { if (!m.paused) m.pause(); } catch (e) {}
+        /* W2442 (Jing 2026-12-03 拍板「只暂停, 不静音不拔源」) ——
+         * 主播放器那一对到此为止: 暂停保留, 下面三笔(静音 / 断源 / load)一笔都不做。
+         *
+         * 为什么: 下面 removeAttribute("src") + load() 会把【播放位置】连根销毁,
+         * 于是收起演员卡之后结构上接不回来 —— 救活逻辑再全也接不上一个没有源的元素
+         * (见 rescue-paths-are-four-not-one)。而 m.muted = true 没有任何地方还原,
+         * 回来是静音的。两笔都不是 W1643 本意所需: 【暂停就已经让 MV 不在背景续播了】。
+         *
+         * 静音那一笔还直接违反 W406/W407 的既有立法: canonical 对(video +
+         * audio-preview)的静音状态【完全交给 watch-ui】, 第二个人去写它, 症状正是
+         * Jing 当年报的「断断续续, 每隔几秒静音」+ 歌词被跳过
+         * (见 index.html 的 cssosEnforceSingleAudio 注释 —— 那个裁判为此早就豁免了这一对,
+         *  唯独这里没有)。
+         *
+         * 实测依据(不是按形状猜的): 探针 media->'osc' 本场 45 次 play/pause 震荡,
+         * who 里 `a- @app.actor-gallery.js:254 ← _agPauseBgMedia ← toggleExpand` 命中 12 次,
+         * 对手是 `a+ tryPlay@app.watch-audio-authority.js:170 ← markEngaged` 14 次 ——
+         * 14 play 对 16 pause, pause 赢。第 2341 行 700ms 那第二枪专打权威的重试。
+         *
+         * ⚠ 范围只限这一对。背景媒体(画廊缩略 / For You / mirror / 重复元素)仍然走全套,
+         *   W1645 省 6 路视频解码内存那个收益一分不丢。别把这个豁免推广出去。
+         * ⚠ id 的真源是 app.solo-player.js:27 的 `V` / `A`, 那边改了这里要跟。 */
+        if (m.id === "watch-video" || m.id === "watch-audio-preview") return;
         try { if (!m.muted) m.muted = true; } catch (e2) {}
         // W1645 — 断源释放解码器(只 pause 不够, 6 路视频常驻内存 → OOM)。背景媒体本就该停。
         try { if (m.srcObject) m.srcObject = null; } catch (e3) {}

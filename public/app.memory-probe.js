@@ -527,6 +527,11 @@
         open_panels: snap.open_panels || [],
         surface: snap.surface || null,
         now_playing: snap.now_playing || null,   // W2404 — 黑匣子也要带上"在播哪首"
+        /* W2441 — 上一次【续播】走到哪一步。读一个全局(app.resume-after-kill.js 写),
+         * 零成本、不动数据库列: 它随 post_mortem.prev 一起落在临死现场。
+         * 为什么非带不可: 2026-12-02 实测续播 0/6, 而当时每个失败分支都是静默 return,
+         * 事后只能猜是哪一道闸关的。「校验器必须报自己的漏」。 */
+        resume: globalThis.__cssosResumeOutcome || null,
         media: snap.media || null,               // W2412 — 临死那一刻媒体管线扣着多少
         tick_late: snap.tick_late || null,       // W2413 — 临死前主线程被拖住了没有
         bytes: snap.bytes || null,               // W2418 — 临死前累计经过了多少字节的媒体

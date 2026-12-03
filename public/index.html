@@ -2247,7 +2247,7 @@
          引用 → 5/18 起没有任何样本, OOM 排查完全失明, 尤其 iOS 一条样本都没有).
          每 30s + pagehide/visibility sendBeacon 到 /api/telemetry/memory, 极轻量.
          恢复后才能"边改边看遥测的 dom_nodes/images", 据此决定 OOM 第二刀砍哪里. -->
-    <script src="app.memory-probe.js?v=20261130-w2417c-unwrap"></script>
+    <script src="app.memory-probe.js?v=20261202-w2441-resumeoutcome"></script>
     <!-- CSSOS_WAVE_2398 — 合成面水位闸: 消费探针算出的 pressure 去【动手】。
          必须排在 app.memory-probe.js 之后(它读 cssmemProbe.surface())。 -->
     <script src="app.surface-watchdog.js?v=20261128-w2400b"></script>
@@ -2382,7 +2382,7 @@
     <script src="app.popup-deeplink.js?v=20260506-deeplink-auth"></script>
     <script src="app.engine-picker.js?v=20260507-real-models"></script>
     <script defer src="app.engine-picker-tabs.js?v=20261128-w2394"></script>
-    <script defer src="app.flagship-badges.js?v=20261123-w2378-edge8"></script>
+    <script defer src="app.flagship-badges.js?v=20261202-w2439-badgeguard"></script>
     <script defer src="app.video-slideshow-fallback.js?v=20261127-w2392c-respectuserpause"></script>
     <script src="app.karaoke-active-word.js?v=20260507-emotion"></script>
     <script src="app.emotion-subtitle-engine.js?v=20260922-w2138-subct"></script>
@@ -2675,7 +2675,7 @@
          它是兜底不是根治: W2417/W2418 两条线仍在挖真正的消耗源。
          必须排在 app.solo-player.js 之后 —— 续播走 cssosOpenWorkById,
          而那条路最终会经过独播器的 switchTo。 -->
-    <script src="app.resume-after-kill.js?v=20261130-w2419c"></script>
+    <script src="app.resume-after-kill.js?v=20261202-w2441d-askauthority"></script>
     <!-- CSSOS_WAVE_2433 — 不许变黑: 页面活着却不播(白屏 / 没有媒体源 / 非用户意图的长暂停)时自己救回来。
          与上一行分工: W2419 管【页面回来之后接着播】, 本模块管【页面回不来或回来了却是黑的】。 -->
     <script src="app.never-dark.js?v=20261202-w2435-healcount"></script>

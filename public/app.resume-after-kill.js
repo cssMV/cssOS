@@ -249,13 +249,42 @@
           /* 报告里的数字一律来自【测量】, 不是意图 —— 第一版正是报了意图(263)
            * 而用户听到的是第 11 秒。「不信屏幕的成功提示, 去查真值」。 */
           var split = (at != null && vt != null && Math.abs(at - vt) > 6);
-          note(off <= SETTLE_TOL_S + 1.5
-                 ? (split ? "成功·但音画分家" : "成功·已接上")
-                 : "失败·没对上原位置",
+
+          /* ── CSSOS_WAVE_2441b 20261203 — 位置对了不等于出声了 ──────────────────
+           * 上面这些判语全都只看 currentTime, 而 usableMedia() 压根不看 paused
+           * (它只要 src + 有限 duration)。于是一个【停着】的 <audio> 停在正确的
+           * 位置上, 会被判成「成功·已接上」。
+           *
+           * 而「停在正确位置但没在放」恰恰就是【自动播放被拦】时的样子 ——
+           * 四轨分离的副产品: 平台画面不含音轨, 浏览器只拦有声自动播放, 所以崩溃
+           * 重载后画面自己就回来了, 被拦住的只有那条独立音轨
+           * (app.watch-ui.js promptManualWatchPlaybackModule / W1890 的「Tap for sound」)。
+           * 不读 paused, 续播第一次真触发时我们会拿到一份假报告: 屏幕上「成功」,
+           * 用户耳朵里一片安静。这正是本波自己要治的那个病 ——
+           * 「不信屏幕的成功提示, 去查真值」。
+           *
+           * muted 只在【出声那一轨真是 <audio>】时才算静音: 平台视频按四轨分离铁律
+           * 永远是 muted, 若把它也算进来, 没有音轨的作品会每次误报。
+           * 全程【只读不写】—— 安全闸④「一个字都不碰静音状态」原样有效。 */
+          var sndEl     = (at != null) ? a : ((vt != null) ? v : null);
+          var sndPaused = sndEl ? !!sndEl.paused : null;
+          var sndMuted  = sndEl ? !!sndEl.muted  : null;
+          var silent    = !!sndPaused || (sndEl === a && !!sndMuted);
+
+          var verdict;
+          if (off > SETTLE_TOL_S + 1.5)      verdict = "失败·没对上原位置";
+          /* 静音排在音画分家【之前】: 完全听不到比音画差 6 秒更严重。 */
+          else if (silent)                   verdict = "成功·但没出声(自动播放被拦)";
+          else if (split)                    verdict = "成功·但音画分家";
+          else                               verdict = "成功·已接上";
+
+          note(verdict,
                { target: targetS,
                  audio_t: at == null ? null : Math.round(at),
                  video_t: vt == null ? null : Math.round(vt),
                  off_s: isFinite(off) ? Math.round(off * 10) / 10 : null,
+                 paused: sndPaused, muted: sndMuted,
+                 snd: sndEl ? (sndEl === a ? "audio" : "video") : null,
                  via: via, tries_used: 4 - triesLeft });
         } catch (_e) {}
       }, 700);

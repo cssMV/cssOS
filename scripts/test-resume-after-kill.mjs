@@ -101,6 +101,27 @@ ok("成功的判据来自【测量】两轨的 currentTime, 不是意图",
    "第一版报了 target=263 而音频在第 11 秒 —— 报告本身是假的");
 ok("能报出『成功但音画分家』这种中间态", /成功·但音画分家/.test(R));
 
+/* W2441b — 位置对了不等于出声了。usableMedia() 不看 paused, 所以一个【停着】的
+ * 音轨停在正确位置上, 旧代码判它「成功·已接上」—— 而那恰恰是自动播放被拦的样子。
+ * 续播第一次真触发时, 我们会拿到一份假报告。 */
+ok("判成功会读【出声那一轨】的 paused", /sndPaused\s*=\s*sndEl \? !!sndEl\.paused/.test(R),
+   "只看 currentTime = 停着的音轨也算成功");
+ok("能报出『成功但没出声(自动播放被拦)』", /成功·但没出声\(自动播放被拦\)/.test(R));
+ok("muted 只在出声那一轨【真是 <audio>】时才算静音",
+   /sndEl === a && !!sndMuted/.test(R),
+   "平台视频按四轨分离永远 muted; 算进来的话, 没有音轨的作品每次都误报没出声");
+{
+  /* 先确认两个判语【都在】, 再比先后 —— 不加这一步, indexOf 缺失时返回 -1,
+   * 而 -1 < 任何正数都是 true: 一份【根本没有这个功能】的代码会判通过。
+   * (本波自查时真的中了: 这条断言在昨晚那一版上是绿的。
+   *  「空集合/未初始化被当成结论」—— 同一个模式的第六次。) */
+  const iS = R.indexOf("成功·但没出声"), iX = R.indexOf("成功·但音画分家");
+  ok("没出声排在音画分家【之前】", iS >= 0 && iX >= 0 && iS < iX,
+     `完全听不到比音画差 6 秒更严重。实测位置: 没出声=${iS} 音画分家=${iX}` +
+     (iS < 0 ? " (没出声这个判语根本不存在)" : ""));
+}
+ok("paused / muted 随黑匣子带走", /paused:\s*sndPaused,\s*muted:\s*sndMuted/.test(R));
+
 // ⑤ play_index 不参与定位
 ok("play_index 只作诊断, 不用来定位",
    /play_index:/.test(R) && !/currentTime\s*=\s*[^;]*play_index/.test(R) &&
@@ -129,7 +150,7 @@ ok("不跟降级逻辑抢视频(尊重 cssosW2392Paused)",
 
 console.log("── 加载与缓存 ──");
 ok("index.html 两个脚本的 ?v= 都已 bump",
-   /app\.resume-after-kill\.js\?v=20261202-w2441/.test(HTML) &&
+   /app\.resume-after-kill\.js\?v=20261203-w2441b/.test(HTML) &&
    /app\.memory-probe\.js\?v=20261202-w2441/.test(HTML),
    "独立 <script src?v=> 改内容不 bump = 浏览器照旧跑旧文件");
 {

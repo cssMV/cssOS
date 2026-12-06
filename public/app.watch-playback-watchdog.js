@@ -15,8 +15,11 @@
  *   ② ended 已经 true 且持续 ENDED_S 秒仍没换歌 → 切歌没被接住
  * 以下一律不管(它们是用户的意图或正常状态):
  *   · 用户主动暂停(paused 但没 ended, 且 cssosAudioIntentPaused 为真)
- *   · 页面不可见(浏览器本来就会挂起后台媒体, 这时"不前进"是正常的)
  *   · 面板关着 / 没有 src
+ *
+ * ⚠ 原来这里还有一条「页面不可见 → 不管」(理由写的是"浏览器本来就会挂起后台媒体,
+ *   这时不前进是正常的")。**W2446 已删掉, 不要照着旧正文加回来** —— 它正是
+ *   2026-12-06 那次四小时停播的那道闸, 详见下面 setInterval 开头那段。
  *
  * ── 为什么先 play() 再 advance ─────────────────────────────────────────────
  * 卡住不一定要换歌 —— 先尝试续播(便宜、无损)。同一首上最多试 RESUME_MAX 次,
@@ -34,6 +37,13 @@
 
   var lastSrc = "", lastT = -1, sameFor = 0, endedFor = 0, resumes = 0, lastActAt = 0;
   var acted = { resume: 0, advance: 0, video: 0, realign: 0 };
+
+  /* CSSOS_WAVE_2446 20261206 — 记账走【真实流逝】, 不再按 TICK_MS 想当然。
+   * 隐藏标签页里 Safari 把 setInterval 节流到几十秒一次, 按 5 秒记账会把
+   * STALL_S=30 的判据拖成几分钟才到 —— 而放开隐藏态恰恰是本波的目的,
+   * 记错账等于白放。可见态下两者等价(定时器按时, dt≈5), 行为不变。 */
+  var lastTickAt = 0;
+  var tickDt = TICK_MS / 1000;
 
   /* CSSOS_WAVE_2424 20261201 — Jing「画面被冻结了, 没有平时的崩溃状态, 播了 30+ 分钟」。
    *
@@ -87,7 +97,7 @@
     if (!audioAdvanced) { vLastT = vt; return; }          // 音频没动就没有参照, 本 tick 不判
     if (vt !== vLastT) { vLastT = vt; vSameFor = 0; vTries = 0; return; }
 
-    vSameFor += TICK_MS / 1000;
+    vSameFor += tickDt;
     if (vSameFor < VIDEO_STALL_S) return;
     if ((Date.now() - vLastActAt) / 1000 < VIDEO_COOL_S) return;
     vLastActAt = Date.now();
@@ -139,9 +149,40 @@
 
   setInterval(function () {
     try {
-      /* 后台挂起是正常的。W2424 — 画面那只眼也要一起归零: 否则切回前台的第一个 tick
-       * 会拿着后台攒下的 vSameFor 立刻误判一次。回前台后画面本就需要一两帧才接上。 */
-      if (document.visibilityState !== "visible") { sameFor = 0; endedFor = 0; vSameFor = 0; vLastT = -1; return; }
+      /* 真实流逝记账(见文件开头 W2446 那段)。放在最前面, 任何 early-return 都已经记过。 */
+      var now0 = Date.now();
+      tickDt = lastTickAt ? (now0 - lastTickAt) / 1000 : TICK_MS / 1000;
+      lastTickAt = now0;
+      if (!(tickDt > 0)) tickDt = TICK_MS / 1000;
+      if (tickDt > 60) tickDt = 60;   // 主线程卡顿迟到一次, 不该把判据一次性撑爆
+
+      /* ── CSSOS_WAVE_2446 20261206 —— 这里原来是一道可见性闸 ───────────────────
+       * 原文:  if (document.visibilityState !== "visible") { sameFor = 0; …; return; }
+       * 理由写的是「后台挂起是正常的」。**Jing 2026-12-06 明确同意放开, 不要加回来。**
+       *
+       * 实测现场: 11:03:46 音频在隐藏标签页里冻在 t=209 / dur=229 —— 离结尾还差 20 秒,
+       * 一直死到 15:18 他解锁, 整整四小时。osc 探针零 pause 事件, 所以 index.html /
+       * 音频权威 / resume-after-kill 那三条【事件驱动】的救活路径从头到尾没被叫起来;
+       * 而唯一按时钟轮询、判据恰好对症(有 src、未暂停、currentTime 不前进)的就是这里,
+       * 被这一行放走了。同一天 app.never-dark.js 的同一道闸已按 W2445 放开。
+       *
+       * 「后台挂起是正常的」对【用户自己切走】成立, 对【系统把播放掐断】不成立,
+       * 而两者在 visibilityState 上长得一模一样 —— 不能靠它来区分。
+       * 归零 sameFor 更糟: 回到可见也从 0 数, 认不出已经卡了四小时的停顿。
+       *
+       * ── 为什么这个模块【三档全开】, 和 never-dark 的改法不一样 ───────────────
+       * never-dark 第②档会在后台悄悄重开作品、第③档会 location.reload() 把用户正在看的
+       * 页面刷掉, 所以那两档我留了可见性要求。**这里一个都没有** —— 三档分别是
+       * play() 续播、放完换歌、续播无效时强制前进, 全是「让播放继续」, 隐藏时做它们
+       * 和可见时一模一样。尤其第②档(ENDED_S): 不放开的话, 隐藏标签页里一首放完
+       * 就彻底停在那儿, 「一年不间断」第一关就过不去。
+       *
+       * 唯一仍然只在可见态跑的是【画面那只眼】(下面 checkVideoCompanion):
+       * W2424 的理由仍然成立 —— 回前台第一个 tick 会拿后台攒下的 vSameFor 立刻误判一次,
+       * 而且隐藏态 Safari 本就把 <video> 节流了, 去对齐它的时钟没有意义。
+       * 所以这里仍然把它那两个计数归零。 */
+      var vis = (document.visibilityState === "visible");
+      if (!vis) { vSameFor = 0; vLastT = -1; }
       if (!panelOpen()) { sameFor = 0; endedFor = 0; vSameFor = 0; vLastT = -1; return; }
       var m = el();
       if (!m || !srcOf(m)) return;
@@ -150,7 +191,7 @@
       if (s !== lastSrc) { lastSrc = s; lastT = -1; sameFor = 0; endedFor = 0; resumes = 0; return; }
 
       if (m.ended) {                                   // ② 放完了却没人换歌
-        endedFor += TICK_MS / 1000;
+        endedFor += tickDt;
         if (endedFor >= ENDED_S) advance("放完 " + Math.round(endedFor) + "s 仍未换歌");
         return;
       }
@@ -164,15 +205,16 @@
          * 于是从头再播 30 秒再被墙停下, 循环不止, 而那道墙等于关不住人。
          * 同族的 app.watch-audio-authority.js 有一模一样的缺口, 同批补上。 */
         try { if (m.dataset && m.dataset.cssosLimitPaused === "1") { sameFor = 0; return; } } catch (e) {}
-        sameFor += TICK_MS / 1000;
+        sameFor += tickDt;
       } else {
         var t = Math.round(m.currentTime || 0);
         var advanced = (t !== lastT);
-        if (!advanced) sameFor += TICK_MS / 1000;
+        if (!advanced) sameFor += tickDt;
         else { lastT = t; sameFor = 0; resumes = 0; }
         /* W2424 — 第二只眼: 被盯的是音频时, 顺带看一眼画面是不是冻住了。
-         * 放在这里而不是循环开头, 是因为它必须拿【本 tick 音频有没有前进】当参照。 */
-        if (m.id === "watch-audio-preview") checkVideoCompanion(m, advanced);
+         * 放在这里而不是循环开头, 是因为它必须拿【本 tick 音频有没有前进】当参照。
+         * W2446 — 只在可见态睁这只眼, 理由见上面那段(隐藏时 <video> 本就被节流)。 */
+        if (vis && m.id === "watch-audio-preview") checkVideoCompanion(m, advanced);
       }
 
       if (sameFor >= STALL_S) {                        // ① 卡死

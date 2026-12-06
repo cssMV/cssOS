@@ -1439,10 +1439,19 @@ body[data-theme="light"] .watch-style-menu-item.is-active {
 }
 /* W726 — 飞出后多【停留】一会儿再【缓慢淡出】(不透明→透明, 延时, 别太快消失)。 */
 @keyframes cssfxSparkOut {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  /* CSSOS_WAVE_2450 20261206 —— 【画面一帧不变】的等价改写, 不是改效果。
+     原来两个分量各是 calc(-50% + <px>) —— 一个 translate 函数里 % 与 px 混在一起,
+     WebKit 并不成一个单位, 只能【每帧新造一棵 calc 表达式树】:
+       Style::Interpolation::interpolate → TranslateTransformFunction::blend
+         → blendMixedTypes → Calculation::blend → Vector<Calculation::Child>::expandCapacity
+     拆成两个 translate 相乘之后, 每个函数两端同单位(% 与 %, px 与 px), 走数值插值。
+     translate(-50%,-50%) translate(dx,dy) 与 translate(calc(-50%+dx), …) 合成位移完全相同。
+     0% 必须显式补 translate(0px,0px): 各关键帧的函数列表要【逐项对齐】才按分量插值。
+     ⚠ 一个 transform 函数内部永远不要混单位 —— 要偏移就另起一个函数。 */
+  0%   { opacity: 0; transform: translate(-50%, -50%) translate(0px, 0px) scale(0.4); }
   12%  { opacity: 1; }
-  62%  { opacity: 0.92; transform: translate(calc(-50% + var(--sk-dx, 0px) * 0.9), calc(-50% + var(--sk-dy, 0px) * 0.9)) scale(1.04); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--sk-dx, 0px)), calc(-50% + var(--sk-dy, 0px))) scale(1.06); }
+  62%  { opacity: 0.92; transform: translate(-50%, -50%) translate(calc(var(--sk-dx, 0px) * 0.9), calc(var(--sk-dy, 0px) * 0.9)) scale(1.04); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--sk-dx, 0px), var(--sk-dy, 0px)) scale(1.06); }
 }
 /* CSSOS_WAVE_1117 20260623 — Jing「字心爆小 emoji 不见了」真凶之一: 此前 reduced-motion 下整层
    #cssfx-spark display:none, 只藏了字心小 emoji、大字仍在 → 正好是"大字在、字心 emoji 没有"。

@@ -4314,10 +4314,12 @@ body.cssos-cinema-mode #logo-panel .mirror-img {
   animation: cssosSprayFly 1.15s cubic-bezier(0.22, 0.7, 0.3, 1) forwards;
 }
 @keyframes cssosSprayFly {
-  0%   { transform: translate(-50%, -50%) scale(0.2) rotate(0deg); opacity: 0; }
+  /* CSSOS_WAVE_2450 20261206 —— 同 cssfxSparkOut, 等价改写, 画面一帧不变。
+     混单位 translate → WebKit 每帧新造 calc 树。拆成两个同单位的 translate 相乘。 */
+  0%   { transform: translate(-50%, -50%) translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
   22%  { opacity: 1; }
   70%  { opacity: 1; }
-  100% { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1) rotate(var(--rot, 0deg)); opacity: 0; }
+  100% { transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, 0px)) scale(1) rotate(var(--rot, 0deg)); opacity: 0; }
 }
 
 .logo-panel.lyric-spellcast--breath .mirror {

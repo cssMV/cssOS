@@ -28,7 +28,11 @@
  *   白屏直接走 ③ —— 一个空文档, 前两档没有东西可作用。
  *
  * ── 五条安全闸(每一条都是防它自己闯祸) ──────────────────────────────────
- *  ① 页面不可见时什么都不做 —— 后台本来就该静默, 那不是"黑"。
+ *  ① 页面不可见时【只走第①档 play()】—— W2445(2026-12-06)改。
+ *     原文是「不可见时什么都不做, 后台本来就该静默, 那不是黑」——
+ *     这句话对【用户自己切走】成立, 对【系统把播放掉断】不成立,
+ *     而两者在 visibilityState 上完全一样。它曾导致四小时停播。
+ *     现在: 隐藏态继续数、继续救, 但只准 play(); 重开作品与刷页仍需可见态。
  *  ② 开机 25 秒内不插手 —— 启动本来就要时间, 早于这个就是误判。
  *  ③ 用户 8 秒内动过(或焦点在输入框里)就不动手 —— 绝不和用户抢, 更不能把他正在填的东西刷掉。
  *  ④ 认平台已有的"有意暂停"契约 `cssosAudioIntentPaused`(与看门狗同一个判据,
@@ -171,10 +175,15 @@
     setTimeout(function () { try { location.reload(); } catch (_e) {} }, 400);   // 让遥测先走
   }
 
-  function heal(kind) {
+  /* softOnly = 只准第①档 play(), 不准升级到重开/刷新。
+   * W2445(Jing 2026-12-06 同意)—— 隐藏态走这个模式。为什么只放第①档:
+   *   第②档 cssosOpenWorkById 会在后台悄悄改面板状态, 用户回来看到的不是他离开时那一屏;
+   *   第③档 location.reload() 在后台直接把他正在看的东西刷掉。
+   * play() 不同: 它只是把一个【已经暂停的、本来就该在播的】元素恢复, 没有副作用。 */
+  function heal(kind, softOnly) {
     var now = Date.now();
 
-    if (kind === "blank") { doReload("白屏"); return; }
+    if (kind === "blank") { if (!softOnly) doReload("白屏"); return; }
 
     /* ① 最轻的一下: 直接 play()。不碰静音 —— 浏览器策略本就不许, 突然出声也吓人。 */
     var m = mediaWithSrc();
@@ -189,6 +198,9 @@
         return;
       }
     }
+
+    /* 隐藏态到此为止 —— 下面两档都会改用户看不到的东西, 等他回来再说。 */
+    if (softOnly) { trace("隐藏态: 第①档没能动手, 不升级(" + kind + ")"); return; }
 
     /* ② 重开当前作品。开不开面板仍归平台(autoplay-feed)决定, 我不越位。 */
     if (now - reopenAt > REOPEN_COOL_MS &&
@@ -211,26 +223,44 @@
 
   setInterval(function () {
     try {
-      if (document.visibilityState !== "visible") { darkFor = 0; return; }              // ①
+      /* ① W2445(Jing 2026-12-06 同意)—— 原来这里是
+       *      if (visibilityState !== "visible") { darkFor = 0; return; }
+       *    这一行是 2026-12-06 那次【四小时停播】的直接原因。
+       *
+       *    实测现场: 11:03:46 音频在隐藏标签页里冻在 t=209 / dur=229(离结尾还差 20 秒),
+       *    osc 探针零 pause 事件, 一直死到 15:18 用户解锁 —— 全天 heals 都是
+       *    {play:0, reopen:0, reload:0}。本模块是平台唯一带三级自愈的救活器,
+       *    而它第一行就把【卡死发生在隐藏时】这一整类放掉了, 恰恰是 Safari 最会制造的那一类。
+       *    归零 darkFor 更糟: 就算回到可见, 也从 0 开始数, 认不出一个已经卡了四小时的停顿。
+       *
+       *    现在: 隐藏态【继续数、继续救】, 但只准第①档 play()(见 heal 的 softOnly)。
+       *    「后台本来就该静默」对【用户自己切走】成立, 对【系统把播放掐断】不成立 ——
+       *    而这两件事在 visibilityState 上长得一模一样, 所以不能靠它来区分。 */
+      var vis = (document.visibilityState === "visible");
       if (Date.now() - bootAt < BOOT_GRACE_MS) { darkFor = 0; return; }                 // ②
       if (Date.now() - lastUser < USER_QUIET_MS) return;                                 // ③
       var ae = document.activeElement;
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;                    // ③
       if (intentPaused()) { darkFor = 0; return; }                                       // ④
 
-      if (looksBlank()) { darkFor += CHECK_MS / 1000; heal("blank"); return; }
+      /* 白屏只在可见态判。隐藏标签页里 getBoundingClientRect() 可能全是 0,
+       * looksBlank() 会误判为真 —— 而白屏是【直接走第③档刷新】的,
+       * 等于在后台把用户正在看的东西刷掉。宁可不判。 */
+      if (vis && looksBlank()) { darkFor += CHECK_MS / 1000; heal("blank"); return; }
 
       if (!panelOpen()) { darkFor = 0; return; }   // 面板没开 = 用户不在看, 不是"黑"
 
       var m = mediaWithSrc();
       if (!m) {
         darkFor += CHECK_MS / 1000;
-        if (darkFor >= DARK_NOSRC_S) heal("nosrc");
+        /* 隐藏态不处理 nosrc: 压根没有媒体元素时第①档无处下手, heal() 只会往
+         * 第②/③档掉 —— 那正是隐藏态不许做的事。继续数着, 等回到可见态再救。 */
+        if (darkFor >= DARK_NOSRC_S && vis) heal("nosrc");
         return;
       }
       if (m.paused) {
         darkFor += CHECK_MS / 1000;
-        if (darkFor >= DARK_PAUSED_S) heal("paused");
+        if (darkFor >= DARK_PAUSED_S) heal("paused", !vis);
         return;
       }
       darkFor = 0;   // 在播 —— 一切正常

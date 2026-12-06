@@ -33,6 +33,17 @@ import { runMigrations } from "./db/migrate";
 import { rateLimitCheck, rateLimitCleanup } from "./lib/rate-limit";
 import { optimizeAndUploadAsync } from "./storage/image-optimize";
 import { uploadToR2Async, uploadToR2, r2Enabled, uploadBufferToR2, downloadJsonFromR2, r2PublicUrl, isR2Url } from "./storage/r2";
+/* CSSOS_WAVE_2447 — 封面怎么挑(三层: 规则 / 模型挑 / 存量体检)。判据与理由都在那个文件头。 */
+import {
+  pickCoverByRule as coverPickByRule,
+  pickCoverByVision as coverPickByVision,
+  auditCoverFit as coverAuditFit,
+  withSizes as coverWithSizes,
+  describeWork as coverDescribeWork,
+  type Sized as CoverSized,
+  type WorkCtx as CoverWorkCtx,
+  type SizeFromBuffer as CoverSizeFromBuffer,
+} from "./cover-pick";
 import {
   inferStructureTreeFromSongSeed,
   normalizeStructuredWorkType,
@@ -3278,6 +3289,112 @@ async function backfillTempWorkCovers(): Promise<number> {
 const REHOSTABLE_IMAGE_ASSET_TYPES = [
   "slideshow_frame", "cover_image", "preview_image", "cover_slide",
 ];
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * CSSOS_WAVE_2447 20261206 — 封面不再取【第一张】
+ *
+ * Jing:「为什么整个视频里那么多美好的画面, 你都不用做封面,
+ *        偏偏用这些丑恶的画面做封面呢?」
+ *
+ * 旧写法四处一模一样 —— `plates[0]` / `ORDER BY created_at LIMIT 1`。
+ * 封面 = 幻灯第一帧 = 开场镜头, 而开场在叙事上几乎必然是「苦」的那一张。
+ * 判据与理由全在 src/cover-pick.ts 的文件头, 这里只负责【接线】。
+ *
+ * 两段式, 刻意分开:
+ *   ① 同步走规则(零成本、永不失败)先把封面定下来 —— 用户立刻有封面可看;
+ *   ② 异步让模型在全部帧里挑一次, 挑出不同的再换上去。
+ * 模型那一步放异步, 是因为它要几十秒、要花钱、还可能失败, 而出图这条路
+ * 【不允许因为挑封面而变慢或变脆】(本文件原注释: 挂载失败不影响出图本身)。
+ *
+ * ── 版本铁律怎么守 ─────────────────────────────────────────────────────────
+ * ① 只在 cover_image 为空时写(和改之前完全一致, 绝不覆盖已有封面)。
+ * ② 第②步换封面时带 compare-and-swap: WHERE cover_image = <我刚写的那个>。
+ *    只替换【自己几十秒前刚自动挑的那一张】—— 如果这期间有人(或别的路径)
+ *    设过封面, 这条 UPDATE 就命中 0 行, 自动让位。
+ *    没有这道闸, 模型回来得晚一点就会把用户刚选的封面冲掉。
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/** sharp 读头。注入给 cover-pick, 让那个模块不依赖任何原生库(可单测)。 */
+const coverSizeFromBuffer: CoverSizeFromBuffer = async (buf) => {
+  try {
+    const m = await sharp(buf).metadata();
+    return m.width && m.height ? { width: m.width, height: m.height } : null;
+  } catch { return null; }
+};
+
+/** 作品身份 —— 第②步判「这张画面属不属于这个故事」全靠它。 */
+async function loadCoverWorkCtx(workId: string): Promise<CoverWorkCtx> {
+  try {
+    const r = await withClient((c) => c.query<{ title: string | null; civilization: string | null }>(
+      `SELECT title, civilization FROM user_works WHERE id=$1::uuid LIMIT 1`, [workId]));
+    return { title: r.rows[0]?.title || null, civilization: r.rows[0]?.civilization || null };
+  } catch { return {}; }
+}
+
+async function loadLiveFrames(workId: string): Promise<Array<{ id: string; url: string; createdAt: string }>> {
+  const r = await withClient((c) => c.query<{ id: string; url: string; created_at: string }>(
+    `SELECT id, url, created_at FROM work_assets
+      WHERE work_id=$1::uuid AND asset_type='slideshow_frame'
+      ORDER BY created_at, id`, [workId]));
+  return r.rows.map((x) => ({ id: x.id, url: x.url, createdAt: x.created_at }));
+}
+
+/**
+ * 四处旧写法的唯一替代。候选可以直接给(刚生成的那批), 不给就从库里读在役幻灯。
+ * 返回实际写进去的 URL, 没写返回 null。**绝不抛错** —— 调用方都在「挂载不影响出图」的语境里。
+ */
+async function promoteCoverFromFrames(
+  workId: string,
+  candidates?: string[],
+  opts?: { allowVisionUpgrade?: boolean },
+): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(workId)) return null;
+  try {
+    const frames = candidates && candidates.length
+      ? candidates.map((u) => ({ url: u }))
+      : await loadLiveFrames(workId);
+    if (!frames.length) return null;
+
+    // ① 规则。尺寸探针是 best-effort: 量不到就当不知道, 第 1 层对未知尺寸是中性的。
+    let sized: CoverSized[] = frames;
+    try { sized = await coverWithSizes(frames, coverSizeFromBuffer, { concurrency: 4 }); } catch { /* 用无尺寸的 */ }
+    const ruled = coverPickByRule(sized);
+    if (!ruled.url) return null;
+
+    const w = await withClient((c) => c.query(
+      `UPDATE user_works SET cover_image=$2, preview_image_url=$2, updated_at=now()
+        WHERE id=$1::uuid AND COALESCE(NULLIF(cover_image,''),'')=''
+        RETURNING id`, [workId, ruled.url]));
+    if (!w.rowCount) return null;           // 已有封面 → 版本铁律, 到此为止
+    console.warn(`[cover-pick] ${workId} 规则选中: ${ruled.why}`);
+
+    // ② 模型。不 await —— 出图那条路不等它。
+    if (opts?.allowVisionUpgrade !== false) {
+      void upgradeCoverByVision(workId, sized, ruled.url).catch(() => { /* 非致命 */ });
+    }
+    return ruled.url;
+  } catch (e) {
+    console.warn("[cover-pick] 升格封面失败:", (e as Error)?.message?.slice(0, 120));
+    return null;
+  }
+}
+
+/** 第②步。只替换 `expect` 那一张(compare-and-swap), 别的一律让位。 */
+async function upgradeCoverByVision(workId: string, frames: CoverSized[], expect: string): Promise<void> {
+  if (frames.length < 2) return;
+  const ctx = await loadCoverWorkCtx(workId);
+  const vp = await coverPickByVision(ctx, frames, callLlm);
+  if (vp.rejected.length) {
+    console.warn(`[cover-pick] ${workId} 模型认为不属于这个故事的帧 ${vp.rejected.length} 张: ` +
+      vp.rejected.map((r) => `${r.url.split("/").pop()}(${r.why})`).join("; ").slice(0, 400));
+  }
+  if (vp.fellBackToRule || !vp.url || vp.url === expect) return;
+  const r = await withClient((c) => c.query(
+    `UPDATE user_works SET cover_image=$2, preview_image_url=$2, updated_at=now()
+      WHERE id=$1::uuid AND cover_image=$3
+      RETURNING id`, [workId, vp.url, expect]));
+  console.warn(`[cover-pick] ${workId} 模型改选 ${r.rowCount ? "已生效" : "已让位(期间封面被别人改过)"}: ${vp.why}`);
+}
 let _assetRehostRunning = false;
 async function backfillTempWorkAssetImages(): Promise<number> {
   if (_assetRehostRunning) return 0;
@@ -7430,8 +7547,9 @@ app.post("/api/mv/plate", express.json({ limit: "16kb" }), async (req, res) => {
   }
 
   /* W2023 挂载语义: 每张都进 slideshow_frame(幻灯素材, 可以有很多张);
-   * 作品还没封面时把第一张升格成封面 —— 【不覆盖已有封面】(版本铁律)。
-   * 挂载失败不影响出图本身, 但一定在响应里说清楚, 绝不静默。 */
+   * 作品还没封面时升格一张当封面 —— 【不覆盖已有封面】(版本铁律)。
+   * 挂载失败不影响出图本身, 但一定在响应里说清楚, 绝不静默。
+   * W2447: 原来升格的是 plates[0] = 开场那一张, 换成三层挑选。 */
   let attached: string | null = null;
   if (/^[0-9a-f-]{36}$/i.test(workId) && plates.length) {
     try {
@@ -7445,11 +7563,7 @@ app.post("/api/mv/plate", express.json({ limit: "16kb" }), async (req, res) => {
             derived_from: "mv_plate", provider: provider || "unknown", model: plateModels[pi] || "unknown",
           })]));
       }
-      const r = await withClient((c) => c.query(
-        `UPDATE user_works SET cover_image = $2, preview_image_url = $2, updated_at = now()
-          WHERE id = $1::uuid AND COALESCE(NULLIF(cover_image,''), '') = ''
-          RETURNING id`, [workId, plates[0]]));
-      attached = r.rowCount ? "frame+cover" : "frame";
+      attached = (await promoteCoverFromFrames(workId, plates)) ? "frame+cover" : "frame";
     } catch (e) {
       attached = "failed:" + String((e as Error)?.message || "").slice(0, 60);
     }
@@ -9189,14 +9303,10 @@ app.post("/api/works/:id/pipeline-assets", express.json({ limit: "256kb" }), asy
         console.warn("[pipeline-assets] 定妆照入库失败:", (e as Error)?.message?.slice(0, 120));
       }
     }
-    // 作品还没有封面时, 第一张定妆照升格成封面 —— 【绝不覆盖已有封面】(版本铁律)。
+    /* 作品还没有封面时升格一张定妆照 —— 【绝不覆盖已有封面】(版本铁律)。
+     * W2447: 原来写的是 plateUrls[0] = 开场那一张, 换成三层挑选(见 promoteCoverFromFrames)。 */
     if (plateUrls.length) {
-      try {
-        await withClient((c) => c.query(
-          `UPDATE user_works SET cover_image=$2, preview_image_url=$2, updated_at=now()
-            WHERE id=$1::uuid AND COALESCE(NULLIF(cover_image,''),'')=''`,
-          [workId, plateUrls[0]]));
-      } catch { /* 非致命 */ }
+      await promoteCoverFromFrames(workId, plateUrls);
     }
 
     await upsertAsset(workId, "final_mv", finalMvUrl, {
@@ -29771,6 +29881,16 @@ type LlmRequest = {
    * 卡住时每条路径都要多等 30 秒 —— 为歌词一条链让全站变慢, 不划算。
    * 实测歌词(1400 tokens)在 KIE 上成功要 32-39s, 60s 余量太窄; 这里单独放宽。 */
   timeout_ms?: number;
+  /** CSSOS_WAVE_2447 — 看图。附在【最后一条 user 消息】上, 按给定顺序排在文字之前。
+   *
+   * 为什么是可选字段而不是把 content 放宽成 string|Block[]:
+   * 放宽类型会让本文件近百处现有调用全部变成类型错误, 而它们一个都不需要图。
+   * 加一个字段则是纯增量 —— 旧调用一个字符都不用动。
+   *
+   * 只有 Messages 格式那两条路(kie / anthropic)认它; gemini / openai 会【忽略】图
+   * 然后只按文字回答 —— 那等于拿一个看不见图的答案冒充看过图。所以带图时
+   * 必须自己把 prefer 钉死在 ["kie","anthropic"](本文件 cover-pick 的两处都这么做)。 */
+  images?: string[];
 };
 type LlmResponse = {
   ok: boolean;
@@ -30264,8 +30384,10 @@ async function callLlm(req: LlmRequest): Promise<LlmResponse> {
           .filter((m) => m.role !== "system")
           .map((m) => ({
             role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
-            content: m.content,
-          }));
+            content: m.content as unknown,
+          })) as Array<{ role: "user" | "assistant"; content: any }>;
+        /* W2447 — 这一格(Anthropic 直连)在本平台是【故意不充值的死号】(见 W1835 注释),
+         * 给它接视觉等于写一段永远跑不到的代码。看图走 kie_gemini / kie_gpt。 */
         try {
           const msg = await client.messages.create({
             model,
@@ -30352,10 +30474,29 @@ async function callLlm(req: LlmRequest): Promise<LlmResponse> {
          *  ② 非流式在这条通道上是【正常的】—— 和 KIE 的 Claude 通道相反(那条非流式 100% 报
          *     Server exception, 见 W1813)。所以这里不必像 kie 分支那样被迫上流式。 */
         const sysText = req.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n");
+        const rsInput: Array<{ role: string; content: unknown }> = req.messages
+          .filter((m) => m.role !== "system")
+          .map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content as unknown }));
+        /* CSSOS_WAVE_2447 — 看图的第二条路(kie_gemini 的兜底)。Responses API 的图块是
+         * {type:"input_image", image_url:"<url>"}, 文字块是 input_text —— 和 chat 格式不同名,
+         * 混用会被静默忽略成「没看见图」。2026-12-06 实测这条通道认对了图。 */
+        if (req.images && req.images.length) {
+          for (let mi = rsInput.length - 1; mi >= 0; mi--) {
+            const m = rsInput[mi];
+            if (!m || m.role !== "user") continue;
+            rsInput[mi] = {
+              role: "user",
+              content: [
+                ...req.images.map((u) => ({ type: "input_image", image_url: u })),
+                { type: "input_text", text: String(m.content ?? "") },
+              ],
+            };
+            break;
+          }
+        }
         const body: Record<string, unknown> = {
           model, stream: false,
-          input: req.messages.filter((m) => m.role !== "system")
-            .map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
+          input: rsInput,
           max_output_tokens: Math.max(req.max_tokens || 1024, 256),
           reasoning: { effort: "low" },
         };
@@ -30387,6 +30528,14 @@ async function callLlm(req: LlmRequest): Promise<LlmResponse> {
         const kieMessages = req.messages
           .filter((m) => m.role !== "system")
           .map((m) => ({ role: (m.role === "assistant" ? "assistant" : "user"), content: m.content }));
+        /* CSSOS_WAVE_2447 — 【这条通道看不了图, 不要往这里加】。
+         * 2026-12-06 实测四种组合全部返回 {"type":"error","error":{"message":"Internal error"}}:
+         *   source.type=url / source.type=base64 × media_type=image/webp / image/jpeg
+         * 同一时刻同一把 key 的【纯文字】请求完全正常, 所以不是余额也不是鉴权 ——
+         * 就是 KIE 的 Claude 代理不吃 image block。
+         * 能看图的是另外两格(都实测过, 都认对了图): kie_gemini(OpenAI chat, image_url,
+         * 非流式干净 JSON, 0.20 credits)与 kie_gpt(Responses, input_image)。
+         * 所以 req.images 在这一支【被刻意忽略】, 而带图的调用方必须把 prefer 钉在那两格上。 */
         /* CSSOS_WAVE_1813 (Jing) — 【必须走流式】。
          * 2026-08-04 实测钉死: KIE 的 /claude/v1/messages 【非流式】对所有型号、所有 max_tokens
          * 一律返回 {"type":"error","message":"Server exception"}, 而【流式】完全正常。
@@ -30595,10 +30744,30 @@ async function callLlm(req: LlmRequest): Promise<LlmResponse> {
         json = { content: [{ type: "text", text: kieText }] };
         content = kieText;
       } else {
-        // OpenAI-compatible (Groq / Cerebras / OpenAI).
+        // OpenAI-compatible (Groq / Cerebras / OpenAI / kie_gemini).
+        /* CSSOS_WAVE_2447 — 看图走这一支。2026-12-06 实测 kie_gemini
+         * (/gemini-4-carbon-openai/v1/chat/completions) 认 image_url 且非流式回干净 JSON,
+         * 一次 0.20 credits；同一时刻 KIE 的 Claude 通道对任何 image block 一律 Internal error。
+         * 图在前文字在后 —— 多图时模型更容易把「第 N 张」对上号。 */
+        let oaMessages: Array<{ role: string; content: unknown }> = req.messages;
+        if (req.images && req.images.length) {
+          oaMessages = req.messages.map((m) => ({ role: m.role, content: m.content as unknown }));
+          for (let mi = oaMessages.length - 1; mi >= 0; mi--) {
+            const m = oaMessages[mi];
+            if (!m || m.role !== "user") continue;
+            oaMessages[mi] = {
+              role: "user",
+              content: [
+                ...req.images.map((u) => ({ type: "image_url", image_url: { url: u } })),
+                { type: "text", text: String(m.content ?? "") },
+              ],
+            };
+            break;
+          }
+        }
         const body: Record<string, unknown> = {
           model,
-          messages: req.messages,
+          messages: oaMessages,
         };
         if (req.temperature !== undefined) body.temperature = req.temperature;
         if (req.max_tokens !== undefined) {
@@ -45787,19 +45956,11 @@ app.post("/api/admin/mark-real-video-mv/:workId", express.json({ limit: "4kb" })
            * 漏洞: 降级幻灯确实有图可播了, 但市场/列表的缩略图读的是 cover_image ——
            * 卡片还是空的。实测有两条《寻寻觅觅》正是这个状态: 闸门报 existing,
            * 而库里 cover_image 依旧为空。
-           * 免费的修法: 把已有的第一帧提上来当封面, 不必再生成任何东西。 */
-          const f = await withClient((c) => c.query<{ url: string }>(
-            `SELECT url FROM work_assets WHERE work_id=$1::uuid AND asset_type='slideshow_frame'
-              ORDER BY created_at LIMIT 1`, [workId]));
-          const u = String(f.rows[0]?.url || "").trim();
-          if (u) {
-            await withClient((c) => c.query(
-              `UPDATE user_works SET cover_image=$2, preview_image_url=$2, updated_at=now()
-                WHERE id=$1::uuid`, [workId, u]));
-            coverState = "promoted_frame";
-          } else {
-            coverState = "frames_but_unreadable";
-          }
+           * 免费的修法: 把已有的一帧提上来当封面, 不必再生成任何东西。
+           * W2447: 原来写的是 `ORDER BY created_at LIMIT 1` = 开场那一张, 换成三层挑选。
+           * promoteCoverFromFrames 不传候选时自己读在役幻灯(退役掉的乱入帧不会被选中)。 */
+          const u = await promoteCoverFromFrames(workId);
+          coverState = u ? "promoted_frame" : "frames_but_unreadable";
         } else {
           // 抽第 5 秒那一帧(避开常见的黑场起手)。ffmpeg 直接读远端 URL, 不落盘。
           const jpg: Buffer = await new Promise((resolve, reject) => {
@@ -46239,11 +46400,10 @@ app.post("/api/admin/mv-plate", express.json({ limit: "16kb" }), async (req, res
           [workId, url, JSON.stringify({
             derived_from: "mv_plate", provider: img.provider || "unknown", model: img.model || "unknown",
           })]));
-        const r = await withClient((c) => c.query(
-          `UPDATE user_works SET cover_image = $2, preview_image_url = $2, updated_at = now()
-            WHERE id = $1::uuid AND COALESCE(NULLIF(cover_image,''), '') = ''
-            RETURNING id`, [workId, url]));
-        attached = r.rowCount ? "frame+cover" : "frame";
+        /* W2447 — 这条路一次只挂【一张】, 所以不能拿它当候选:
+         * 那样「第一张 = 封面」会变成「第一次挂的那张 = 封面」, 换汤不换药。
+         * 不传候选 → promoteCoverFromFrames 自己读【全部在役幻灯】再挑。 */
+        attached = (await promoteCoverFromFrames(workId)) ? "frame+cover" : "frame";
       } catch (e) {
         attached = "failed:" + String((e as Error)?.message || "").slice(0, 60);
       }
@@ -46251,6 +46411,106 @@ app.post("/api/admin/mv-plate", express.json({ limit: "16kb" }), async (req, res
     return res.json({ ok: true, project, name, plate: url, provider: img.provider || "", model: img.model || "", bytes: buf.byteLength, attached, ms: Date.now() - t0 });
   } catch (e) {
     return res.status(500).json({ ok: false, code: "MV_PLATE_FAILED", detail: (e as Error)?.message || "", ms: Date.now() - t0 });
+  }
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * CSSOS_WAVE_2447 — 封面三层的两个 admin 入口
+ *
+ * ① POST /api/admin/repick-cover/:workId   在【已有幻灯】里重挑一张当封面
+ *    —— 不生成任何东西、不花出图的钱, 只是换个选法。
+ *    默认 dry-run(只说会选哪张), 要真改得显式 {"apply":true}。
+ *
+ * ② POST /api/admin/cover-audit            存量体检: 这部作品的封面属不属于它
+ *    —— **只报告, 绝不改任何东西**。退哪张由 Jing 定
+ *       (他的原话: 不要删, 放在胶囊轨道里让用户选择)。
+ *    scope=pinned 只扫全网置顶那批(admin_pinned_at, 上限 12)——
+ *    那是市场首页、也是苹果审核员的第一眼。
+ * ═══════════════════════════════════════════════════════════════════════════ */
+app.post("/api/admin/repick-cover/:workId", express.json({ limit: "8kb" }), async (req, res) => {
+  noStore(res);
+  const expected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+  const provided = String(req.headers["x-admin-token"] || req.query.token || "").trim();
+  if (!expected || provided !== expected) return res.status(401).json({ ok: false, code: "ADMIN_TOKEN_REQUIRED" });
+  const workId = String(req.params.workId || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(workId)) return res.status(400).json({ ok: false, code: "BAD_WORK_ID" });
+  const apply = (req.body as any)?.apply === true;
+  const useVision = (req.body as any)?.vision !== false;
+  try {
+    const wr = await withClient((c) => c.query<{ title: string | null; civilization: string | null; cover_image: string | null }>(
+      `SELECT title, civilization, cover_image FROM user_works WHERE id=$1::uuid LIMIT 1`, [workId]));
+    const w = wr.rows[0];
+    if (!w) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+
+    const frames = await loadLiveFrames(workId);
+    if (!frames.length) return res.json({ ok: true, workId, frames: 0, note: "没有在役幻灯, 无从挑起", current: w.cover_image || "" });
+
+    const sized = await coverWithSizes(frames, coverSizeFromBuffer, { concurrency: 4 });
+    const ruled = coverPickByRule(sized);
+    const vision = useVision
+      ? await coverPickByVision({ title: w.title, civilization: w.civilization }, sized, callLlm)
+      : null;
+    const chosen = (vision && !vision.fellBackToRule && vision.url) ? vision.url : ruled.url;
+
+    let applied = false;
+    if (apply && chosen && chosen !== w.cover_image) {
+      /* 这个端点是【人显式要求重挑】, 所以允许覆盖已有封面 —— 但必须带 compare-and-swap,
+       * 以免和别的写手撞车(版本铁律: 覆盖就是删掉, 只能覆盖自己看到的那一个)。 */
+      const u = await withClient((c) => c.query(
+        `UPDATE user_works SET cover_image=$2, preview_image_url=$2, updated_at=now()
+          WHERE id=$1::uuid AND COALESCE(cover_image,'')=$3 RETURNING id`,
+        [workId, chosen, w.cover_image || ""]));
+      applied = !!u.rowCount;
+    }
+    return res.json({
+      ok: true, workId, title: w.title, frames: frames.length,
+      current: w.cover_image || "",
+      rule: { url: ruled.url, why: ruled.why },
+      vision: vision ? { url: vision.url, why: vision.why, fellBack: vision.fellBackToRule, rejected: vision.rejected } : null,
+      chosen, apply, applied,
+      note: apply ? (applied ? "已更换" : "未更换(封面已是它, 或期间被别人改过)") : "dry-run —— 要真改请传 {\"apply\":true}",
+    });
+  } catch (e) {
+    return res.status(500).json({ ok: false, code: "REPICK_FAILED", detail: (e as Error)?.message || "" });
+  }
+});
+
+app.post("/api/admin/cover-audit", express.json({ limit: "8kb" }), async (req, res) => {
+  noStore(res);
+  const expected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+  const provided = String(req.headers["x-admin-token"] || req.query.token || "").trim();
+  if (!expected || provided !== expected) return res.status(401).json({ ok: false, code: "ADMIN_TOKEN_REQUIRED" });
+  const scope = String((req.body as any)?.scope || "pinned").trim();
+  const limit = Math.min(Math.max(Number((req.body as any)?.limit || 50), 1), 300);
+  try {
+    /* scope=pinned 是 Jing 定的首轮范围。all 留着以后用, 但要显式传 —— 全库 2300+ 部,
+     * 一次扫完是真金白银, 不该靠默认值花掉。 */
+    const where = scope === "all"
+      ? `COALESCE(cover_image,'') <> ''`
+      : `admin_pinned_at IS NOT NULL AND COALESCE(cover_image,'') <> ''`;
+    const rows = await withClient((c) => c.query<{ id: string; title: string | null; civilization: string | null; cover_image: string }>(
+      `SELECT id, title, civilization, cover_image FROM user_works
+        WHERE ${where}
+        ORDER BY admin_pinned_at DESC NULLS LAST, created_at DESC
+        LIMIT $1`, [limit]));
+
+    const out: unknown[] = [];
+    // 串行 —— 平台铁律:「不要几路并发, 不急, 要稳准狠, 一个一个来」。
+    for (const w of rows.rows) {
+      const v = await coverAuditFit({ title: w.title, civilization: w.civilization }, w.cover_image, callLlm);
+      out.push({ id: w.id, title: w.title, cover: w.cover_image, verdict: v.verdict, why: v.why });
+      if (v.verdict === "mismatch") {
+        console.warn(`[cover-audit] 不属于这个故事: ${w.title} (${w.id}) — ${v.why}`);
+      }
+    }
+    const tally = { fits: 0, mismatch: 0, unsure: 0 } as Record<string, number>;
+    for (const r of out as Array<{ verdict: string }>) tally[r.verdict] = (tally[r.verdict] || 0) + 1;
+    return res.json({
+      ok: true, scope, scanned: out.length, tally, results: out,
+      note: "只报告, 没有改动任何封面或资产。退哪张由 Jing 定。",
+    });
+  } catch (e) {
+    return res.status(500).json({ ok: false, code: "COVER_AUDIT_FAILED", detail: (e as Error)?.message || "" });
   }
 });
 

@@ -2433,7 +2433,7 @@
     <script src="app.emotion-fx-panel.js?v=20260720-w1765-tune-tooltip-t"></script>
     <script src="app.subtitle-tune.js?v=20260618-w995"></script>
     <script src="app.subtitle-wave-editor.js?v=20260720-w1766-tune-hub"></script>
-    <script src="app.watch-ui.js?v=20261202-w2427b-stylecircle"></script>
+    <script src="app.watch-ui.js?v=20261203-w2443b-shell-chokepoint"></script>
     <script src="app.audio-diag.js?v=20260604-w630-cleanup"></script>
     <script src="app.watch-control-capsule.js?v=20261202-w2434-noreorderloop"></script>
     <!-- CSSOS_WAVE_561 20260531 — Jing — 底部信息互相礼让堆叠 + 多语言国旗胶囊. -->
@@ -2874,6 +2874,22 @@
                 try { if (document.fullscreenElement) document.exitFullscreen(); } catch (_e) {}
                 panel.classList.remove("is-cssmv-fullscreen", "mv-body-collapsed");
                 document.body.classList.remove("cssos-cinema-mode", "cssos-watch-theater", "cssos-watch-idle");
+                /* W2443 —— 先拍下【位置 + 队列】, 再拆。
+                 *
+                 * 为什么快照必须补在这里, 而不只是 stopWatchPanelPlaybackModule 里:
+                 *   拆这一对 canonical 元素的路【不止一条】。这个内联分支
+                 *   自己 pause + removeAttribute("src") + load(), 从头到尾
+                 *   不经过 stopWatchPanelPlaybackModule —— 我第一版只钩了后者,
+                 *   于是真浏览器里点关闭仍然是 72秒 → 0, 静态断言全绿、功能为零。
+                 *   (实测调用栈指到的就是下面这两行, 不是 app.panel-shell-actions.js。)
+                 *
+                 * 面板宪法第一条: Close = 折叠到 Dock, never destroy state。
+                 * 解码器照常释放(下面三步一个字没改), 但位置和队列得留着,
+                 * 重开时由 openWatchPanelShellModule 末尾的
+                 * restoreWatchPlaybackAfterReopenModule() 接回去。
+                 *
+                 * 顺序是硬要求: 拍在拆【之前】。拆完再拍只剩一张空快照。 */
+                try { globalThis.rememberWatchPlaybackForReopenModule && globalThis.rememberWatchPlaybackForReopenModule(); } catch (_e) {}
                 try {
                   var vv = document.getElementById("watch-video");
                   var aa = document.getElementById("watch-audio-preview");

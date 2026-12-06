@@ -9830,6 +9830,21 @@ function openWatchPanelShellModule(restoredLayout = false) {
     // Panel may not be mounted (page in early boot); the Watch open
     // path is the priority — don't let pipeline-panel surfacing fail it.
   }
+  /* W2443 —— 关/最小化时存下的【位置 + 队列】在这里接回去。
+   *
+   * 为什么钩在这个函数、而不是 openWatchPreviewShellModule(第一版挂错了):
+   *   Dock 的「▶ MV」→ handleDockAction("watch") → ensureWatchCentered()
+   *     → openWatchPanelShellModule()          ← 这里
+   *   搜索结果 / For You 卡 / 分享链接 / 队列翻页
+   *     → openWatchPreviewShellModule() → openPanel(watchPanel)
+   *     → openPanelBridge 对 watchPanel 也转进 openWatchPanelShellModule ← 同一处
+   *   即【所有】打开路径都必经这一个函数。第一版挂在 preview 那条上, 真浏览器里
+   *   点 Dock 重开 → src 仍是 null —— 静态断言全绿、功能为零。
+   *   只写一处, 也是宪法那条「同一个值两个地方写, 下一个人必定改错那一个」。
+   *
+   * 还原本身是一次性的(取完即把快照置 null)、且延后 350ms 再看「现在有没有源」:
+   * 若这条路径本来就是去放一首新的(preview 路径), 新源会先到, 还原自己放手。 */
+  restoreWatchPlaybackAfterReopenModule();
 }
 
 function openWatchPreviewShellModule({ fallbackTab = "mv", restoreAudio = false, center = false } = {}) {
@@ -9893,7 +9908,111 @@ function resumeWatchPanelPlayback() {
   }
 }
 
+/* CSSOS_WAVE_2443 20261203 —— 关/最小化 MV 面板不再销毁整场
+ *
+ * Jing 2026-12-03 拍板:「位置 + 队列都记下来」(仍然释放解码器, 省内存那部分不动)。
+ *
+ * ## 为什么非改不可(真浏览器里量到的, 不是读代码推出来的)
+ *
+ *   点一下 #watch-panel 的关闭钮 → 主音轨 src=null · 位置 72.4s → 0 ·
+ *   currentStructuredWatchQueue → null。整场没了。
+ *
+ * 而 app.panel-shell-actions.js 里【最小化(:121) 和关闭(:142) 调的是同一个
+ * stopWatchPanelPlaybackModule】—— 面板宪法第一条对这两个动作的定义是:
+ *   「— Minimize: 隐藏面板主体, 保留标题栏」
+ *   「× Close:    折叠到 Dock 图标 (never destroy state)」
+ * 最小化是最轻的动作, 却把位置/源/队列三样全销毁, 与 never destroy state 直接冲突。
+ *
+ * ## 为什么不是把 panel-shell-actions 改去调那条非破坏性的路
+ *
+ * 平台确实已有非破坏性的一对(pauseWatchPanelPlayback / resumeWatchPanelPlayback),
+ * 但 stopWatchPanelPlaybackModule 同时还做 clearWatchFrameLoopModule /
+ * stopWatchBackgroundWorkModule / dismissBlockingWatchOverlay —— 那几样是真该停的
+ * (后台帧循环与轮询继续跑 = CPU 和内存双亏)。直接换成 pause 会把它们一起丢掉。
+ * 所以整个 stop 原样保留, 只在它动手【之前】拍一张快照, 重开时按快照接回去。
+ *
+ * ## 用户干预优先(导演铁律) —— 这是本改动最容易写错的地方
+ *
+ * openWatchPreviewShellModule 的入口有一大把(搜索结果 / For You 卡 / 作品中心 /
+ * 分享链接 / 队列推进…)。在那里【无条件】还原, 会让「关掉面板再去点另一个作品」
+ * 变成「旧作品把新作品盖回去」—— 比原来那个 bug 更糟。
+ * 所以还原是延后的, 且只在【没有任何人上新源】时才动手; 有人上了就放手、丢掉快照。
+ *
+ * ## 与 W2441(崩溃后续播)不冲突
+ *
+ * 那一条走 sessionStorage, 只在【页面重载】时跑; 这一条是进程内变量, 页面重载时
+ * 必然是 null。两者不会同时 seek。
+ */
+let _watchReopenSnap = null;
+
+function rememberWatchPlaybackForReopenModule() {
+  try {
+    const aSrc = watchAudioPreview?.getAttribute("src") || "";
+    const vSrc = watchVideo?.getAttribute("src") || "";
+    if (!aSrc && !vSrc) return;                 // 没源可记 —— 别用空快照盖掉上一张
+    _watchReopenSnap = {
+      aSrc,
+      vSrc,
+      aTime: Number(watchAudioPreview?.currentTime) || 0,
+      vTime: Number(watchVideo?.currentTime) || 0,
+      /* 「刚才在放没在放」照 pauseWatchPanelPlayback 的既有判据写, 不另造一套 */
+      aWasPlaying: !!(watchAudioPreview && !watchAudioPreview.paused && !watchAudioPreview.ended),
+      vWasPlaying: !!(watchVideo && !watchVideo.paused && !watchVideo.ended),
+      queue: globalThis.currentStructuredWatchQueue || null,
+      at: Date.now(),
+    };
+  } catch (_e) {
+    _watchReopenSnap = null;
+  }
+}
+
+function restoreWatchPlaybackAfterReopenModule() {
+  const snap = _watchReopenSnap;
+  if (!snap) return;
+  _watchReopenSnap = null;                      // 一次性: 用过即弃, 不许二次还原
+
+  /* 延后再看一眼 —— 若这次重开是去看【另一个作品】, 那边会在同一轮把新源装上,
+   * 我们就该放手。350ms 是给那些入口装源留的余量。 */
+  setTimeout(() => {
+    try {
+      if (!watchPanel || watchPanel.classList.contains("hidden")) return;
+      const aNow = watchAudioPreview?.getAttribute("src") || "";
+      const vNow = watchVideo?.getAttribute("src") || "";
+      if (aNow || vNow) return;                 // 已经有人上了新源 → 用户干预优先, 放手
+
+      /* 队列: 只在当前为空时还原, 绝不盖掉一个已经在跑的队列 */
+      if (snap.queue && !globalThis.currentStructuredWatchQueue) {
+        globalThis.currentStructuredWatchQueue = snap.queue;
+      }
+
+      const seat = (el, src, t, wasPlaying) => {
+        if (!el || !src) return;
+        try {
+          el.setAttribute("src", src);
+          el.load?.();
+          /* currentTime 必须等元数据到位才写得进去 —— 立刻写会被静默丢掉。
+           * once 一次性监听, 别留一条每次 loadedmetadata 都 seek 的线。 */
+          const onMeta = () => {
+            try { if (t > 0 && isFinite(el.duration) && t < el.duration) el.currentTime = t; } catch (_e) {}
+            /* 一个字都不碰 muted —— canonical 对的静音状态只归 watch-ui 那一套
+             * (W406/W407)。这里是还原路径, 不是静音裁判。 */
+            if (wasPlaying) { try { el.play?.()?.catch?.(() => {}); } catch (_e) {} }
+          };
+          el.addEventListener("loadedmetadata", onMeta, { once: true });
+        } catch (_e) {}
+      };
+
+      if (watchAudioPreview && snap.aSrc) watchAudioPreview.style.display = "";
+      seat(watchAudioPreview, snap.aSrc, snap.aTime, snap.aWasPlaying);
+      seat(watchVideo, snap.vSrc, snap.vTime, snap.vWasPlaying);
+    } catch (_e) {}
+  }, 350);
+}
+
 function stopWatchPanelPlaybackModule() {
+  /* W2443 —— 必须在任何破坏性动作【之前】。往下三步就把 currentTime 清零、
+   * 把 src 摘掉、把队列设成 null, 到那时候再拍就只剩一张空快照。 */
+  rememberWatchPlaybackForReopenModule();
   if (watchPanel) {
     watchPanel.dataset.resumeVideoPlayback = "false";
     watchPanel.dataset.resumeAudioPlayback = "false";

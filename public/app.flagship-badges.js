@@ -70,8 +70,37 @@
       var id = card.getAttribute("data-work-id"); if (!id) return;
       var flag = DATA.flagship.has(id), epic = DATA.epic.has(id);
       if (!flag && !epic) return;
-      if (card.querySelector(":scope > [data-flagship-badge]")) return;   // 幂等
+      /* CSSOS_WAVE_2439 20261202 — 【守卫查的那一层, 必须和插入的那一层是同一层】。
+       *
+       * 原来是:
+       *   if (card.querySelector(":scope > [data-flagship-badge]")) return;  // 幂等
+       *   var host = card.querySelector(".work-cover") || card;
+       *   host.appendChild(b);
+       *
+       * 守卫只看 card 的【直接子】, 而徽章被 append 进 .work-cover(card 的子节点)——
+       * 徽章成了【孙节点】, 守卫永远找不到它。于是只要卡片有 .work-cover,
+       * 那句 `// 幂等` 从写下那天起就是假的: 每扫一遍就再加一个。
+       *
+       * 喂它的是 start() 里那个 document.body + subtree 的 MutationObserver(去抖 600ms)。
+       * 空闲页面几乎不触发; 但【一开播】进度条 / 火花 / 逐字字幕每秒产生上百条变更,
+       * 把去抖顶在地板上 → 每 600ms 全量重扫一次, 每次给每张旗舰卡再加一个。
+       * 这正是"观察器被别人喂着转"那个老形状(W2427 栽过一次)。
+       *
+       * 线上实测代价(2026-12-02 19:36): 单个播放页堆到 9,795 个徽章
+       * = DIV+SPAN 共 19,590 个节点 = 那一页 DOM(25,214)的 78%。
+       *
+       * 修法两件, 都只动这一处:
+       *   ① 先算 host, 再在 host 上按【同一层】查守卫;
+       *   ② 已堆起来的重复徽章, 扫到就清掉(保留第一个)—— 只改判据的话,
+       *      存量那 9,795 个会一直留在页面上, 页面不刷新就永远不会变好。
+       * 不动观察器范围、不动去抖、不动徽章样式。
+       */
       var host = card.querySelector(".work-cover") || card;
+      var dup = host.querySelectorAll(":scope > [data-flagship-badge]");
+      if (dup.length) {
+        for (var di = 1; di < dup.length; di++) dup[di].remove();   // 存量去重
+        return;                                                     // 幂等(这次是真的)
+      }
       try { if (getComputedStyle(host).position === "static") host.style.position = "relative"; } catch (_e) {}
       var b = document.createElement("div");
       b.className = "cssos-flagship-badge"; b.setAttribute("data-flagship-badge", "1");

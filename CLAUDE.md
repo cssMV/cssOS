@@ -119,10 +119,33 @@ Alt+0      微调归零
 快进一律走 `globalThis.cssosSeekBy()` —— 平台四轨分离、视频静音、声音在 `<audio>`,
 **只 seek 一个会音画分家**(旧的快进正是只动 video, 等于没按)。
 
-### Article 5 — Quick swipe up = close
+### Article 5 — ~~Quick swipe up = close~~ 【已作废 · W931】
 
-A fast upward fling on a panel body triggers **Close** (Article 1 × button).
-Velocity threshold: ≥ 400 px/s over ≤ 200 ms.
+🔴 **本条作废(2026-06-17)。上滑不再关闭面板。**
+
+Jing:「取消上滑关闭面板。」
+
+**为什么必须废而不是修:** 用户上滑的本意是【查看内容】(滚动 / 切歌 / 往下看),
+却被误触成关闭面板 —— 正在看的东西当场消失。这跟第 4 条被废的理由是同一个:
+**一个手势不能既是"看"又是"关"**, 而"看"是用户每分钟都在做的事, "关"是偶尔做一次的事。
+把偶发动作绑在高频手势上, 误触率就是 100% 里的大头。
+
+**上滑永远只是上滑。** 关闭走右上角 ✕; 收起走标题栏下滑(第 6 条)。
+
+**实现:** `app.panel-manager.js` 的 `_onTouchEnd` 里 `dy < 0 && !onTitlebar` 那一支
+直接 `return`(分支保留, 注释写明理由)。W731x 当年给 watch 面板开的豁免也随之并入 ——
+那个面板本来就不该被上滑关掉。
+
+**阈值本身没废, 第 6 条还在用它:** ≥ 400 px/s 且 ≤ 200 ms
+(`FLING_MIN_VELOCITY_PX_PER_S` / `FLING_MAX_DURATION_MS`), 另需
+`|dy| ≥ 40px` 且 `|dy| ≥ |dx| × 1.5`(必须明显是竖向)。
+
+**不要因为"宪法里写着"就把它加回来 —— 这一条已经被 Jing 明确取消。**
+2026-12-06 补这个标注, 是因为代码里早就废了、宪法正文还写着"上滑 = 关",
+下一个人(包括我)照正文就会把它"恢复"回来。第 4 条当年标了, 这一条漏了。
+
+(原文留档: A fast upward fling on a panel body triggers **Close** (Article 1 × button).
+Velocity threshold: ≥ 400 px/s over ≤ 200 ms.)
 
 ### Article 6 — Quick swipe down on titlebar = minimize
 

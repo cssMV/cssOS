@@ -49,16 +49,88 @@
   function ss(fn, d) { try { return fn(); } catch (_e) { return d; } }
   function num(k) { return Number(ss(function () { return localStorage.getItem(k); }, 0)) || 0; }
 
-  /* ── 自检 ──────────────────────────────────────────────────────────────────
-   * navigator.getAutoplayPolicy 是【权威】: Safari 17+ / Firefox 120+ 支持,
-   * 返回 allowed | allowed-muted | disallowed。Chrome 至今没有 ——
-   * 所以它不在时退回【数被拦次数】, 而不是假装知道。 */
+  /* ── 自检之一: 浏览器自己说 ────────────────────────────────────────────────
+   * navigator.getAutoplayPolicy 返回 allowed | allowed-muted | disallowed。
+   *
+   * ⚠ 实测更正(2026-12-06, Jing 机器 Safari 27.3 / AppleWebKit 605.1.15):
+   *   typeof navigator.getAutoplayPolicy === "undefined"
+   * 我原以为 Safari 17+ 支持 —— 【错了】。目前只有 Firefox 有。
+   * 也就是说在【最需要它的那个浏览器上这条路是空的】, 所以下面还有一个真探针。
+   * 这一条留着是因为 Firefox 上它确实给出权威答案, 零成本。 */
   function policy() {
     try {
       if (typeof navigator.getAutoplayPolicy === "function") {
         return String(navigator.getAutoplayPolicy("mediaelement"));
       }
     } catch (_e) {}
+    return "unknown";
+  }
+
+  /* ── 自检之二: 自己试一次 ──────────────────────────────────────────────────
+   * 合成一段 0.05 秒的合法静音 WAV(8kHz/8bit, 8-bit 静音 = 0x80), 无手势 play()。
+   * resolve = 这个页面现在可以无手势出声; NotAllowedError = 被策略拦住。
+   *
+   * 为什么要现场合成而不是写一个 data:URI 的 mp3: 实测那条路不可靠 ——
+   * 同一段 base64, muted 那次 NotSupportedError、audible 那次却 played,
+   * 因为片子本身解不出来, 测到的是解码失败, 不是策略。WAV 头简单、必然可解。
+   *
+   * volume=0 且内容本来就是静音 —— 探针自己绝不会发出任何声音。
+   *
+   * ⚠⚠ 【诚实标注: 只有一头验过】⚠⚠
+   *   · played(放行)      —— 2026-12-06 在 Jing 机器上连跑 4 次, 4/4 一致。✅
+   *   · NotAllowedError   —— 【没能验证】。那台机器当时已经把本站设成
+   *     Allow All Auto-Play, 而实测发现 per-site 的这个设置【压得过】
+   *     iframe 的 allow="autoplay 'none'"(照规范本该拦住, 实际仍然 played),
+   *     所以在不关掉 Jing 那个开关的前提下造不出"被拦"的上下文。
+   *   因此本探针【只被当作加分项】: 它说 NotAllowedError 才有用, 说 played 时
+   *   什么都不改变。退一万步, 即使它误报一次, 后果也只是一周里多弹一条提示 ——
+   *   而真正的闸是下面 canGuide() 里那个「累计 ≥2 次真实事故」。
+   *   (平台铁律:「先做对照实验别照假设发车」—— 做不出对照时, 就把做不出这件事写下来。) */
+  var PROBE_KEY = "probe";
+  var probeResult = null;              // null=还没测 | "played" | 错误名
+  function silentWavUrl() {
+    var sr = 8000, n = 400;            // 0.05s
+    var buf = new ArrayBuffer(44 + n), dv = new DataView(buf);
+    function w(o, s) { for (var i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); }
+    w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt ");
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr, true);
+    dv.setUint16(32, 1, true); dv.setUint16(34, 8, true);
+    w(36, "data"); dv.setUint32(40, n, true);
+    for (var i = 0; i < n; i++) dv.setUint8(44 + i, 128);   // 8-bit 静音
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  }
+  function probe() {
+    var url = "";
+    try {
+      url = silentWavUrl();
+      var a = new Audio(url);
+      a.muted = false; a.volume = 0;   // 要问的是【有声】能不能自动播
+      var p = a.play();
+      if (!p || typeof p.then !== "function") { probeResult = "unknown"; return; }
+      p.then(function () {
+        try { a.pause(); } catch (_e) {}
+        probeResult = "played";
+        try { URL.revokeObjectURL(url); } catch (_e) {}
+      }, function (err) {
+        probeResult = String((err && err.name) || "unknown");
+        try { URL.revokeObjectURL(url); } catch (_e) {}
+        /* 正面检出「被拦」—— 这正是探针唯一有用的那一支。 */
+        if (probeResult === "NotAllowedError") show("probe_" + PROBE_KEY);
+      });
+    } catch (_e) {
+      probeResult = "unknown";
+      try { if (url) URL.revokeObjectURL(url); } catch (_e2) {}
+    }
+  }
+
+  /* 两条自检合成一句话。只有【确证放行】才算 allowed —— 不知道就是不知道。 */
+  function verdict() {
+    var p = policy();
+    if (p === "allowed") return "allowed";
+    if (p === "disallowed") return "disallowed";
+    if (probeResult === "played") return "allowed";
+    if (probeResult === "NotAllowedError") return "disallowed";
     return "unknown";
   }
 
@@ -84,7 +156,11 @@
     if (isIOSLike()) return false;                       // ① iOS 没有这个设置
     if (ss(function () { return localStorage.getItem(K_DONE); }, null)) return false;  // ③
     if (Date.now() - num(K_SHOWN) < COOLDOWN_MS) return false;                         // ③
-    if (policy() === "allowed") return false;            // 已经开着了, 没什么可引导的
+    var v = verdict();
+    if (v === "allowed") return false;                   // 已经开着了, 没什么可引导的
+    /* 探针【正面检出】被拦时可以立刻说 —— 不必等用户先丢两次声音。
+     * 这是探针唯一的加分点; 它说 played / unknown 时什么都不改变(见上面的诚实标注)。 */
+    if (v === "disallowed" && probeResult === "NotAllowedError") return true;
     return num(K_COUNT) >= MIN_INCIDENTS;                // ②
   }
 
@@ -118,12 +194,17 @@
 
   globalThis.cssosAutoplayGuide = {
     policy: policy,
+    verdict: verdict,
+    /** 诊断: 立刻跑一次真探针(结果落在 state().探针 里) */
+    probeNow: probe,
     report: report,
     show: show,
     /** 诊断: 此刻的自检结果与各道闸的状态 */
     state: function () {
       return {
-        策略: policy(),
+        判定: verdict(),
+        浏览器自述: policy(),
+        探针: probeResult,
         被拦次数: num(K_COUNT),
         上次引导: num(K_SHOWN) || null,
         用户已知道: !!ss(function () { return localStorage.getItem(K_DONE); }, null),
@@ -140,11 +221,17 @@
   };
 
   /* ── 开机自检 ──────────────────────────────────────────────────────────────
-   * 浏览器明确说了 disallowed, 而且这台机器以前就被拦过 —— 不必等今晚再哑一次,
-   * 现在就告诉他。延迟是等 guided-toast 与 watch 层挂上(它们在本文件之后加载)。 */
+   * 不必等今晚再哑一次 —— 现在就问清楚。两条路各跑一次:
+   *   · 浏览器自述 disallowed(Firefox 走这条)→ 直接指路
+   *   · 真探针(Safari/Chrome 只有这条)→ 它在自己的 then/catch 里决定要不要指路
+   * 延迟 6 秒是等 guided-toast 挂上(它在本文件之后加载), 也避开冷启动最忙那一段。
+   *
+   * iOS 上【连探针都不跑】: 那边没有可指的路, 测出来也无处可用, 白耗一次解码。 */
   try {
     setTimeout(function () {
-      if (policy() === "disallowed") show("startup_selfcheck");
+      if (isIOSLike()) return;
+      if (policy() === "disallowed") { show("startup_selfcheck"); return; }
+      probe();
     }, 6000);
   } catch (_e) {}
 })();

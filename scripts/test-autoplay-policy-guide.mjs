@@ -51,9 +51,27 @@ ok(/COOLDOWN_MS\s*=\s*7\s*\*\s*24\s*\*\s*60\s*\*\s*60\s*\*\s*1000/.test(GUIDE),
    "一周最多提醒一次");
 ok(/guideDismissed|K_DONE/.test(GUIDE),
    "按过「知道了」就永不再提");
-for (const fn of ["policy", "report", "show", "state", "reset"]) {
+for (const fn of ["policy", "verdict", "probeNow", "report", "show", "state", "reset"]) {
   ok(new RegExp(`\\b${fn}\\s*:`).test(GUIDE), `暴露 cssosAutoplayGuide.${fn}()`);
 }
+
+console.log("\n── A2 · 真探针(getAutoplayPolicy 在 Safari 上不存在, 必须有第二条路) ──");
+ok(/function silentWavUrl/.test(GUIDE),
+   "探针现场合成合法 WAV(data:URI 的 mp3 实测解不出来, 测到的是解码失败不是策略)");
+ok(/setUint8\(44 \+ i, 128\)|setUint8\(44\+i,128\)/.test(GUIDE),
+   "8-bit 静音写的是 0x80, 探针自己不会出声");
+ok(/a\.muted\s*=\s*false/.test(GUIDE) && /a\.volume\s*=\s*0/.test(GUIDE),
+   "问的是【有声】能不能自动播, 且音量 0");
+ok(/revokeObjectURL/.test(GUIDE),
+   "Blob URL 用完就撤(别给内存再加一笔)");
+ok(/NotAllowedError/.test(GUIDE),
+   "只认 NotAllowedError 这个正面检出");
+ok(/isIOSLike\(\)\)\s*return;[\s\S]{0,300}probe\(\)/.test(GUIDE),
+   "iOS 连探针都不跑(那边没有可指的路)");
+ok(/只有一头验过|没能验证/.test(GUIDE),
+   "诚实标注: 探针「被拦」那一支【未验证】这件事写在代码里");
+ok(/Safari 17\+ 支持 —— 【错了】|typeof navigator\.getAutoplayPolicy === "undefined"/.test(GUIDE),
+   "把「我以为 Safari 支持 getAutoplayPolicy」这个错记在原地");
 
 console.log("\n── B · 轮子没被重造 ──");
 ok(/globalThis\.cssosGuidedToast/.test(GUIDE),

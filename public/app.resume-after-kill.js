@@ -303,6 +303,25 @@
                  paused: sndPaused, muted: sndMuted,
                  snd: sndEl ? (sndEl === a ? "audio" : "video") : null,
                  via: via, tries_used: 4 - triesLeft });
+
+          /* ── CSSOS_WAVE_2451 20261206 · 这一行判语不能只写进黑匣子 ──────────────
+           * 上面这个 silent 判定(W2441b 加的)是全平台【唯一】能确证「续播跑完了,
+           * 位置也对了, 但用户一个音都听不到」的地方 —— 而这正是 Jing 那句
+           * 「半首歌都播放不完」的后半截。它此前只落进 note(), 用户什么都看不到:
+           * 画面回来了、声音没回来, 他不在电脑前, 后面几小时全是静音。
+           *
+           * 2026-12-06 实测: Safari 的 per-site 自动播放开关一开, 同一次重载就能
+           * 续播【连进度都保住】。所以这不是没救, 是【用户不知道有个开关】。
+           * 交给 W2451 去决定要不要指路(它自己管 iOS 豁免 / 次数 / 冷却), 这里
+           * 只负责把「我撞墙了」这件事喊出去 —— 判定归判定, 呈现归呈现。 */
+          if (silent) {
+            try {
+              if (globalThis.cssosAutoplayGuide &&
+                  typeof globalThis.cssosAutoplayGuide.report === "function") {
+                globalThis.cssosAutoplayGuide.report("resume_after_kill_silent");
+              }
+            } catch (_e) {}
+          }
         } catch (_e) {}
       }, 700);
     } catch (e) {

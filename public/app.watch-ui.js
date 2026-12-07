@@ -11696,6 +11696,16 @@ function promptManualWatchPlaybackModule(message) {
   safeSetWatchSubtitleModule(message);
   try {
     if (document.getElementById("cssos-tap-to-play-overlay")) return;
+    /* CSSOS_WAVE_2451 20261206 —— 每弹一次「Tap for sound」= 用户又一次失去了声音。
+     * 放在上面那道「已有蒙层就返回」【之后】, 所以同一次事故只计一次。
+     * W2451 自己管要不要指路(iOS 豁免 / 第二次才算 / 一周一次), 这里只报事实。
+     * 它治【下一次】, 下面这条胶囊治【这一次】—— 两件事, 别合并。 */
+    try {
+      if (globalThis.cssosAutoplayGuide &&
+          typeof globalThis.cssosAutoplayGuide.report === "function") {
+        globalThis.cssosAutoplayGuide.report("tap_for_sound");
+      }
+    } catch (_e) {}
     const host =
       document.getElementById("watch-screen") ||
       document.getElementById("watch-stage") ||

@@ -125,7 +125,7 @@
         }
       })();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261206-w2450-nomixedunit" />
+    <link rel="stylesheet" href="style.css?v=20261208-w2454-cssmvgone" />
     <!-- CSSOS_WAVE_588 线4 — 极简未来感视觉内核: 设计令牌 + 复用表面/对话框/空态。 -->
     <link rel="stylesheet" href="app.core-ui.css?v=20260602-w588r-core" />
     <!-- CSSOS_WAVE_714 — 真凶: style.watch.css(承载全部字幕/卡拉OK/情绪爆样式, 38 条 .watch-karaoke-word
@@ -735,17 +735,27 @@
         <div class="resize-handle"></div>
       </section>
 
-      <section class="panel flow hidden" id="cssmv-panel">
-        <div class="panel-bar">
-          <div class="panel-icon">🎬</div>
-          <div class="panel-title" data-i18n="panel.cssmv">CSS MV</div>
-          <div class="panel-actions cssmv-pill-bar">
-            <button class="icon-btn" aria-label="settings">⚙</button>
-            <button class="icon-btn" aria-label="minimize">—</button>
-            <button class="icon-btn" aria-label="maximize">⤢</button>
-            <button class="icon-btn" aria-label="close">×</button>
-          </div>
-        </div>
+      <!-- CSSOS_WAVE_2454 20261208 — Jing:「正在播放媒体, 这个怎么删都删不掉的
+           CSS MV 面板为什么跳出来?请彻底删掉。」
+
+           【为什么它删不掉】W486(20260529)删的只是那颗 🎬 dock 胶囊, 当时的注释
+           白纸黑字写着「cssmv-panel 与其 handler 保留」。于是窗口壳一直在, 只是
+           没有入口 —— 直到 app.lang-flag-pills.js 的 makeOwnMv() 拿 id 直接开它,
+           还用 raiseAboveMedia() 强行摘 .hidden + 内联 display/z-index 把它顶到
+           媒体之上(W1883 那段 hack)。所以它是【被人按 id 叫出来的】, 不是没删干净。
+
+           【这次照平台既有做法, 不是另造】W2209/W2210 删三个老引擎面板时定下的:
+           删【窗口壳与一切打开入口】, 数据面原样留在 hidden 容器里 ——
+           那些 #mv-digest-* / #mv-governance-* / #mv-trust-* / #mv-stats 是交付
+           仪表盘真在读写的东西, 删了不报错, 只会静默改行为。
+           所以这里: 标题栏(🎬 CSS MV + ⚙—⤢×)与 resize-handle 删掉, section 降级
+           成 hidden 的 div, 下面整段 panel-body 一个字没动。
+           id 保留 —— app.js:19 / app.dom-globals.js:35 等处 getElementById 它。
+
+           另有一道兜底: style.css 末尾 #cssmv-panel{display:none!important},
+           这样就算还有我没找到的入口把它"打开", 屏幕上也不会再出现。
+           交付仪表盘仍可经 Reports / Delivery Ops 进入(与 W486 当年说的一致)。 -->
+      <div class="hidden" id="cssmv-panel" hidden>
         <div class="panel-body">
           <div class="panel-label" data-i18n="label.autoWatch">Auto Watch Pipeline</div>
           <section class="mv-digest-pulse" id="mv-digest-pulse">
@@ -928,8 +938,7 @@
           <div class="camera-board" id="camera-board"></div>
           <div class="scene-list" id="scene-list"></div>
         </div>
-        <div class="resize-handle"></div>
-      </section>
+      </div>
 
       <section class="panel flow hidden" id="delivery-reports-panel">
         <div class="panel-bar">
@@ -2438,7 +2447,7 @@
     <script src="app.watch-control-capsule.js?v=20261202-w2434-noreorderloop"></script>
     <!-- CSSOS_WAVE_561 20260531 — Jing — 底部信息互相礼让堆叠 + 多语言国旗胶囊. -->
     <script src="app.watch-bottom-stack.js?v=20261202-w2427b-memo"></script>
-    <script src="app.lang-flag-pills.js?v=20261202-w2434-narrowtrigger"></script>
+    <script src="app.lang-flag-pills.js?v=20261208-w2454-cssmvgone"></script>
     <!-- CSSOS_WAVE_1880 — 多画面胶囊(幻灯/混合视频/真视频), 必须在 lang-flag-pills 之后 -->
     <script src="app.watch-visual-pills.js?v=20260912-w2087-cover0"></script>
     <!-- CSSOS_WAVE_581 20260531 — Jing — 给现有作品加语言的弹窗(选语言→报价→提交). -->

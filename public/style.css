@@ -14213,3 +14213,14 @@ body.cssos-bg-occluded #logo-panel {
   /* 只摘滤镜, 不隐藏整个主界面 —— 它里面有魔镜视频等活物, 隐藏的副作用面太大。 */
   filter: none !important;
 }
+
+
+/* CSSOS_WAVE_2454 20261208 — Jing「这个怎么删都删不掉的 CSS MV 面板…请彻底删掉」。
+ * index.html 里它已经从 <section class="panel flow"> 降级成 hidden 的 <div>,
+ * 标题栏也删了。这一条是【兜底】: makeOwnMv() 当年用 raiseAboveMedia() 强行
+ * 摘 .hidden 并内联 display:flex / visibility / opacity 把它顶到媒体之上 ——
+ * 内联样式压得过普通规则, 压不过 !important。所以就算还有我没找到的入口再去
+ * "打开"它, 屏幕上也不会再出现。
+ * 数据面(#mv-digest-* / #mv-governance-* / #mv-trust-* / #mv-stats …)全在这个
+ * 容器里原样活着, 交付仪表盘照常读写 —— 隐藏的是容器, 不是数据。 */
+#cssmv-panel { display: none !important; }

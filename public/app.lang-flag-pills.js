@@ -898,16 +898,29 @@
       if (tries > 0) setTimeout(function () { raiseAboveMedia(sel, tries - 1); }, 120);
       return false;
     };
+    /* CSSOS_WAVE_2454 20261208 — Jing:「这个怎么删都删不掉的 CSS MV 面板为什么跳出来?
+     * 请彻底删掉。」这里就是把它叫出来的那条路。
+     *
+     * 【上面 W678k 那段注释有一句是错的, 别再照着它改】
+     *   「invokeUniversalCreationEntry 全站从未定义 → 旧主路径恒为空操作」
+     * 这句【今天已经不成立】: 它定义在 app.watch-surface-bridges.js:17, 实现是
+     * app.watch-ui.js:10339 的 invokeUniversalCreationEntryModule, 另有四个调用方
+     * (app.create-cta.js · app.up-next-strip.js · app.market-commerce.js ·
+     *  app.advanced-panel-settings-render.js)一直在用它。
+     * 当年它可能真的不存在, 后来补上了, 而这段代码没跟着回来 —— 于是「临时兜底」
+     * 变成了唯一路径, 用户点「再添加一个版本」就被送进一个早该不存在的面板。
+     *
+     * 现在: 走平台真正的万能创作入口。#cssmv-panel 一个字都不再碰。
+     * raiseAboveMedia 保留 —— 下面 AI 助理那一支还在用它(W679c: MV 面板内打开的
+     * 东西必须高于媒体, 否则被影院媒体框盖住 = 看着没反应)。 */
     var makeOwnMv = function () {
       try {
-        if (typeof globalThis.openMvPipelinePanel === "function") {
-          globalThis.openMvPipelinePanel({ focus: true, forceNew: true });
-          raiseAboveMedia("#cssmv-panel", 25); // 懒加载完成前重试 ~3s
+        if (typeof globalThis.invokeUniversalCreationEntry === "function") {
+          globalThis.invokeUniversalCreationEntry({ origin: "capsule-add", forceNew: true });
           return;
         }
       } catch (_e) {}
       try { var fab = document.getElementById("cssos-agent-fab"); if (fab) { fab.click(); raiseAboveMedia("#cssos-agent-panel", 15); return; } } catch (_e) {}
-      try { if (typeof globalThis.cssosLoadPanel === "function") globalThis.cssosLoadPanel("mv-pipeline").then(function () { raiseAboveMedia("#cssmv-panel", 25); }); } catch (_e) {}
     };
     /* CSSOS_WAVE_2088 20260912 — Jing:「多语言胶囊/多声线胶囊/多画面胶囊, 必须统一。
      * 点开每一个多X胶囊, 必须显示该类的多个版本, 从原始版本开始, 用户可以添加多个;

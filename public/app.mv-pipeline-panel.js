@@ -400,6 +400,35 @@
     // required). Reads through globalThis.__cssosWatchTakeSwitcher so
     // the click handlers stay correct even after the music handler
     // swaps in its closure-bound switcher.
+    /* CSSOS_WAVE_2453 20261208 — Jing「右上角的两个 take 切换，早就删掉了，为什么还回来?
+     * 我们已经整合到多 Take 胶囊和多语言胶囊里了不是吗?而且这些多胶囊是真的多，
+     * 而不是两个而已。」
+     *
+     * 【为什么它一直回来 —— 前两轮的修复都是对的, 只是被同一个文件盖掉了】
+     *
+     *   W437 (app.mv-language-pill.js:88) suppressLegacyTakeToggle() 的注释写着
+     *        "Also prevent the injector from re-creating it", 做法是调
+     *        __cssosInjectTakeToggle({altAudioUrl:null})。那句注释是假的 ——
+     *        注入器收到 null 只是【删一次】, 不留任何标记。另外三个调用方
+     *        (app.watch-ui.js:5308 · app.market-commerce.js:1168 · 本文件 :539)
+     *        下次带真 URL 再调, 它就原样长回来。
+     *
+     *   W439 (本文件 :408) 做对了 —— 把注入器整个换成纯移除器, 注释是
+     *        Jing「删掉右上角的胶囊切换歌」。但本文件 :6473 【又把同一个全局
+     *        重新定义成会创建的版本】, 后赋值的赢 → W439 变成死代码。
+     *
+     *   还有本文件 :6241 一处【绕开注入器直接 createElement】, 连注入器都不经过。
+     *
+     * 所以真相不是"没删干净", 是删完之后有四条路把它种回去。这次把两个创建点
+     * 都改成只移除、不创建 —— 它们是全平台仅有的两处。
+     *
+     * 【为什么是删而不是修】两颗按钮装不下这个平台。多语言胶囊 2+ 语言、多声线
+     * 胶囊 2+ 声线、多画面胶囊 2+ 画面(幻灯片/混合视频/真视频)、多 Take 胶囊
+     * 2+ take —— ♪N 本来就无上限(W2116)。一个写死 ♪1/♪2 的切换器从定义上就
+     * 表达不了它, 而且它钉在 top:12px right:12px, 正压着影院态的退出键(W437 原话)。
+     *
+     * switchToTake / cycleLoopMode / __cssosWatchTakeSwitcher 一律保留 —— 键盘
+     * (Shift+←/→)和胶囊条还在用它们。删的只是这颗右上角的按钮。 */
     // CSSOS_WAVE_439 20260525 — Jing: 「删掉右上角的胶囊切换歌」
     // The ♪1/♪2 take toggle is retired. Takes are now surfaced through the
     // unified language pill ([母语1][母语2][EN1][EN2]…) in the bottom-right.
@@ -6234,10 +6263,16 @@
           }
         }
       } catch (_primeErr) { /* prime best-effort */ }
-      // Inject / refresh the Take 1 / Take 2 toggle in the Watch panel.
+      // 创建点 1/2 —— 见本文件顶部 W2453 说明。另一处在下面的
+      // globalThis.__cssosInjectTakeToggle 里, 改这里必须一起改那里。
       try {
         const watchScreen = document.querySelector(".watch-frame .watch-screen") || document.getElementById("watch-panel");
-        if (watchScreen && state.altAudioUrl) {
+        /* W2453 — 右上角 ♪1/♪2 切换器已撤。只清理残留, 永不创建。 */
+        {
+          const _stale2453 = document.getElementById("watch-take-toggle");
+          if (_stale2453 && _stale2453.parentNode) _stale2453.parentNode.removeChild(_stale2453);
+        }
+        if (false && watchScreen && state.altAudioUrl) {
           let toggle = document.getElementById("watch-take-toggle");
           if (!toggle) {
             toggle = document.createElement("div");
@@ -6471,6 +6506,17 @@
       // switchToTake / cycleLoopMode closures.
       try {
         globalThis.__cssosInjectTakeToggle = function(opts) {
+          /* 创建点 2/2 —— 见本文件顶部 W2453 说明。
+           * 这一行原本把 :408 W439 写好的【纯移除器】重新定义成会创建的版本,
+           * 后赋值的赢 → W439 当场变成死代码, 右上角那颗按钮于是一直回来。
+           * 现在无条件只移除、不创建, 与 :408 行为一致。
+           * 函数本身保留(四个调用方还在调它), 只是它现在只会清理。 */
+          {
+            const _stale2453 = document.getElementById("watch-take-toggle");
+            if (_stale2453 && _stale2453.parentNode) _stale2453.parentNode.removeChild(_stale2453);
+          }
+          return;
+          /* eslint-disable no-unreachable */
           const altUrl = String(opts?.altAudioUrl || "").trim();
           const watchScreen =
             document.querySelector(".watch-frame .watch-screen") ||

@@ -86,10 +86,33 @@ ok(/\/\^\[\\s\\x00\]\+\//.test(PANEL),
    "那个正则改用 \\x00 转义, 行为不变");
 
 console.log("\n── D · 两个 ?v= 都 bump 了 ──");
-ok(/app\.mv-pipeline-panel\.js\?v=20261208-w2452/.test(MANIFEST),
+ok(/app\.mv-pipeline-panel\.js\?v=20261208-w245\d/.test(MANIFEST),
    "manifest 里面板的 ?v= 已 bump");
-ok(/app\.panel-manifest\.js\?v=20261208-w2452/.test(HTML),
+ok(/app\.panel-manifest\.js\?v=20261208-w245\d/.test(HTML),
    "index.html 里 manifest 自己的 ?v= 也已 bump(漏这个等于没 bump)");
+
+console.log("\n── E · W2453 右上角 ♪1/♪2 切换器: 两个创建点都堵死 ──");
+/* 这颗按钮被"删"过两轮都活了过来, 所以断言必须盯【创建点】, 不是盯"有没有删除代码"。
+ * 全平台只有这两处会 createElement 它, 两处都在 app.mv-pipeline-panel.js 里。 */
+{
+  const creates = [...PANEL.matchAll(/toggle\.id = "watch-take-toggle";/g)].map((m) => m.index);
+  ok(creates.length === 2, `createElement 它的地方仍是 2 处(实际 ${creates.length} 处) —— 多了就是又冒出新的复活点`);
+
+  const gate1 = PANEL.indexOf("if (false && watchScreen && state.altAudioUrl)");
+  ok(gate1 > -1 && creates[0] > gate1,
+     "创建点 1(内联)被 if (false) 闸在前面");
+
+  const injector = PANEL.indexOf("globalThis.__cssosInjectTakeToggle = function(opts)");
+  const gate2 = PANEL.indexOf("/* eslint-disable no-unreachable */", injector);
+  ok(injector > -1 && gate2 > injector && creates[1] > gate2,
+     "创建点 2(注入器重定义)被 return 闸在前面 —— 它原本把 :408 W439 的纯移除器盖掉了");
+
+  ok(/CSSOS_WAVE_439[\s\S]{0,400}?__cssosInjectTakeToggle = function\(\)\s*\{[\s\S]{0,200}?removeChild/.test(PANEL),
+     ":408 W439 的纯移除器原样还在(这次没碰它, 只是让它不再被盖掉)");
+
+  ok(/function switchToTake|__cssosWatchTakeSwitcher/.test(PANEL),
+     "switchToTake / __cssosWatchTakeSwitcher 保留(键盘 Shift+←/→ 与胶囊条还在用)");
+}
 
 console.log(`\n${fail === 0 ? "✅" : "❌"}  ${pass} 绿 / ${fail} 红`);
 if (CAL) {

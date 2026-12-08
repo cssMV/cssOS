@@ -10426,6 +10426,19 @@
     renderStages(lastPcts);
   }
 
+  /* CSSOS_WAVE_2457 20261208 — 【警告：本函数在线上从来没注入过】
+   * 下一行的 id 守卫认的 "cssos-cinema-style" 已经被
+   * `app.watch-ui.js` (STYLE_ID 同名, 约 7599 行) 占了 —— 而它是 eager 加载,
+   * 本文件是按需懒加载。所以等本模块跑到这里时 id 已存在,
+   * 这 10KB 影院 CSS 全部被 early-return 掉。线上实测过:
+   *   #cssos-cinema-style 只有 5206 字符, 内置 .cinema-hero-progress 规则 0 条;
+   *   .cinema-hero-block 的 computed padding = 0, max-width = none。
+   * → 生成界面的胶囊/进度条实际只由 `style.mv-pipeline.css` +
+   *   胶囊宫法 `#cssos-pill-bar-constitution` 管着。
+   * 【要改生成界面的样式, 改 style.mv-pipeline.css, 不要改下面这堆字符串】
+   * —— 改了屏幕上纹丝不动(W1983 那整晩就是这么消耗掉的)。
+   * 换 id 能让它生效, 但会让 10KB 样式突然全部上纳 —— 影响面大,
+   * 已报 Jing, 未经他同意不动。 */
   function ensureCinemaStyles() {
     if (document.getElementById("cssos-cinema-style")) return;
     const s = document.createElement("style");
@@ -10502,24 +10515,7 @@
        * Live pipeline progress block: per-stage chips + thin rainbow bar
        * + overall percent. Mounted inside .cinema-hero-block. */
       '.cinema-hero-status-line { margin-top:28px; font:600 13px/1.4 ui-monospace,monospace; color:rgba(218,255,238,.85); letter-spacing:.04em; text-align:center; }' +
-      /* CSSOS_WAVE_2456 20261208 — Jing「5 胶囊竖屏只显示 3 个半, 左边距离边缘太远,
-       * 导致右边胶囊轨道被截断」。
-       * 根因(已实测, 不是猜): 这条原来写 width:min(680px,94vw), 而父容器
-       * .cinema-hero-block 是 max-width:min(900px,92vw) + padding:0 24px。在全局
-       * `* { box-sizing:border-box }` (style.css:68) 下, 父的内容宽只有
-       * 92vw-48px, 子元素 94vw 比它还宽 → auto 边距Left/Right 全归零,
-       * 整条轨道向右溢出 (24 - 0.02×视口宽) px。390px 屏 = 溢 16.2px,
-       * 正好把最后那个半胶囊切掉 —— Jing 看到的「3 个半」就是这个。
-       * 修法分两层: 基础规则永不超过父容器(width:100%),
-       * 全屏影院层再用 left:50%+translateX 跳出父的 24px 内边距, 贴到边缘 8px。
-       * 8px 不是我拍的 —— 它是 W2378 从 Jing 自己那张 iPhone 截图量出来的
-       * 平台贴边常数(Home 指示条离底边 18px@924 → 7.6pt → 8)。
-       * 实测 390px 竖屏: 修前 left=39.6 right=406.2 (溢出, 4/5 可见);
-       *            修后 left=8.0 right=382.0 两边各 8px, 5/5 全部可见。 */
-      '.cinema-hero-progress { margin:14px auto 0; max-width:680px; width:100%; display:flex; flex-direction:column; align-items:stretch; gap:8px; }' +
-      '#cssos-cinema-stage .cinema-hero-progress { --cssos-gen-edge:max(8px, env(safe-area-inset-left, 0px)); width:min(680px, calc(100vw - var(--cssos-gen-edge) * 2)); max-width:none; margin-inline:0; position:relative; left:50%; transform:translateX(-50%); }' +
-      /* 窄屏: 五格等宽后每格只有 ~74px, 默认 13px 内边距会把文字挤掉。 */
-      '@media (max-width:520px){ #cssos-cinema-stage .cinema-hero-progress-chip { padding:0 4px; gap:3px; font-size:10px; letter-spacing:-0.01em; } }' +
+      '.cinema-hero-progress { margin:14px auto 0; max-width:680px; width:min(680px,94vw); display:flex; flex-direction:column; align-items:stretch; gap:8px; }' +
       /* CSSOS_MV_DAG_WAVE_2_7B 20260507 — Jing
        * Chip polish: pending=neutral gray (was faint green), labels never
        * overflow (min-width:max-content + flex:0 0 auto), container

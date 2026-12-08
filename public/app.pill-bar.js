@@ -102,6 +102,21 @@
       "}",
 
       /* equal-width mode: all chips share space equally (progress strips) */
+      /* CSSOS_WAVE_2457 20261208 — Jing「5 胶囊竖屏只显示 3 个半」。
+       * 下面那一条 flex:1 1 0 在这个容器上【一直是空转】——
+       * 容器是 display:grid !important(见本文件开头 [data-pill-bar]),
+       * grid 子项根本不读 flex。真正定宽的是容器的
+       * grid-auto-columns: minmax(max-content,1fr) —— max-content 就是地板,
+       * 格子永远不能比文字窄, 于是 5 格加起来 531px 装进 375px 的轨,
+       * 被 overflow 切成【三个半】。实测(iPhone 375px 宽):
+       *   修前 列宽 115.9/92.5/93.7/92.5/136.8  scrollWidth=531  可见 3/5
+       *   修后 列宽 71.4×5 全等宽        scrollWidth=357  可见 5/5
+       * 只影响显式带 data-pill-equal 的轨(全平台共 3 条: MV 面板进度条、
+       * 影院生成进度条、#login-list), 三条本来就都要等宽 ——
+       * 这是让 data-pill-equal 真的做到它在宫法里被定义的事, 不是新语义。 */
+      "[data-pill-bar][data-pill-equal]{",
+        "grid-auto-columns:minmax(0,1fr) !important;",
+      "}",
       "[data-pill-bar][data-pill-equal]>[data-pill-key]{",
         "flex:1 1 0 !important;min-width:0 !important;",
       "}",

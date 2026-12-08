@@ -1106,3 +1106,35 @@ html[data-theme="light"] #mv-pipeline-panel .mvp-tier-pill:not(.active) .pr {
 /* 深色主题: 未选中胶囊也从 .78 提到 .88, 图标+价格更实。 */
 #mv-pipeline-panel .mvp-tier-pill:not(.active) { color: rgba(255, 255, 255, 0.88); }
 #mv-pipeline-panel .mvp-tier-pill .pr { opacity: 0.85; }
+
+/* CSSOS_WAVE_2457 20261208 — Jing「应该让胶囊轨道左右距离边缘近一点」。
+ * 贴边 8px = W2378 从 Jing 自己那张 iPhone 截图量出来的平台常数
+ * (Home 指示条离底边 18px@924 → 7.6pt → 8), 不是新拍的数。
+ *
+ * 两个坐坑已经踩过, 别再踩:
+ * 1) 选择器必须带 [data-pill-bar][data-pill-compact] —— 胶囊宫法那边是
+ *    `[data-pill-bar][data-pill-compact]{margin:0 !important}` = (0,2,0);
+ *    单写 `.cinema-hero-progress-stages` 是 (0,1,0), 输给它 → 轨道仍贴左边 0px,
+ *    16px 全跑到右边(实测 edgeL=0 edgeR=16)。带上两个属性后是 (0,3,0), 赢。
+ * 2) 轨道本身的切断不是边距造成的, 是 grid 列宽 —— 见 app.pill-bar.js
+ *    的 W2457 注释。光改这里不改那里, 5 格仍然装不进。
+ *
+ * 实测(线上 cssstudio.app, 375px 竖屏): edgeL=8.0 edgeR=8.0, 进度条 8.0/8.0 对齐,
+ * 5 个胶囊全部可见。 */
+.cinema-hero-progress-stages[data-pill-bar][data-pill-compact],
+.cinema-hero-progress-bar {
+  width: calc(100% - 16px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* 窄屏: 五格等宽后每格只剩 ~71px, 而胶囊宫法的 凸嵌凹 还要吃掉
+ * 36px 内边距(padding-left:36px, 冻结几何, 不动)。所以文字必须让步。 */
+@media (max-width: 520px) {
+  .cinema-hero-progress-stages > .cinema-hero-progress-chip {
+    padding: 0 2px !important;
+    gap: 2px !important;
+    font-size: 9.5px !important;
+    letter-spacing: -0.03em !important;
+  }
+}

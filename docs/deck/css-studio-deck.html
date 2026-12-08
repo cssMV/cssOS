@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSS Studio — Deck</title>
+<style>
+  /* ── CSS Studio deck · 1920×1080 · 平台品牌绿 #00F5A0 / 青 #0BF7FF ──
+     打印: Chrome --headless --print-to-pdf  (见 docs/deck/build.sh) */
+  @page { size: 1920px 1080px; margin: 0; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { background:#040706; }
+  body {
+    font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .s {
+    position: relative;
+    width: 1920px; height: 1080px;
+    padding: 104px 128px 168px;
+    background: radial-gradient(130% 100% at 8% 0%, #0b1613 0%, #040706 58%);
+    color: #EAF6F1;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+  }
+  .s:last-child { page-break-after: auto; break-after: auto; }
+
+  /* 顶部那道细绿线 = 平台签名色 */
+  .s::before {
+    content:""; position:absolute; left:0; top:0; height:4px; width:100%;
+    background: linear-gradient(90deg,#00F5A0 0%, #0BF7FF 48%, rgba(11,247,255,0) 100%);
+  }
+  .num {
+    position:absolute; right:128px; bottom:72px;
+    font-size:22px; letter-spacing:.22em; color:rgba(234,246,241,.26);
+  }
+  .brand {
+    position:absolute; left:128px; bottom:72px;
+    font-size:22px; letter-spacing:.24em; color:rgba(234,246,241,.30);
+    text-transform:uppercase;
+  }
+  .kicker {
+    font-size:26px; letter-spacing:.30em; text-transform:uppercase;
+    color:#00F5A0; margin-bottom:38px; font-weight:600;
+  }
+  h1 { font-size:132px; line-height:1.02; letter-spacing:-.025em; font-weight:700; }
+  h2 { font-size:82px;  line-height:1.08; letter-spacing:-.02em;  font-weight:700; }
+  h3 { font-size:46px;  line-height:1.2;  font-weight:600; }
+  .lede { font-size:40px; line-height:1.48; color:rgba(234,246,241,.80); max-width:1360px; margin-top:44px; }
+  .sub  { font-size:32px; line-height:1.5;  color:rgba(234,246,241,.62); max-width:1300px; margin-top:30px; }
+  .grow { flex:1; }
+  em.g  { color:#00F5A0; font-style:normal; }
+  em.c  { color:#0BF7FF; font-style:normal; }
+
+  /* 三栏 / 两栏 */
+  .cols { display:grid; gap:40px; margin-top:64px; }
+  .c2 { grid-template-columns:1fr 1fr; }
+  .c3 { grid-template-columns:repeat(3,1fr); }
+  .c4 { grid-template-columns:repeat(4,1fr); }
+  .card {
+    border:1px solid rgba(0,245,160,.26);
+    border-radius:22px; padding:38px 36px;
+    background:rgba(0,245,160,.045);
+  }
+  .card h3 { color:#EAF6F1; margin-bottom:16px; }
+  .card p  { font-size:27px; line-height:1.46; color:rgba(234,246,241,.70); }
+  .card.dim { border-color:rgba(234,246,241,.14); background:rgba(234,246,241,.035); }
+  .card.dim h3 { color:rgba(234,246,241,.66); }
+
+  /* 数字块 */
+  .stat { }
+  .stat .v { font-size:92px; font-weight:700; letter-spacing:-.03em; color:#00F5A0; line-height:1; }
+  .stat .v.c { color:#0BF7FF; }
+  .stat .v.w { color:#EAF6F1; }
+  .stat .k { font-size:25px; line-height:1.38; color:rgba(234,246,241,.62); margin-top:18px; }
+
+  /* 表 */
+  table { width:100%; border-collapse:collapse; margin-top:56px; font-size:29px; }
+  th, td { text-align:left; padding:24px 22px; border-bottom:1px solid rgba(234,246,241,.12); }
+  th { font-size:23px; letter-spacing:.14em; text-transform:uppercase; color:rgba(234,246,241,.48); font-weight:600; }
+  td.us { color:#00F5A0; font-weight:600; }
+  tbody tr:last-child td { border-bottom:0; }
+
+  ul.bul { margin-top:52px; list-style:none; }
+  ul.bul li {
+    font-size:36px; line-height:1.42; color:rgba(234,246,241,.82);
+    padding-left:52px; margin-bottom:30px; position:relative;
+  }
+  ul.bul li::before {
+    content:""; position:absolute; left:0; top:20px;
+    width:20px; height:20px; border-radius:50%;
+    background:#00F5A0; box-shadow:0 0 18px rgba(0,245,160,.55);
+  }
+  .note { font-size:24px; color:rgba(234,246,241,.44); margin-top:auto; padding-top:40px; line-height:1.5; }
+
+  /* 阶梯 */
+  .ladder { display:flex; gap:18px; margin-top:76px; align-items:flex-end; }
+  .rung {
+    flex:1; border-radius:18px 18px 0 0;
+    border:1px solid rgba(0,245,160,.3); border-bottom:0;
+    background:linear-gradient(180deg, rgba(0,245,160,.16), rgba(0,245,160,.03));
+    padding:30px 22px; text-align:center;
+  }
+  .rung .t { font-size:30px; font-weight:600; }
+  .rung .d { font-size:21px; color:rgba(234,246,241,.56); margin-top:12px; line-height:1.34; }
+</style>
+</head>
+<body>
+
+<!-- 1 · HOOK -->
+<section class="s" id="s01">
+  <div class="kicker">CSS Studio</div>
+  <h1>Open it,<br>and a film plays.<br><em class="g">With sound.</em></h1>
+  <p class="lede">No prompt box. No download. No setup. The app opens straight into
+  a finished, full-screen music video — and you create your own from inside that same screen.</p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">01</div>
+</section>
+
+<!-- 2 · PROBLEM -->
+<section class="s" id="s02">
+  <div class="kicker">The problem</div>
+  <h2>AI media is split in half.<br>Nobody owns the <em class="g">whole experience</em>.</h2>
+  <div class="cols c3">
+    <div class="card dim"><h3>Suno · Udio</h3><p>Music. No picture. You get an audio file.</p></div>
+    <div class="card dim"><h3>Sora · Kling · Runway</h3><p>Video. No song, no voice. You get a silent clip.</p></div>
+    <div class="card"><h3>CSS Studio</h3><p>The finished work — <em class="g">and the place to watch it.</em></p></div>
+  </div>
+  <p class="sub">Every competitor hands the user a <em class="c">file</em>. A file is not an experience.
+  The consumption layer for AI cinema is empty, and that is where durable consumer value lives.</p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">02</div>
+</section>
+
+<!-- 3 · INSIGHT -->
+<section class="s" id="s03">
+  <div class="kicker">The insight · our moat</div>
+  <h2>Never burn the layers together.</h2>
+  <p class="lede">Lyrics, music, visuals and subtitles are stored as
+  <em class="g">four independent, content-addressed tracks</em> — never flattened into one file.</p>
+  <div class="cols c4">
+    <div class="card"><h3>Lyrics</h3><p>30 languages live</p></div>
+    <div class="card"><h3>Music</h3><p>Multiple voices per work</p></div>
+    <div class="card"><h3>Visuals</h3><p>Stills · slides · real video</p></div>
+    <div class="card"><h3>Subtitles</h3><p>Per-character timing, per version</p></div>
+  </div>
+  <p class="sub">So one work carries many language, voice and visual capsules <em class="c">at the same
+  time</em> — hear it in Japanese, in another voice, over the same footage, subtitles following the
+  version you picked. <strong>Burned-in output structurally cannot do this.</strong></p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">03</div>
+</section>
+
+<!-- 4 · PRODUCT -->
+<section class="s" id="s04">
+  <div class="kicker">The product</div>
+  <h2>Zero-friction watch.<br>In-cinema create.</h2>
+  <ul class="bul">
+    <li>Open the app → an audible, full-screen work plays. Zero gestures.</li>
+    <li>Type one line → it generates and plays <em class="g">in the same panel</em>. You never leave the cinema.</li>
+    <li>One tap adds a language or a voice to any work — a built-in upsell on every piece in the library.</li>
+    <li>Generation streams: lyrics flow in line by line, frames appear as they render. You watch it think.</li>
+  </ul>
+  <p class="note">Retention design: enjoy, create, and trade all happen on one surface. There is no
+  "go to the editor" moment where users fall out.</p>
+  <div class="brand">cssstudio.app</div><div class="num">04</div>
+</section>
+
+<!-- 5 · SHIPPED -->
+<section class="s" id="s05">
+  <div class="kicker">Not a prototype</div>
+  <h2>Shipped on <em class="g">six Apple platforms</em>.<br>Written by one person.</h2>
+  <table>
+    <thead><tr><th>App</th><th>Devices</th><th>App Store</th></tr></thead>
+    <tbody>
+      <tr><td class="us">cssOS</td><td>iPhone · iPad · iPod touch · Mac (Apple Silicon) · Apple Vision Pro</td><td>6768848996</td></tr>
+      <tr><td class="us">cssWatch</td><td>Apple Watch</td><td>6784837589</td></tr>
+      <tr><td class="us">cssTV</td><td>Apple TV</td><td>6784525214</td></tr>
+    </tbody>
+  </table>
+  <p class="sub">Frontend, backend and every native app — one founder, no contractors, no outsourcing.
+  All three listings are public and verifiable today.</p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">05</div>
+</section>
+
+<!-- 6 · SCALE -->
+<section class="s" id="s06">
+  <div class="kicker">Library today · measured 2026-12-07</div>
+  <h2>The platform is full, not empty.</h2>
+  <div class="cols c4">
+    <div class="stat"><div class="v">2,407</div><div class="k">finished works in the library</div></div>
+    <div class="stat"><div class="v c">1,421</div><div class="k">language tracks across <strong>30</strong> languages</div></div>
+    <div class="stat"><div class="v">6,332</div><div class="k">media versions (audio · cover · slides · video)</div></div>
+    <div class="stat"><div class="v c">343</div><div class="k">digital actors in the marketplace</div></div>
+  </div>
+  <p class="sub">Every number here is a live production-database count, not a projection.
+  A new visitor lands in a stocked cinema — the cold-start problem that kills consumer
+  AI products is already solved.</p>
+  <div class="grow"></div>
+  <p class="note">Honest counterweight: <strong>33 registered users, $0 revenue, $0 raised.</strong>
+  Growth has not started. This is a product-and-founder story, not a metrics story — and we will not pretend otherwise.</p>
+  <div class="brand">cssstudio.app</div><div class="num">06</div>
+</section>
+
+<!-- 7 · WHY NOW -->
+<section class="s" id="s07">
+  <div class="kicker">Why now</div>
+  <h2>Generation got cheap.<br>The <em class="g">destination</em> is still empty.</h2>
+  <div class="cols c3">
+    <div class="card"><h3>Cost collapsed</h3><p>A full work now costs dollars, not a studio budget. The constraint moved from money to taste.</p></div>
+    <div class="card"><h3>Everyone built tools</h3><p>Hundreds of generators. Almost nobody built the place where the output is <em class="g">watched</em>.</p></div>
+    <div class="card"><h3>Hardware arrived</h3><p>Vision Pro, Apple TV and spatial audio make AI cinema worth sitting down for.</p></div>
+  </div>
+  <p class="sub">Tools get commoditized by the next model release. Destinations compound —
+  library, catalog and habit are not something a competitor ships in a weekend.</p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">07</div>
+</section>
+
+<!-- 8 · ROADMAP -->
+<section class="s" id="s08">
+  <div class="kicker">Roadmap · the same pipeline climbs</div>
+  <h2>Music video today. Then the ladder.</h2>
+  <div class="ladder">
+    <div class="rung" style="height:152px"><div class="t">MV</div><div class="d">live now</div></div>
+    <div class="rung" style="height:192px"><div class="t">Triptych</div><div class="d">live now</div></div>
+    <div class="rung" style="height:236px"><div class="t">Opera</div><div class="d">structure shipped</div></div>
+    <div class="rung" style="height:286px"><div class="t">Short drama</div><div class="d">微短剧 · proven market</div></div>
+    <div class="rung" style="height:340px"><div class="t">Series</div><div class="d">next</div></div>
+    <div class="rung" style="height:392px"><div class="t">Film</div><div class="d">multi-thread</div></div>
+  </div>
+  <p class="sub">Each rung reuses the same layered pipeline — one root work plus N parts, designed
+  for 50-act operas and 1,500-piece series. TAM grows with every step; the architecture does not change.</p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">08</div>
+</section>
+
+<!-- 9 · BUSINESS MODEL -->
+<section class="s" id="s09">
+  <div class="kicker">Business model · surfaces already wired</div>
+  <h2>Access is subscribed. Output is paid per use.</h2>
+  <div class="cols c3">
+    <div class="card"><h3>Subscription = capability</h3><p>Length cap, seats, lossless, 4K upscale, API, queue priority. Never a generation quota.</p></div>
+    <div class="card"><h3>Wallet = output</h3><p>Pay-as-you-go, debited at the exact cents the engine bills us. No margin games.</p></div>
+    <div class="card"><h3>Marketplace</h3><p>Works are tradeable in-panel: listen price, buyout price, creator revenue share.</p></div>
+  </div>
+  <p class="sub">Plus the structural upsell the four-track architecture creates:
+  <em class="g">every existing work can be sold again in another language or voice</em> —
+  2,407 works is 2,407 standing upsell surfaces.</p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">09</div>
+</section>
+
+<!-- 10 · GPU -->
+<section class="s" id="s10">
+  <div class="kicker">The bottleneck · measured, not estimated</div>
+  <h2>One thing is holding the roadmap:<br><em class="g">sustained GPU capacity</em>.</h2>
+  <div class="cols c3">
+    <div class="stat"><div class="v">0.12–0.16</div><div class="k"><strong>RTF for singing-voice synthesis</strong><br>SoulX-Singer, fp16, NVIDIA RTX 4090.
+      A four-minute song renders in ≈31 s of GPU time.</div></div>
+    <div class="stat"><div class="v c">$0.16</div><div class="k"><strong>cost of the full validation run</strong><br>Proven end-to-end. The pipeline is built.
+      It is not in production because we have no sustained capacity.</div></div>
+    <div class="stat"><div class="v w">1,421</div><div class="k"><strong>language tracks waiting on real sung vocals</strong><br>Every one is an existing, finished work
+      that gets materially better the day this runs.</div></div>
+  </div>
+  <p class="sub">Three more GPU-bound paths, all profiled: real-time camera compositing
+  (hard-limited by GPU-compositor memory on Safari — particle budgets already cut 300→60 to stay under it) ·
+  long-form video generation (rented from vendors at a fixed 21:9 ceiling, ≈$17.60 per trilogy) ·
+  per-character subtitle alignment.</p>
+  <div class="grow"></div>
+  <div class="brand">cssstudio.app</div><div class="num">10</div>
+</section>
+
+<!-- 11 · TEAM -->
+<section class="s" id="s11">
+  <div class="kicker">Team</div>
+  <h2>Jing Du — founder &amp; CEO.</h2>
+  <p class="lede">A software engineer and a lifelong music lover — the combination this product needs.
+  Writes <em class="g">100% of the code</em>: frontend, backend, and every native app across six Apple platforms.</p>
+  <ul class="bul">
+    <li>Full-time on CSS Studio since January 2026. Sole member, 100% equity, no outside capital.</li>
+    <li>CSS Studio LLC — Washington, DC. Based in DC and able to meet in person.</li>
+    <li>The conviction: <em class="c">no platform takes a story the whole way</em> — lyrics → music → video →
+      triptych → opera → short drama → series → film, in one place. We are the first that does.</li>
+  </ul>
+  <p class="note">Engineer's speed, a musician's ear.</p>
+  <div class="brand">cssstudio.app</div><div class="num">11</div>
+</section>
+
+<!-- 12 · VISION -->
+<section class="s" id="s12">
+  <div class="kicker">Vision</div>
+  <h1>The home for<br>AI cinema.</h1>
+  <p class="lede">Where the world watches, creates and trades stories —
+  <em class="g">in every language, in any voice</em>.</p>
+  <div class="grow"></div>
+  <p class="note" style="font-size:30px;color:rgba(234,246,241,.62)">
+    CSS Studio LLC · Washington, DC · <strong>cssstudio.app</strong><br>
+    Jing Du, Founder &amp; CEO
+  </p>
+  <div class="brand">cssstudio.app</div><div class="num">12</div>
+</section>
+
+</body>
+</html>

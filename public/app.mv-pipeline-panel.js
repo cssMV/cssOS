@@ -3189,7 +3189,7 @@
     // followed by the real JSON. JSON.parse already tolerates leading
     // whitespace, so a simple parse still works. Trim defensively in
     // case any other byte slipped in.
-    const trimmedText = text ? text.replace(/^[\s ]+/, "") : text;
+    const trimmedText = text ? text.replace(/^[\s\x00]+/, "") : text;
     try { json = trimmedText ? JSON.parse(trimmedText) : {}; } catch (_parseErr) { json = null; }
     // Body-level failure: with the keepalive wrapper we always reply
     // HTTP 200 (status is already on the wire when the heartbeat
@@ -6761,7 +6761,31 @@
       // Runway calls and returns segments[]; compose stage xfade-chains
       // them into the final MV. Falls back to single-clip when shots
       // absent so older / fallback runs still work.
+      /* CSSOS_WAVE_2452 20261208 — Jing「话筒入口也无法顺利生成」的真因 —— 就是这两个键的名字。
+       *
+       * 后端 POST /api/mv/video 读的是 (src/index.ts:19559-19572):
+       *     prompt   = body.prompt
+       *     imageUrl = body.image_url || body.cover_url
+       *     if (!prompt && !imageUrl) → 400 empty_prompt      (W861 的空烧闸)
+       * 而这里发的是 prompt_text / prompt_image_url —— 这两个名字在整个后端
+       * 一次都没被读过(只在一行注释里出现过)。于是 prompt 与 imageUrl 恒为空串
+       * → 【无条件 400】。
+       *
+       * 不是偶发、不是余额、不是厂商。线上 nginx 留存日志里【全部 10 次
+       * /api/mv/video 请求, 10 次 400, 成功 0 次】—— 画面阶段从未成功过一次。
+       * 所有入口(话筒 / logo / play / Person-MV)都汇到这一条上, 所以看起来是
+       * 「生成入口最多却一个都不管用」—— 它们坏在同一处。
+       *
+       * 两套键都带上: 新名字让后端读得到; 旧名字原样保留 —— 别的调用方或旧
+       * 客户端可能还在看旧名字, 删它没好处。
+       *
+       * 还未修(另一波, 已报 Jing): shot_scripts / segment_duration_secs / model
+       * 这三个键后端一个都不读(shot_scripts 全后端只出现 2 次, 都不在该 handler
+       * 里)。所以逐镜多段生成这条路仍是哑的, 修完 prompt 也只会出单段。
+       */
       const _videoBody = {
+        prompt: state.prompt,
+        image_url: state.coverUrl,
         prompt_image_url: state.coverUrl,
         prompt_text: state.prompt,
         duration_secs: clampedDuration,

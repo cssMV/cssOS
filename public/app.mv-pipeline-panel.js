@@ -9092,11 +9092,14 @@
         '<div class="cinema-subs"><div class="cinema-subs-line" hidden></div></div>' +
         '<div class="cinema-strip"></div>' +
         '<div class="cinema-teaser" hidden></div>' +
-        '<div class="cinema-loading" hidden></div>' +
-        '<div class="cinema-topbar">' +
-          '<button class="cinema-topbtn cinema-to-panel" type="button" aria-label="switch to panel" title="切换到面板视图 / Switch to panel view">⇘</button>' +
-          '<button class="cinema-topbtn cinema-exit" type="button" aria-label="exit cinema" title="退出影院 / Exit cinema">×</button>' +
-        '</div>';
+        '<div class="cinema-loading" hidden></div>';
+        /* CSSOS_WAVE_2455 20261208 — Jing「请改进生成作品 UI，
+         * 删掉右上角的缩小/关闭按钮」。理由是他给的：生成失败不会丢东西——
+         * 下次进来生成/播放会发现未完成作品并自动继续
+         * (loadResumeState → state._resumeCompleted, 约 2210 行)。
+         * 所以这两个按钮不再是「逃生口」, 只是模板上多出来的两个误触点。
+         * 函数 cinemaToPanelView() / exitCinemaMode() 和键盘绑定(Escape / P)
+         * 一字未动 —— 删的是按钮, 不是能力。 */
       document.body.appendChild(stage);
     }
     // CSSOS_WAVE_343 20260522 — Jing: 修复"点 Create MV 进不去". 影院层 cinema-stage
@@ -9163,20 +9166,10 @@
     // alive; only the rendering target switches from fullscreen
     // overlay to the floating panel. The user can come back to cinema
     // any time via the dock or the codex CTA.
-    const toPanelBtn = stage.querySelector(".cinema-to-panel");
-    if (toPanelBtn) {
-      toPanelBtn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        cinemaToPanelView();
-      });
-    }
-    const exitBtn = stage.querySelector(".cinema-exit");
-    if (exitBtn) {
-      exitBtn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        exitCinemaMode();
-      });
-    }
+    /* CSSOS_WAVE_2455 20261208 — 按钮已删(见 stage.innerHTML 处的理由)。
+     * querySelector 返回 null, 所以这两段绑定已经永远跑不到 ——
+     * 直接删掉, 不留死代码。旧布局若在别处被注入过
+     * (比如缓存的旧 DOM), 键盘路径仍然可用。 */
 
     // Bind keys
     cinemaSt.keyHandler = function (e) {
@@ -10509,7 +10502,24 @@
        * Live pipeline progress block: per-stage chips + thin rainbow bar
        * + overall percent. Mounted inside .cinema-hero-block. */
       '.cinema-hero-status-line { margin-top:28px; font:600 13px/1.4 ui-monospace,monospace; color:rgba(218,255,238,.85); letter-spacing:.04em; text-align:center; }' +
-      '.cinema-hero-progress { margin:14px auto 0; max-width:680px; width:min(680px,94vw); display:flex; flex-direction:column; align-items:stretch; gap:8px; }' +
+      /* CSSOS_WAVE_2456 20261208 — Jing「5 胶囊竖屏只显示 3 个半, 左边距离边缘太远,
+       * 导致右边胶囊轨道被截断」。
+       * 根因(已实测, 不是猜): 这条原来写 width:min(680px,94vw), 而父容器
+       * .cinema-hero-block 是 max-width:min(900px,92vw) + padding:0 24px。在全局
+       * `* { box-sizing:border-box }` (style.css:68) 下, 父的内容宽只有
+       * 92vw-48px, 子元素 94vw 比它还宽 → auto 边距Left/Right 全归零,
+       * 整条轨道向右溢出 (24 - 0.02×视口宽) px。390px 屏 = 溢 16.2px,
+       * 正好把最后那个半胶囊切掉 —— Jing 看到的「3 个半」就是这个。
+       * 修法分两层: 基础规则永不超过父容器(width:100%),
+       * 全屏影院层再用 left:50%+translateX 跳出父的 24px 内边距, 贴到边缘 8px。
+       * 8px 不是我拍的 —— 它是 W2378 从 Jing 自己那张 iPhone 截图量出来的
+       * 平台贴边常数(Home 指示条离底边 18px@924 → 7.6pt → 8)。
+       * 实测 390px 竖屏: 修前 left=39.6 right=406.2 (溢出, 4/5 可见);
+       *            修后 left=8.0 right=382.0 两边各 8px, 5/5 全部可见。 */
+      '.cinema-hero-progress { margin:14px auto 0; max-width:680px; width:100%; display:flex; flex-direction:column; align-items:stretch; gap:8px; }' +
+      '#cssos-cinema-stage .cinema-hero-progress { --cssos-gen-edge:max(8px, env(safe-area-inset-left, 0px)); width:min(680px, calc(100vw - var(--cssos-gen-edge) * 2)); max-width:none; margin-inline:0; position:relative; left:50%; transform:translateX(-50%); }' +
+      /* 窄屏: 五格等宽后每格只有 ~74px, 默认 13px 内边距会把文字挤掉。 */
+      '@media (max-width:520px){ #cssos-cinema-stage .cinema-hero-progress-chip { padding:0 4px; gap:3px; font-size:10px; letter-spacing:-0.01em; } }' +
       /* CSSOS_MV_DAG_WAVE_2_7B 20260507 — Jing
        * Chip polish: pending=neutral gray (was faint green), labels never
        * overflow (min-width:max-content + flex:0 0 auto), container

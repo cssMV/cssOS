@@ -1128,6 +1128,31 @@ html[data-theme="light"] #mv-pipeline-panel .mvp-tier-pill:not(.active) .pr {
   margin-right: auto !important;
 }
 
+/* 真因在这里 —— 不是边距, 是 grid 列宽。
+ * 胶囊宫法 `[data-pill-bar]` 是 display:grid +
+ * `grid-auto-columns: minmax(max-content, 1fr) !important`。max-content 是地板 →
+ * 格子永远不能比文字窄 → 5 格加起来 531px 塞进 375px 的轨 →
+ * 被 overflow 切掉 → 屏幕上就是 Jing 说的【三个半】。
+ *
+ * 这条轨明明带了 `data-pill-equal`, 但宫法那边它写的是
+ * `[data-pill-bar][data-pill-equal] > [data-pill-key] { flex:1 1 0 }` ——
+ * 【容器是 grid, grid 子项不读 flex, 所以这条一直是空转】。
+ *
+ * 【为何只改这两条轨, 不去修 app.pill-bar.js 里的全局规则】
+ * 试过了: 给 `[data-pill-bar][data-pill-equal]` 容器补 minmax(0,1fr) 确实修好了
+ * 这两条轨, 但全平台第三条带 data-pill-equal 的是 `#login-list`
+ * (社交登录网关, W1734d Jing 亲自要的等宽) —— 线上实测 390px:
+ * 它的 4 个卡片当场开始文字截断(G/Fb/X/GH 全部 CLIP), 改前不截。
+ * → 全局改法会注到别人的轨上。按平台既定做法(↑ #cssos-lang-flag-style /
+ *   #cssos-person-mv-style / .permission-overview-filters 都是这么干的)按轨覆盖。
+ *
+ * 实测(线上 cssstudio.app, 375px 竖屏):
+ *   修前 列宽 115.9/92.5/93.7/92.5/136.8  scrollWidth=531  可见 3/5
+ *   修后 列宽 71.4×5 全等宽        不再溢出        可见 5/5 */
+.cinema-hero-progress-stages[data-pill-bar][data-pill-equal] {
+  grid-auto-columns: minmax(0, 1fr) !important;
+}
+
 /* 窄屏: 五格等宽后每格只剩 ~71px, 而胶囊宫法的 凸嵌凹 还要吃掉
  * 36px 内边距(padding-left:36px, 冻结几何, 不动)。所以文字必须让步。 */
 @media (max-width: 520px) {

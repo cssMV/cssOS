@@ -1111,16 +1111,15 @@ html[data-theme="light"] #mv-pipeline-panel .mvp-tier-pill:not(.active) .pr {
  * 贴边 8px = W2378 从 Jing 自己那张 iPhone 截图量出来的平台常数
  * (Home 指示条离底边 18px@924 → 7.6pt → 8), 不是新拍的数。
  *
- * 两个坐坑已经踩过, 别再踩:
- * 1) 选择器必须带 [data-pill-bar][data-pill-compact] —— 胶囊宫法那边是
- *    `[data-pill-bar][data-pill-compact]{margin:0 !important}` = (0,2,0);
- *    单写 `.cinema-hero-progress-stages` 是 (0,1,0), 输给它 → 轨道仍贴左边 0px,
- *    16px 全跑到右边(实测 edgeL=0 edgeR=16)。带上两个属性后是 (0,3,0), 赢。
- * 2) 轨道本身的切断不是边距造成的, 是 grid 列宽 —— 见 app.pill-bar.js
- *    的 W2457 注释。光改这里不改那里, 5 格仍然装不进。
+ * 选择器必须带 [data-pill-bar][data-pill-compact] —— 胶囊宫法那边是
+ * `[data-pill-bar][data-pill-compact]{margin:0 !important}` = (0,2,0);
+ * 单写 `.cinema-hero-progress-stages` 是 (0,1,0), 输给它 → 轨道仍贴左边 0px,
+ * 16px 全跑到右边(实测 edgeL=0 edgeR=16)。带上两个属性后是 (0,3,0), 赢。
  *
- * 实测(线上 cssstudio.app, 375px 竖屏): edgeL=8.0 edgeR=8.0, 进度条 8.0/8.0 对齐,
- * 5 个胶囊全部可见。 */
+ * 本条只管【轨道多宽】。轨道装不下时怎么办(滚动, 不压缩文字)
+ * 见文末 W2458 那段 —— 两件事, 别搀在一起。
+ *
+ * 实测(线上 cssstudio.app, 375px 竖屏): edgeL=8.0 edgeR=8.0, 进度条 8.0/8.0 对齐。 */
 .cinema-hero-progress-stages[data-pill-bar][data-pill-compact],
 .cinema-hero-progress-bar {
   width: calc(100% - 16px) !important;
@@ -1128,38 +1127,25 @@ html[data-theme="light"] #mv-pipeline-panel .mvp-tier-pill:not(.active) .pr {
   margin-right: auto !important;
 }
 
-/* 真因在这里 —— 不是边距, 是 grid 列宽。
- * 胶囊宫法 `[data-pill-bar]` 是 display:grid +
- * `grid-auto-columns: minmax(max-content, 1fr) !important`。max-content 是地板 →
- * 格子永远不能比文字窄 → 5 格加起来 531px 塞进 375px 的轨 →
- * 被 overflow 切掉 → 屏幕上就是 Jing 说的【三个半】。
+/* CSSOS_WAVE_2458 20261208 — Jing「五格都要显示完整, 可以不要省略号,
+ * 不够就左右滚动。这是胶囊宫法。」
  *
- * 这条轨明明带了 `data-pill-equal`, 但宫法那边它写的是
- * `[data-pill-bar][data-pill-equal] > [data-pill-key] { flex:1 1 0 }` ——
- * 【容器是 grid, grid 子项不读 flex, 所以这条一直是空转】。
+ * 平台本来就是这套 —— W209 / W218 的原话是「胶囊自然宽度,
+ * strip 横向 scroll-snap, active 胶囊 snap 到中央, 左右两侧的胶囊溢出
+ * viewport」, 而 `renderStages()`(app.mv-pipeline-panel.js, W223)早就在每次
+ * active 换阶段时把它算到正中。滚动容器本身来自宫法:
+ * `[data-pill-bar] { overflow-x:auto; overflow-y:clip; scrollbar-width:none }`。
  *
- * 【为何只改这两条轨, 不去修 app.pill-bar.js 里的全局规则】
- * 试过了: 给 `[data-pill-bar][data-pill-equal]` 容器补 minmax(0,1fr) 确实修好了
- * 这两条轨, 但全平台第三条带 data-pill-equal 的是 `#login-list`
- * (社交登录网关, W1734d Jing 亲自要的等宽) —— 线上实测 390px:
- * 它的 4 个卡片当场开始文字截断(G/Fb/X/GH 全部 CLIP), 改前不截。
- * → 全局改法会注到别人的轨上。按平台既定做法(↑ #cssos-lang-flag-style /
- *   #cssos-person-mv-style / .permission-overview-filters 都是这么干的)按轨覆盖。
+ * 【W2457 我做错了什么】我给这条轨加了
+ * `grid-auto-columns: minmax(0, 1fr)` 把五格压成等宽 71.4px ——
+ * 五个全进屏了, 代价是【文字被压出省略号】(「💬 Subtitles 100%」
+ * 差 13px), 还要配上 9.5px 字号才勉强读得清。那正好是宫法不要的东西:
+ * 宫法要的是【标签完整 + 滚动】, 不是【全部入屏 + 截断】。已全部删回。
  *
- * 实测(线上 cssstudio.app, 375px 竖屏):
- *   修前 列宽 115.9/92.5/93.7/92.5/136.8  scrollWidth=531  可见 3/5
- *   修后 列宽 71.4×5 全等宽        不再溢出        可见 5/5 */
-.cinema-hero-progress-stages[data-pill-bar][data-pill-equal] {
-  grid-auto-columns: minmax(0, 1fr) !important;
-}
-
-/* 窄屏: 五格等宽后每格只剩 ~71px, 而胶囊宫法的 凸嵌凹 还要吃掉
- * 36px 内边距(padding-left:36px, 冻结几何, 不动)。所以文字必须让步。 */
-@media (max-width: 520px) {
-  .cinema-hero-progress-stages > .cinema-hero-progress-chip {
-    padding: 0 2px !important;
-    gap: 2px !important;
-    font-size: 9.5px !important;
-    letter-spacing: -0.03em !important;
-  }
-}
+ * 所以这里【故意不写】grid-auto-columns —— 让宫法的
+ * `minmax(max-content, 1fr)` 生效, max-content 保证文字永不被压窄。
+ * 实测(375px): 五格 scrollWidth 114/111/112/110/155 全部 ≤ 自己的宽度 = 零截断。
+ * 【谁再想给这条轨加等宽/缩字号让五个全进屏, 先读这段】。
+ *
+ * 上面那条 8px 贴边保留 —— Jing 前一条要的「左右距离边缘近一点」,
+ * 与本条不矛盾: 贴边决定轨道的宽度, 列宽决定文字会不会被压。 */

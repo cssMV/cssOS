@@ -78,6 +78,6 @@
   // 这样 index.html 不再 eager 引入面板样式表 —— 真正"请求谁、谁的 CSS 才加载"。只登记
   // 【面板作用域、移走不影响常驻元素】的样式表。
   globalThis.CSSOS_PANEL_CSS = Object.assign(globalThis.CSSOS_PANEL_CSS || {}, {
-    "mv-pipeline":   "style.mv-pipeline.css?v=20261208-w2457c-perbar",
+    "mv-pipeline":   "style.mv-pipeline.css?v=20261208-w2458-fulllabels",
   });
 })();

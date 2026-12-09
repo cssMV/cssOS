@@ -179,6 +179,17 @@
       return h + "P";
     } catch (_e) { return ""; }
   }
+  /* 形态格(真视频 / 混合视频)的规格位也带上时长 —— 只有一版画面时不会展开
+   * 版本格, 时长就没有别的地方可显示了。读的是正在放的那个元素, 不另发请求。 */
+  function resDurLabel() {
+    var r = resLabel(), d = "";
+    try {
+      var v = document.getElementById("watch-video");
+      if (v && isFinite(v.duration) && v.duration > 0) d = fmtDur(v.duration);
+    } catch (_e) {}
+    if (r && d) return r + " \u00b7 " + d;
+    return r || d;
+  }
 
   /* 当前作品真实可用的画面形态。
    *
@@ -201,41 +212,62 @@
   function verKey(v) { return "ver:" + String(v.key || (String(v.lang || "") + "|" + v.version)); }
   /* 版本的规格文字: 库里存了分辨率就显示分辨率(Jing 要的"不同的分辨率版本"),
    * 没存就退回时长。各版时长本来就不同(342 / 348 …), 足以区分。 */
-  var _resCache = {};     // url(路径) → "1470×630"
-  var _resPending = {};
+  var _metaCache = {};    // url(路径) → { res: "1470\u00d7630", dur: 342 }
+  var _metaPending = {};
   /* 库里没有存分辨率的列, 所以这里【懒探测】: 每一版只取一次 metadata
    * (preload="metadata", 不下整片), 拿到就缓存并重画一次胶囊。
-   * 探不到就退回时长 —— 各版时长本来就不同(342 / 348 …), 足以区分。 */
-  function probeRes(url) {
+   *
+   * 顺手把【时长】也取了 —— 同一次 metadata 本来就带着它, 不多一次请求。
+   * 这很有用: 库里 'original' 那几行的 duration_secs 是空的, 靠探测就能补上,
+   * 不必为了显示一个数字去改表。(与「每颗 ♪ 的时长必须实测」是同一条道理:
+   * 时长要么实测, 要么就别假装知道。) */
+  function probeMeta(url) {
     var k;
     try { k = new URL(url, location.href).pathname; } catch (_e) { k = String(url); }
-    if (_resCache[k] || _resPending[k]) return _resCache[k] || "";
-    _resPending[k] = 1;
+    if (_metaCache[k]) return _metaCache[k];
+    if (_metaPending[k]) return null;
+    _metaPending[k] = 1;
     try {
       var el = document.createElement("video");
       el.preload = "metadata";
       el.muted = true;
       el.addEventListener("loadedmetadata", function () {
         var w = el.videoWidth || 0, h = el.videoHeight || 0;
-        if (w > 0 && h > 0) _resCache[k] = w + "\u00d7" + h;
-        delete _resPending[k];
+        var d = (isFinite(el.duration) && el.duration > 0) ? el.duration : 0;
+        _metaCache[k] = {
+          res: (w > 0 && h > 0) ? (w + "\u00d7" + h) : "",
+          dur: d,
+        };
+        delete _metaPending[k];
         try { el.removeAttribute("src"); el.load(); } catch (_e1) {}
         try {
           var bar = document.getElementById("watch-language-pill");
-          if (bar) bar.dataset.visualSig = "";       // 让下一次 sync 带上分辨率重画
+          if (bar) bar.dataset.visualSig = "";       // 让下一次 sync 带上新规格重画
         } catch (_e2) {}
       }, { once: true });
-      el.addEventListener("error", function () { delete _resPending[k]; }, { once: true });
+      el.addEventListener("error", function () { delete _metaPending[k]; }, { once: true });
       el.src = url;        // 绝不写空串(W2415): 这里一定有值, 调用处已过滤
-    } catch (_e) { delete _resPending[k]; }
-    return "";
+    } catch (_e) { delete _metaPending[k]; }
+    return null;
   }
+  /* 时长写成 m:ss —— "5:42" 比 "342s" 好读, 而且不会被误当成别的数字。 */
+  function fmtDur(sec) {
+    var t = Math.round(Number(sec) || 0);
+    if (t <= 0) return "";
+    var m = Math.floor(t / 60), ss = t % 60;
+    return m + ":" + (ss < 10 ? "0" : "") + ss;
+  }
+  /* Jing 2026-12-09:「每个版本不但要表明分辨率, 还要时长。」
+   * 两样【都显示】, 不是二选一。时长优先用库里的值(写入时就量好的),
+   * 库里为空才用探测值。分辨率只能靠探测, 探到之前先只显示时长。 */
   function verSpec(v) {
     var u = String((v && v.url) || "").trim();
     if (!u) return "";
-    var r = probeRes(u);
-    if (r) return r;
-    return v && v.duration_secs ? (Math.round(v.duration_secs) + "s") : "";
+    var m = probeMeta(u);
+    var res = (m && m.res) || "";
+    var dur = fmtDur((v && v.duration_secs) || (m && m.dur) || 0);
+    if (res && dur) return res + " \u00b7 " + dur;
+    return res || dur;
   }
   /* 库里的标签也要【当成翻译键】送进 tr() —— 这是 W2470 语言宪法第四节:
    * 存进数据库的展示文案, 翻译链本来够不着它, 写英文也只是"英文硬编码"。
@@ -318,9 +350,9 @@
                spec: String(n) + " " + T("img"), n: n, rendered: hasFile,
                avail: hasSlides || hasFile });
     out.push({ key: "hybrid", glyph: "\ud83c\udf9e", label: T("Hybrid video"),
-               spec: hasFile ? resLabel() : "", avail: hasFile && hasSlides });
+               spec: hasFile ? resDurLabel() : "", avail: hasFile && hasSlides });
     out.push({ key: "video", glyph: "\ud83c\udfac", label: T("Real video"),
-               spec: hasFile ? resLabel() : "", avail: isReal && hasFile });
+               spec: hasFile ? resDurLabel() : "", avail: isReal && hasFile });
 
     /* 版本格只在【真视频被选中】时展开 —— 它们是真视频的下一层, 不是平级的第四种形态。
      * 两版以上才展开: 只有一版时多一格是噪音。 */

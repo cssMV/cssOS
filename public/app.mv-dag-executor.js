@@ -18,12 +18,13 @@
  *     .stage("music",   ["lyrics"],          { weight: 35 }, async ({lyrics}, ctx) => {...})
  *     .stage("video",   ["cover","music"],   { weight: 40 }, async (deps, ctx) => {...})
  *     .stage("subs",    ["lyrics","music"],  { weight: 5  }, async (deps, ctx) => {...})
- *     .stage("compose", ["cover","music","video","subs"], { weight: 5 }, async (deps, ctx) => {...})
  *   ;
+ *   // (示例里曾有第六个 .stage("compose", ...) —— 平台铁律「永不烧录·四轨分离」,
+ *   //  管线没有合成这一步, 2026-12-09 从示例里删掉, 免得被当成标准用法照抄。)
  *   const result = await cssmvDag.run(dag, {
  *     ctx,
  *     cache: { lyrics: previouslyComputedLyricsOutput },  // resume support
- *     retry: { compose: 3, video: 2 },
+ *     retry: { video: 2, music: 1 },
  *     onStageStart, onStageDone, onStageError, onProgress,
  *     cancelOn: "skip-dependents",  // | "first-error" | "continue-best-effort"
  *   });

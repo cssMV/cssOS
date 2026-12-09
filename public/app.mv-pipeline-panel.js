@@ -8401,7 +8401,11 @@
       const _dagResult = await globalThis.cssmvDag.run(_pipelineDag, {
         ctx: { state: state },
         cache: _dagCoverCache,
-        retry: { compose: 2, video: 1, music: 1 },
+        /* CSSOS_WAVE_2465 20261209 — 原来这里是 `{ compose: 2, video: 1, music: 1 }`。
+         * compose 自 W2137 起就不是 DAG 节点(上面 .stage() 只注册了
+         * cover/lyrics/music/video/subs), 而执行器是按 `retryCfg[stage.id]` 逐节点取的
+         * (app.mv-dag-executor.js:141), 不存在的键永远读不到 —— 删它是纯粹的空操作。 */
+        retry: { video: 1, music: 1 },
         onStageStart: function (_id) { /* helpers own setStage */ },
         onStageDone: function (_id, _output, _meta) { /* helpers own setStage */ },
         onStageError: function (id, err) {
@@ -8410,17 +8414,20 @@
         }
       });
       if (_dagResult.failed) {
-        // Video / compose short-circuits: helpers already fired the UI
-        // cleanup (error chips, fallbackToMusicOnly, renderSummary). Just
-        // exit runPipeline; the `finally` block clears state.running.
+        /* CSSOS_WAVE_2465 20261209 — 原来这里还判 `_dagResult.failed.compose`
+         * (短路 return 一处 + `_firstErr` 的或链一处)。compose 不是 DAG 节点,
+         * 执行器只会把【注册过的】节点写进 failed, 所以这两处恒为 undefined。
+         * 留着的害处不是性能, 是它在说「compose 会失败」—— 下一个人照着它找,
+         * 会以为管线里还有一步合成。四轨分离: 没有那一步。 */
+        // Video short-circuit: the helper already fired the UI cleanup (error
+        // chips, fallbackToMusicOnly, renderSummary). Just exit runPipeline;
+        // the `finally` block clears state.running.
         const _videoFail = _dagResult.failed.video;
-        const _composeFail = _dagResult.failed.compose;
         if (_videoFail && _videoFail.__shortCircuit) return;
-        if (_composeFail && _composeFail.__shortCircuit) return;
         // Real (non-short-circuit) failure on any stage — rethrow the
         // first one so the outer catch tags failingStage via
         // findRunningStage(), matching legacy behavior.
-        const _firstErr = _videoFail || _composeFail
+        const _firstErr = _videoFail
           || _dagResult.failed.cover || _dagResult.failed.lyrics
           || _dagResult.failed.music || _dagResult.failed.subs;
         if (_firstErr) throw _firstErr;

@@ -78,7 +78,8 @@ pub struct ComposeRequest {
     // ignored. Segments are rendered in array order.
     #[serde(default)]
     pub segments: Option<Vec<ComposeSegment>>,
-    // Output canvas. Defaults to 1920×1080 @ 25fps landscape. The frontend
+    // Output canvas. Defaults to 2520×1080 @ 25fps (21:9 画幅铁律, W2115/W2466).
+    // The frontend
     // aspect picker (Landscape 16:9 / Portrait 9:16 / Square 1:1 / etc.)
     // feeds these fields directly.
     #[serde(default)]
@@ -206,6 +207,78 @@ pub struct ComposeResult {
     pub duration_secs: Option<f64>,
 }
 
+/* CSSOS_WAVE_2466 20261209 — 【铁律「永不烧录·四轨分离」的 Rust 侧闸门】。Jing 同意。
+ *
+ * W1881 当年把这条铁律从【文档层】升级成【代码禁令】, 但那道闸只装在 Node 侧的
+ * spawnFfmpeg 上(搜 assertNoAudioBurnIn)。**Rust 这条 ffmpeg 路径一直是敞的** ——
+ * 本文件三个 mux 点(compose_legacy / compose_xfade_chain / mux_single_segment)
+ * 从 #164 起就无条件带 `-c:a aac -b:a 192k`, 把平台的音轨烧进了 mp4。
+ *
+ * W1881 的复盘原话是「每次被指出, 我只改被指出的那一处, 从没扫过整个面」——
+ * 这就是没扫到的那一半面。Node 上了锁, Rust 没上, 于是只要有人调
+ * /api/mv/compose 并带 audio_url, 烧录照旧。
+ *
+ * 两层闸, 不是一层:
+ *   · 入口层 compose_mv(): 带 audio_url 直接拒收。这是【唯一的 choke point】,
+ *     覆盖现在和将来所有下游路径。
+ *   · argv 层 assert_no_audio_burn_in(): 下游三个 mux 点各自再查一次 argv。
+ *     万一将来有人从别处(不经 audio_url)给 ffmpeg 加上音频流, 这层兜住。
+ *
+ * 为什么是「抛错」而不是「自动加 -an」—— 照抄 W1881 的理由, 一字不改:
+ * 自动修正会让错误无声消失, 下一个人照样写错。抛错会在当场炸出来, 逼人想清楚
+ * 这条视频到底该不该有声音。
+ *
+ * 唯一合法例外与 Node 侧同义: 用户自己上传的原声素材(问道片段)。走环境变量
+ * CSSOS_FFMPEG_ALLOW_MUX=1, 并在调用处写明为什么是例外。默认不设 = 闸是合上的。 */
+fn audio_mux_allowed() -> bool {
+    matches!(
+        std::env::var("CSSOS_FFMPEG_ALLOW_MUX").ok().as_deref(),
+        Some("1") | Some("true") | Some("yes")
+    )
+}
+
+/// argv 层兜底: 输出是视频容器、同时又带音频流 → 拒绝执行。
+/// 与 Node 侧 assertNoAudioBurnIn 判据逐条对齐(-c:a / -b:a / -acodec / -map N:a)。
+fn assert_no_audio_burn_in(cmd: &tokio::process::Command, site: &str) -> Result<()> {
+    if audio_mux_allowed() {
+        return Ok(());
+    }
+    let args: Vec<String> = cmd
+        .as_std()
+        .get_args()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let out = args.last().cloned().unwrap_or_default();
+    let is_video_container = ["mp4", "mov", "mkv", "webm", "m4v"]
+        .iter()
+        .any(|ext| out.to_ascii_lowercase().ends_with(&format!(".{ext}")));
+    if !is_video_container {
+        return Ok(());
+    }
+    let has_audio = args.iter().enumerate().any(|(i, a)| {
+        a == "-c:a"
+            || a == "-b:a"
+            || a == "-acodec"
+            || (a == "-map"
+                && args
+                    .get(i + 1)
+                    .map(|v| {
+                        let v = v.as_str();
+                        v.split(':').nth(1).map(|s| s.starts_with('a')).unwrap_or(false)
+                    })
+                    .unwrap_or(false))
+    });
+    if has_audio {
+        return Err(anyhow!(
+            "[CSSOS 铁律] 拒绝把音频烧录进视频 ({site} → {out}) —— \
+             歌词/音乐/视频/情绪字幕必须四轨分离(见 CLAUDE.md)。\
+             平台生成的画面一律 -an; 若这是用户自带原声的素材, \
+             设 CSSOS_FFMPEG_ALLOW_MUX=1 并在调用处写明理由。"
+        ));
+    }
+    Ok(())
+}
+
 pub async fn compose_mv(req: &ComposeRequest) -> Result<ComposeResult> {
     let output_dir = req
         .output_dir
@@ -226,8 +299,27 @@ pub async fn compose_mv(req: &ComposeRequest) -> Result<ComposeResult> {
 
     // CSSOS_PHASE2_COMPOSE_AUDIO_OPTIONAL 20260419 — only stage an audio file
     // if the caller supplied a non-empty URL.
+    //
+    // CSSOS_WAVE_2466 20261209 — 【入口层闸门】。见本文件上方那段铁律注释。
+    // 带 audio_url 一律拒收 —— 这是唯一的 choke point, 现在和将来的下游路径
+    // (legacy / xfade / single-seg, 以及还没写出来的那些)全都覆盖到。
+    // 在这里拒而不是在三个 mux 点各自拒, 是因为「下载完音频再在下游拒」等于
+    // 白下载一次, 而且报错点离原因很远 —— 原因就是请求里带了 audio_url。
     let audio_path_opt: Option<PathBuf> = match req.audio_url.as_deref() {
         Some(url) if !url.trim().is_empty() => {
+            if !audio_mux_allowed() {
+                return Err(anyhow!(
+                    "[CSSOS 铁律] /api/mv/compose 拒收 audio_url —— 歌词/音乐/视频/\
+                     情绪字幕必须四轨分离, 不烧录成一个文件(见 CLAUDE.md)。\
+                     画面只出视频轨, 音频作为独立的 work_asset 交付, 播放端实时对齐。\
+                     若这是用户自带原声的素材, 设 CSSOS_FFMPEG_ALLOW_MUX=1 并写明理由。"
+                ));
+            }
+            tracing::warn!(
+                stage = "compose",
+                mv_id = %req.mv_id,
+                "CSSOS_FFMPEG_ALLOW_MUX 已开 —— 这一次允许音频进容器(例外路径)"
+            );
             let p = staging.join("audio.mp3");
             download_to(url, &p).await?;
             Some(p)
@@ -334,6 +426,9 @@ async fn compose_legacy(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
+    // CSSOS_WAVE_2466 — argv 层兜底(入口层已拒 audio_url; 这层防的是「从别处加音频」)。
+    assert_no_audio_burn_in(&cmd, "compose_legacy")?;
+
     let out = cmd
         .output()
         .await
@@ -393,7 +488,16 @@ async fn compose_hybrid(
         return Err(anyhow!("compose_hybrid: segments array is empty"));
     }
 
-    let width = req.width.unwrap_or(1920);
+    /* CSSOS_WAVE_2466 20261209 — 【默认画幅 1920×1080 → 2520×1080】。Jing 同意。
+     *
+     * 画幅铁律(CLAUDE.md「画幅铁律 · 21:9 + 转屏不裁切」, W2115): 生成一律
+     * 21:9 = 2520×1080(21/9 = 2.3333 精确)。1920×1080 是 16:9 —— 和铁律正好差一档,
+     * 而这是【调用方省略 width/height 时】真正落地的那个值, 所以它就是默认画幅。
+     *
+     * ⚠ 真源仍是 CINEMA_LANDSCAPE(Node 主文件)。Rust 读不到它, 所以这里是
+     * 【第二处】写着同一个数 —— 改画幅时两处必须一起改, 只改一处就会出现
+     * 「生成是 21:9, 兜底是 16:9」。(这正是 W2378 踩过的「写死的派生值」那个坑。) */
+    let width = req.width.unwrap_or(2520);
     let height = req.height.unwrap_or(1080);
     // CSSOS_WAVE_836 — slideshow tier (every segment is a Ken Burns still) is
     // image-only, so encode it cheaper: 24fps + ultrafast x264 preset (set in
@@ -615,6 +719,12 @@ async fn compose_xfade_chain(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
+    // CSSOS_WAVE_2466 — argv 层兜底。顺带: 下面这句 tracing 原文写的是
+    // "separate streams: video-only output", 而这个 ffmpeg 在 audio_path_opt
+    // 为 Some 时是【真的在 mux 音频】—— 那句话当时是假的。现在闸合上了,
+    // 它才名副其实, 所以留着原话不改。
+    assert_no_audio_burn_in(&cmd, "compose_xfade_chain")?;
+
     tracing::info!(
         stage = "compose",
         segments = n,
@@ -669,6 +779,8 @@ async fn mux_single_segment(
         .arg(final_path)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // CSSOS_WAVE_2466 — argv 层兜底。
+    assert_no_audio_burn_in(&cmd, "mux_single_segment")?;
     let out = cmd
         .output()
         .await

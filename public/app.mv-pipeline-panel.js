@@ -238,7 +238,22 @@
   // so the 京典 10-section text seeds the cover prompt, music mood, and
   // subtitle timing.
   const STAGES = [
-    { id: "lyrics",    etaSecs: 8,  progressVerbKey: "mv.stage.lyrics.verb",    labelEn: "Lyrics",     labelZh: "歌词",      verbEn: "Writing lyrics",     verbZh: "正在生成歌词" },
+    /* CSSOS_WAVE_2463 20261208 — etaSecs 8 → 80。Jing:「哪怕是歌词, 都好久无法生成?」
+     * 真因不是"没有进度", 进度一直在跑 —— 是 ETA 差了一个数量级, 于是进度条用 8 秒
+     * 冲到 58%、瞬间跳到 92%, 余下七十多秒在 92→96% 之间爬 = 肉眼看就是卡住。
+     * (W2164 的原话: 「假进度比多一格更糟」。一个差 10 倍的 ETA 就是假进度。)
+     *
+     * 80 是【量出来的】, 不是猜的。api-vm 直打 KIE Claude 通道三个量级(2026-12-09):
+     *     18 tok → 10.9s    338 tok → 11.3s    1054 tok → 30.2s
+     *   线性回归 → 固定开销 ≈ 8.1s + 约 50 tok/s
+     *   单首完整十节 ≈ 3600 tok(W1910 的 __lyricsMaxTokensFor 用的就是这个实测值)
+     *   → 8.1 + 3600/50 ≈ 80s
+     * 固定开销那么大是因为 KIE 聚合器把整份内容攒到最后一口才吐(实测 deltas 恒为 1,
+     * 即【假流式】), 所以用户等的是全量 wall-clock, 不是首字时间。
+     *
+     * 多部作品按部数放大, 见下面 runAll 里 setStage("lyrics","running") 之后那段
+     * 动态覆盖 —— 写死 80 会让三部曲(约 223s)重新卡死在 96%。 */
+    { id: "lyrics",    etaSecs: 80, progressVerbKey: "mv.stage.lyrics.verb",    labelEn: "Lyrics",     labelZh: "歌词",      verbEn: "Writing lyrics",     verbZh: "正在生成歌词" },
     { id: "cover",     etaSecs: 18, progressVerbKey: "mv.stage.cover.verb",     labelEn: "Cover art",  labelZh: "封面图",    verbEn: "Drawing cover",      verbZh: "正在绘制封面" },
     { id: "music",     etaSecs: 120, progressVerbKey: "mv.stage.music.verb",     labelEn: "Music",      labelZh: "音乐",      verbEn: "Composing music",    verbZh: "正在生成音乐" },
     { id: "video",     etaSecs: 45, progressVerbKey: "mv.stage.video.verb",     labelEn: "Video",      labelZh: "视频",      verbEn: "Rendering video",    verbZh: "正在渲染视频" },
@@ -8189,6 +8204,33 @@
         .stage("lyrics", [], { weight: 5 }, async () => {
           if (STAGE_ORDER.indexOf("lyrics") < resumeStartIdx) return null;
           setStage("lyrics", "running", "");
+          /* CSSOS_WAVE_2463 — 按【部数】放大歌词 ETA, 打法照 compose 的
+           * CSSOS_PHASE2_COMPOSE_ETA_DYNAMIC(#183)—— 同一个毛病同一个治法:
+           * 静态 ETA 配上可变工作量, 必然在某一档卡死在 96%。
+           *
+           * 部数口径与后端 __lyricsMaxTokensFor / __lyricsPartCountFor 对齐
+           * (三部曲 3; 歌剧/短剧/剧集按 sectionForm 里的数字, 3..12; 其余 1),
+           * 两边不一致的话"进度条觉得该结束了"和"后端还在写"就会错位。
+           * 换算: 8s 固定开销 + 每部约 3600 tok ÷ 50 tok/s ≈ 每部 72s。
+           * 实测参照: 单首 ≈ 80s, 三部曲 ≈ 223s。 */
+          try {
+            const _wt = String(state.workType || "single").toLowerCase();
+            let _parts = 1;
+            if (_wt === "triptych") _parts = 3;
+            else if (["opera", "shortplay", "short_play", "series", "tv_series", "film", "movie"].includes(_wt)) {
+              const _sf = Array.isArray(state.sectionForm) ? state.sectionForm.join(" ") : String(state.sectionForm || "");
+              const _n = Number((_sf.match(/(\d+)/) || [])[1] || 0);
+              _parts = Math.min(12, Math.max(3, _n || 5));
+            }
+            if (_parts > 1 && state.progress && state.progress.lyrics) {
+              const _newEta = Math.round(8 + _parts * 72);
+              state.progress.lyrics.etaSecs = _newEta;
+              console.info(
+                "%c[mv-pipeline][lyrics-eta] dynamic etaSecs=%ds for %d part(s) (workType=%s)",
+                "color:#08a", _newEta, _parts, _wt
+              );
+            }
+          } catch (_etaErr) { /* non-fatal */ }
           // CSSOS_MV_DAG_WAVE_7B 20260508 — pure helper. Helper returns
           // an output envelope; we sequence applyStageOutput +
           // recordEngine + dispatchStageEvents + setStage("done") here so

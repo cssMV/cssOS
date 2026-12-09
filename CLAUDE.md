@@ -987,16 +987,75 @@ sites may still reference them.
 
 ---
 
-## English is the single source of truth
+## 🔒 语言宪法 · 英文是唯一源语言 —— 【W2470 入宪 · 铁律】
 
-- All UI strings are authored in English in the source tree.
-- Other locales are produced by the W210 lazy LLM translation pipeline
-  (`tr("English")` → cache → Claude Sonnet 4.5 batch translate, cached at
-  `/srv/cssos/shared/i18n-cache/<locale>.json`).
-- **Never** hardcode Chinese (or any non-English) literals in markup or
-  JS. Use `data-i18n="..."` on DOM or `tr("English")` in JS.
-- `loginCopy(en, _zhIgnoredLegacy)` ignores its second arg and routes to
-  `tr(en)`.
+**Jing 2026-12-09:「一定要作为宪法铁律:我们的客户是全球用户,不只是中文和英文。
+所以,整个平台的源语言是英文,除非某些作品的源语言是人物的母语,否则都是英文,
+其他语言都是翻译于此。」**
+
+### 一、两件事,分清楚再动手
+
+| | 源语言 | 谁决定 |
+|---|---|---|
+| **平台**(界面、提示、按钮、报错、邮件、商店文案) | **一律英文** | 这条铁律 |
+| **作品**(歌词、字幕、念白) | **人物的母语** | 文明智能联动(`civToLanguageModule` / `civToLanguageServer`) |
+
+李白的歌词是中文、Beethoven 的是德文 —— 那是**作品**的源语言,由人物的文明决定,
+**不受这条铁律约束**。但承载它们的**界面**永远是英文源。
+
+**判断方法:** 这段文字是「平台在对用户说话」还是「作品本身的内容」?
+前者进 `tr()`,后者跟人物走。
+
+### 二、硬要求
+
+- 源码树里**只写英文**。UI 用 `data-i18n="..."`,JS 用 `tr("English")`。
+- 其余语言一律由 W210 懒翻译链产出(`tr("English")` → 缓存 → LLM 批翻,
+  落在 `/srv/cssos/shared/i18n-cache/<locale>.json`)。
+- **任何非英文字面量都不许硬编码** —— 中文尤其,因为我们最容易顺手写中文。
+  **英文也必须走键**(Jing 早前已收紧:英文是默认平台语言,但也要有键)。
+- `loginCopy(en, _zhIgnoredLegacy)` 第二参保留但忽略,一律路由 `tr(en)`。
+  新写的双参包装一律照这个样子。
+- **动态串:数字/变量留在翻译键外面。** `tr(n + " img")` 会让
+  `"1 img"` `"2 img"` `"5 img"` 各成一个键,把共享缓存撑成 N 份。
+  写 `String(n) + " " + tr("img")`。
+
+### 三、最危险的那一种违规:**看起来像 i18n,其实只认一种语言**
+
+```js
+function T(en, zh) { return zhUI() ? zh : en; }     // ❌ 别再写这种
+```
+
+这行字 2026-12-09 还活在 `app.watch-visual-pills.js` 里。它有两重毛病,
+**第二重比第一重严重得多**:
+
+1. 中文字面量硬编码在 JS 里;
+2. **它只认中文** —— 日语、法语、西班牙语、阿拉伯语……全部回落英文,
+   **等于根本没有翻译**。
+
+而第 2 条一直藏在第 1 条后面:屏幕上**看得见中文**,于是所有人(包括我)都以为
+"这块做过 i18n 了"。**有中文 ≠ 有国际化。只有两种语言的开关,是国际化的反面。**
+
+正确写法:
+
+```js
+function T(en, _zhIgnoredLegacy) {
+  try { if (typeof globalThis.tr === "function") return globalThis.tr(en); } catch (_e) {}
+  return en;
+}
+```
+
+### 四、数据库里的文案不会被翻译链碰到
+
+`work_media_versions.label` 这类**存进库的展示文案**,`tr()` 永远够不着它。
+所以**系统自己生成的标签一律写英文**(用户自己起的名字当然随用户)。
+写中文标签 = 英文界面的用户会在胶囊上看到中文,而且没有任何办法补救。
+
+### 五、红线
+
+1. 新增任何用户可见的文案前,先问:**它会不会被非中英文用户看到?** 会 → 必须走 `tr()`。
+2. 发现「只认中文/只认两种语言」的旧代码,**按第三节的样子改掉**,不要照它再写一份。
+3. 巡检别只 `grep` 中文 —— 真正的违规是**整块没走翻译链**,
+   裸 grep 中文会高估 10–50×(注释、死的第二参、母语数据都会命中)。
 
 ---
 

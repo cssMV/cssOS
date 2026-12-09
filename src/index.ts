@@ -56669,10 +56669,19 @@ app.get("/api/works/public/:id", async (req, res) => {
             AND url IS NOT NULL AND url <> ''
           ORDER BY COALESCE(lang,''), version_no ASC`,
         [id]));
-      const seenUrl = new Set<string>();
+      /* 同一 url 的多行里, 留【信息最全】的那一行, 不是碰巧排在前面的那一行。
+       * 第一部正是这样: 'original'(有标签「原版画面(配 ♪1)」)与 lang 为空那行
+       * 指向同一个地址, 而排序把空的那行排在前面 —— 留错一行, 用户看到的就是
+       * 一格【空白胶囊】。按 (有标签, 有时长, 是当前) 打分, 高者胜。 */
+      const score = (r: { label: string | null; duration_secs: number | null; is_current: boolean }) =>
+        (r.label && r.label.trim() ? 4 : 0) + (r.duration_secs ? 2 : 0) + (r.is_current ? 1 : 0);
+      const bestByUrl = new Map<string, typeof rv.rows[number]>();
       for (const v of rv.rows) {
-        if (seenUrl.has(v.url)) continue;
-        seenUrl.add(v.url);
+        const cur = bestByUrl.get(v.url);
+        if (!cur || score(v) > score(cur)) bestByUrl.set(v.url, v);
+      }
+      for (const v of rv.rows) {
+        if (bestByUrl.get(v.url) !== v) continue;
         videoVersions.push({
           key: `${v.lang || ""}|${v.version_no}`,
           lang: v.lang,

@@ -251,8 +251,10 @@
      * 固定开销那么大是因为 KIE 聚合器把整份内容攒到最后一口才吐(实测 deltas 恒为 1,
      * 即【假流式】), 所以用户等的是全量 wall-clock, 不是首字时间。
      *
-     * 多部作品按部数放大, 见下面 runAll 里 setStage("lyrics","running") 之后那段
-     * 动态覆盖 —— 写死 80 会让三部曲(约 223s)重新卡死在 96%。 */
+     * 【不要在这里按部数放大】—— 多部作品到不了这条曲线。runAll 只服务单首;
+     * 多部走 runMultiPart() → 后端 create_work + enqueueMultipartPartsGeneration 逐部生成,
+     * 前端自 W1449 起只轮询 generation-progress。详见下面 setStage("lyrics","running")
+     * 之后那段 W2463b 说明(我上一版真加了动态放大, 是死代码, 已拆)。 */
     { id: "lyrics",    etaSecs: 80, progressVerbKey: "mv.stage.lyrics.verb",    labelEn: "Lyrics",     labelZh: "歌词",      verbEn: "Writing lyrics",     verbZh: "正在生成歌词" },
     { id: "cover",     etaSecs: 18, progressVerbKey: "mv.stage.cover.verb",     labelEn: "Cover art",  labelZh: "封面图",    verbEn: "Drawing cover",      verbZh: "正在绘制封面" },
     { id: "music",     etaSecs: 120, progressVerbKey: "mv.stage.music.verb",     labelEn: "Music",      labelZh: "音乐",      verbEn: "Composing music",    verbZh: "正在生成音乐" },
@@ -8204,33 +8206,21 @@
         .stage("lyrics", [], { weight: 5 }, async () => {
           if (STAGE_ORDER.indexOf("lyrics") < resumeStartIdx) return null;
           setStage("lyrics", "running", "");
-          /* CSSOS_WAVE_2463 — 按【部数】放大歌词 ETA, 打法照 compose 的
-           * CSSOS_PHASE2_COMPOSE_ETA_DYNAMIC(#183)—— 同一个毛病同一个治法:
-           * 静态 ETA 配上可变工作量, 必然在某一档卡死在 96%。
+          /* CSSOS_WAVE_2463b — 这里【刻意不做】按部数放大 ETA。我上一版加了, 是错的, 拆掉了。
            *
-           * 部数口径与后端 __lyricsMaxTokensFor / __lyricsPartCountFor 对齐
-           * (三部曲 3; 歌剧/短剧/剧集按 sectionForm 里的数字, 3..12; 其余 1),
-           * 两边不一致的话"进度条觉得该结束了"和"后端还在写"就会错位。
-           * 换算: 8s 固定开销 + 每部约 3600 tok ÷ 50 tok/s ≈ 每部 72s。
-           * 实测参照: 单首 ≈ 80s, 三部曲 ≈ 223s。 */
-          try {
-            const _wt = String(state.workType || "single").toLowerCase();
-            let _parts = 1;
-            if (_wt === "triptych") _parts = 3;
-            else if (["opera", "shortplay", "short_play", "series", "tv_series", "film", "movie"].includes(_wt)) {
-              const _sf = Array.isArray(state.sectionForm) ? state.sectionForm.join(" ") : String(state.sectionForm || "");
-              const _n = Number((_sf.match(/(\d+)/) || [])[1] || 0);
-              _parts = Math.min(12, Math.max(3, _n || 5));
-            }
-            if (_parts > 1 && state.progress && state.progress.lyrics) {
-              const _newEta = Math.round(8 + _parts * 72);
-              state.progress.lyrics.etaSecs = _newEta;
-              console.info(
-                "%c[mv-pipeline][lyrics-eta] dynamic etaSecs=%ds for %d part(s) (workType=%s)",
-                "color:#08a", _newEta, _parts, _wt
-              );
-            }
-          } catch (_etaErr) { /* non-fatal */ }
+           * 理由: runAll 只服务【单首作品】。多部作品根本到不了这里 ——
+           * runCreateDispatch() 里 `state.structure !== "single"` 就转去 runMultiPart(),
+           * 那条路走后端 create_work 批量引擎(各部歌词随 parts_plan 返回)+
+           * enqueueMultipartPartsGeneration 在 cssOS.service 里【逐部】跑完整生成;
+           * 前端自 W1449 起是纯 TV(noAutoRun + 轮询 generation-progress), 不再逐部驱动 runAll
+           * (W1449 原话: 旧的前端逐部驱动「违宪: 浏览器一重载/关标签/OOM 就断, 剩余部永不出」)。
+           *
+           * 所以 state.workType 在这条路上永远不是多部值, 那段代码恒不生效 = 看着在工作的死代码。
+           * 更糟的是万一哪天有人给 state.workType 填上 "triptych", 它会把【一部】的 ETA
+           * 放大三倍 —— 从"ETA 偏小卡在 96%"直接翻成"ETA 偏大, 进度条爬到 20% 就结束了"。
+           *
+           * 上面 STAGES 里的 etaSecs: 80 就是按【单首十节 3600 tok】实测标定的, 这条路只需要它。
+           * 多部作品的进度由后端 generation-progress 真实驱动, 不经过这条曲线。 */
           // CSSOS_MV_DAG_WAVE_7B 20260508 — pure helper. Helper returns
           // an output envelope; we sequence applyStageOutput +
           // recordEngine + dispatchStageEvents + setStage("done") here so

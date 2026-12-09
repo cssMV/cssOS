@@ -37,11 +37,17 @@
   var PREF_KEY = "cssos.visual.mode";        // "video" | "hybrid" | "slides"
   var COVER_N_KEY = "cssos_mvp_param_cover_count";
 
-  function zhUI() {
-    try { return String(document.documentElement.lang || navigator.language || "").toLowerCase().indexOf("zh") === 0; }
-    catch (_e) { return false; }
+  /* W2469b —— 英文是唯一真源, 其余语言一律由 W210 翻译链产出。
+   *
+   * 原来这里是 `T(en, zh) { return zhUI() ? zh : en; }` —— 两重毛病:
+   *   1. 中文字面量【硬编码】在 JS 里(违反平台铁律);
+   *   2. 它【只认中文】—— 日语/法语/西班牙语等一律回落英文, 等于根本没翻译。
+   * 照平台既有的 `loginCopy(en, _zhIgnoredLegacy)` 办法改: 第二个参数保留但忽略,
+   * 一律路由到 tr(en)。调用点的中文已全部删掉。 */
+  function T(en, _zhIgnoredLegacy) {
+    try { if (typeof globalThis.tr === "function") return globalThis.tr(en); } catch (_e) {}
+    return en;
   }
-  function T(en, zh) { return zhUI() ? zh : en; }
 
   function pref() { try { return localStorage.getItem(PREF_KEY) || ""; } catch (_e) { return ""; } }
   function setPref(v) { try { localStorage.setItem(PREF_KEY, v); } catch (_e) {} }
@@ -233,7 +239,7 @@
   }
   function verLabel(v) {
     var s = String(v.label || "").trim();
-    return s || (T("Version ", "\u7248\u672c ") + String(v.version || "?"));
+    return s || (T("Version ") + String(v.version || "?"));
   }
   /* 比【路径】不比整串 URL: 播放地址带短时效签名 token, 比整串会每次都判成
    * "换了一版" → 每 2 秒 reload 一次视频。 */
@@ -302,12 +308,12 @@
     var isReal    = (w.is_real_video_mv === true) || kind === "video";
 
     var out = [];
-    out.push({ key: "slides", glyph: "\ud83d\uddbc", label: T("Slideshow", "\u5e7b\u706f"),
-               spec: T(n + " img", n + "\u5f20"), n: n, rendered: hasFile,
+    out.push({ key: "slides", glyph: "\ud83d\uddbc", label: T("Slideshow"),
+               spec: String(n) + " " + T("img"), n: n, rendered: hasFile,
                avail: hasSlides || hasFile });
-    out.push({ key: "hybrid", glyph: "\ud83c\udf9e", label: T("Hybrid video", "\u6df7\u5408\u89c6\u9891"),
+    out.push({ key: "hybrid", glyph: "\ud83c\udf9e", label: T("Hybrid video"),
                spec: hasFile ? resLabel() : "", avail: hasFile && hasSlides });
-    out.push({ key: "video", glyph: "\ud83c\udfac", label: T("Real video", "\u771f\u89c6\u9891"),
+    out.push({ key: "video", glyph: "\ud83c\udfac", label: T("Real video"),
                spec: hasFile ? resLabel() : "", avail: isReal && hasFile });
 
     /* 版本格只在【真视频被选中】时展开 —— 它们是真视频的下一层, 不是平级的第四种形态。
@@ -400,7 +406,7 @@
       b.appendChild(g); b.appendChild(n);
       if (f.spec) { var sp = document.createElement("span"); sp.className = "cssos-vspec"; sp.textContent = "· " + f.spec; b.appendChild(sp); }
       b.title = f.label + (f.spec ? " \u00b7 " + f.spec : "")
-        + (ok ? "" : " \u00b7 " + T("not available for this work", "\u8fd9\u4e2a\u4f5c\u54c1\u6ca1\u6709\u8fd9\u4e00\u5f62\u6001"));
+        + (ok ? "" : " \u00b7 " + T("not available for this work"));
       b.addEventListener("click", function (e) {
         e.stopPropagation();
         /* 不可用的形态: 照列(让用户知道有这回事), 但点了【什么都不做】——

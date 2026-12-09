@@ -1,0 +1,11 @@
+# CSSOS_WAVE_2467 20261209 — 每分钟一次。Jing:「每分钟查一次会话表。」
+[Unit]
+Description=cssOS — 每分钟跑一次会话健康探针 (W2467)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Unit=cssos-session-health.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+# CSSOS_WAVE_2467 20261209 — 会话健康探针(见 ops/cssos-session-health.sh 顶部说明)
+[Unit]
+Description=cssOS 会话健康探针 — 库通而进程卡死时自动重启 (W2467)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/cssos/bin/cssos-session-health.sh
+# 需要 systemctl restart cssOS.service, 所以不能收缩到 ProtectSystem=strict 的默认集外;
+# 只给它写 /srv/cssos/shared(JSONL + 状态文件), 其余只读。
+ProtectSystem=strict
+ReadWritePaths=/srv/cssos/shared
+PrivateTmp=true
+TimeoutStartSec=120

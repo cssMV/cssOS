@@ -28,7 +28,7 @@ import * as cssosWechat from "./payments/wechat";
 import * as cssosNihao from "./payments/nihaopay";
 import dotenv from "dotenv";
 import { WebSocketServer, WebSocket } from "ws";
-import { getDatabaseUrl, getPool, withClient } from "./db";
+import { getDatabaseUrl, getPool, withClient, waitForDatabase, isDbConnectivityError } from "./db";
 import { runMigrations } from "./db/migrate";
 import { rateLimitCheck, rateLimitCleanup } from "./lib/rate-limit";
 import { optimizeAndUploadAsync } from "./storage/image-optimize";
@@ -69181,6 +69181,19 @@ async function start() {
     transcribeModel: getOpenAiTranscribeModel(),
   });
   if (DATABASE_URL) {
+    /* CSSOS_WAVE_2467 20261209 — 连通性预检。连不上就【退出】让 systemd 重来,
+     * 绝不进入 degraded mode 裸跑(2026-12-09 的 6 小时登录停摆就是那样来的)。
+     * waitForDatabase() 自己会耐心重试到 ~90 秒, 所以重启频率远低于 systemd 的
+     * 启动限流阈值; 配套还关掉了限流本身。详见 src/db/index.ts 的 W2467 说明。 */
+    try {
+      await waitForDatabase();
+    } catch (err) {
+      console.error(
+        "[db-boot] 启动期数据库始终连不上 —— 退出, 交给 systemd 重启 (绝不降级裸跑)",
+        err,
+      );
+      process.exit(1);
+    }
     try {
       await runMigrations();
       // W1703 — 注入图像生成器(单一来源 callImageGen), 让乐谱队列能出忠实 MV, 而 worker 无需 import 本文件。
@@ -69266,6 +69279,17 @@ async function start() {
         Number(commerce?.payoutSweepMs || stripePayoutSweepMsEnv()),
       );
     } catch (err) {
+      /* CSSOS_WAVE_2467 — 连接类错误在这里【也】是致命的: 预检通过之后连接才断,
+       * 说明数据库正在抖, 后面每一句都要用它。退出重来几秒就能恢复;
+       * 留着裸跑就是 2026-12-09 那 6 小时。
+       * 非连接类(某个迁移是死码、某个后台初始化失败)仍然照 W2438「继续+吵闹」。 */
+      if (isDbConnectivityError(err)) {
+        console.error(
+          "[db-boot] 启动期数据库连接中断 —— 退出, 交给 systemd 重启 (绝不降级裸跑)",
+          err,
+        );
+        process.exit(1);
+      }
       console.error(
         "Startup DB bootstrap failed; continuing in degraded mode",
         err,

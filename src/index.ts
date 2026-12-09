@@ -30161,6 +30161,37 @@ function isCreditsError(status: number, body: string): boolean {
   return /credit|balance|quota|insufficient|payment|exhausted|out of/.test(s);
 }
 
+/* CSSOS_WAVE_2460 20261208 — Jing「同意」: DNS 解析失败 = 不可重试, 立即让给下一家。
+ *
+ * 2026-12-08/09 实测: kie.ai 整个域名被注册商置于 clientHold(whois: Domain Status
+ * clientHold + inactive + Name Server 空; .ai 注册局权威服务器带 aa 返回 NXDOMAIN),
+ * 于是对 api.kie.ai 的每一次 fetch 都在 DNS 这一层就失败。生产日志:
+ *   kie attempt 1/3 … 2/3 aborted after 1352ms … 3/3 aborted after 2478ms: fetch failed
+ *   → kie 504 → kie_gpt threw → kie_gemini threw → ⚠ DEGRADED 由 gemini 接单
+ * 每次生成白赔约 5 秒才轮到真正能接单的那家。
+ *
+ * 【域名解析不出来, 重试三次结果一模一样】—— 与 W2053 的 no_available_account 同一个
+ * 道理(上游结构性不可用, 不是网络抖动), 所以判据也放在 isCreditsError 旁边。
+ *
+ * 为什么要挖 cause: Node 的 fetch 在 DNS 失败时 message 恒为 "fetch failed",
+ * 真实原因(code=ENOTFOUND)藏在 err.cause 里。原来的日志只打 message, 所以
+ * journalctl 里 grep ENOTFOUND 三天零命中 —— 【不是没发生, 是没被记下来】。
+ * 这个函数顺着 cause 链挖, 调用方把挖到的 code 一起打进日志。 */
+function dnsFailureCode(err: unknown): string {
+  const CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "EAI_NODATA", "EAI_FAIL"]);
+  let cur: unknown = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    const e = cur as { code?: unknown; errno?: unknown; syscall?: unknown; message?: unknown; cause?: unknown };
+    const code = String(e?.code || "").toUpperCase();
+    if (CODES.has(code)) return code;
+    // syscall=getaddrinfo 也只可能是解析阶段失败(code 偶尔缺失时的兜底)
+    if (String(e?.syscall || "") === "getaddrinfo") return code || "GETADDRINFO";
+    if (/getaddrinfo|ENOTFOUND|EAI_AGAIN/i.test(String(e?.message || ""))) return code || "ENOTFOUND";
+    cur = e?.cause;
+  }
+  return "";
+}
+
 /* CSSOS_PERSON_MV_WAVE66 20260508 — Jing — routers honor engine_health.disabled_until.
  * Wave 59 wrote disabled_until on 5+ consecutive failures but routers kept
  * trying every provider. Now each router checks isEngineDisabled(provider)
@@ -30723,11 +30754,27 @@ async function callLlm(req: LlmRequest): Promise<LlmResponse> {
              * 否则一次主动掐断会变成整条 callLlm 异常, 连降级到下一家的机会都没有。
              * 转成 kieStreamErr 后, 走的是和「流断了」完全同一条判断。 */
             kieStreamErr = kieAbortReason || String((e as Error)?.message || e);
-            console.warn(`[llm-router] kie attempt ${attempt}/${KIE_MAX_ATTEMPTS} aborted after ${Date.now() - kieT0}ms: ${kieStreamErr.slice(0, 120)}`);
+            /* CSSOS_WAVE_2460 20261208 — 把 cause 链里的真实原因挖出来一起打。
+             * message 恒为 "fetch failed", 只打它等于把 DNS 失败记成"网络不明原因"。 */
+            const __kieDns = dnsFailureCode(e);
+            console.warn(`[llm-router] kie attempt ${attempt}/${KIE_MAX_ATTEMPTS} aborted after ${Date.now() - kieT0}ms: ${kieStreamErr.slice(0, 120)}${__kieDns ? ` (cause=${__kieDns})` : ""}`);
             /* resp 可能还没被赋值(fetch 自己抛的)。循环外有 `resp.ok` / `resp.status`,
              * 拿 undefined 读属性会当场 TypeError —— 那就不是"降级"而是"崩"。
              * 补一个说实话的 504, 让下游统一逻辑照常走。 */
             if (!resp) resp = new Response(null, { status: 504, statusText: "kie_aborted" });
+            /* CSSOS_WAVE_2460 — DNS 解析失败不重试, 立刻让给下一家。
+             *
+             * ⚠ 闸必须装在【catch 里】。上面 W2053 的 no_available_account 那条判据在
+             * try 块中、紧挨重试判断 —— 但 fetch 自己抛出时(DNS 失败正是这种)根本到不了
+             * 那里: catch 跑完就落到下一次循环。生产日志"attempt 2/3 / 3/3 aborted"
+             * 就是这么来的。放错分支 = 部署后实测照样跑满三次(W2053 原注释也记着同一个坑)。
+             *
+             * kieStreamErr 保持原值不动 —— 循环外的 isCreditsError / lastErr 还要读它,
+             * 改了它就把一个"降级"改成了别的语义。 */
+            if (__kieDns) {
+              console.warn(`[llm-router] kie DNS 解析失败(${__kieDns}) — 域名不可达, 重试无意义, 省下 ${KIE_MAX_ATTEMPTS - attempt} 次, 直接让给下一家`);
+              break;
+            }
           } finally {
             clearTimeout(tStall); clearTimeout(tHard);
           }

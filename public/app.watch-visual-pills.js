@@ -237,9 +237,15 @@
     if (r) return r;
     return v && v.duration_secs ? (Math.round(v.duration_secs) + "s") : "";
   }
+  /* 库里的标签也要【当成翻译键】送进 tr() —— 这是 W2470 语言宪法第四节:
+   * 存进数据库的展示文案, 翻译链本来够不着它, 写英文也只是"英文硬编码"。
+   * 送进 tr() 之后, 英文用户看到原文、其余语言由 W210 链翻译, 才算真的国际化。
+   * 前提是标签【只写概念、不带数字】—— "Recut (Take 2)" 是一个键,
+   * "Recut (348s)/(407s)/(378s)" 就是三个键。数字一律交给 spec 位。 */
   function verLabel(v) {
-    var s = String(v.label || "").trim();
-    return s || (T("Version ") + String(v.version || "?"));
+    var s = String((v && v.label) || "").trim();
+    if (s) return T(s);
+    return T("Version") + " " + String((v && v.version) || "?");
   }
   /* 比【路径】不比整串 URL: 播放地址带短时效签名 token, 比整串会每次都判成
    * "换了一版" → 每 2 秒 reload 一次视频。 */

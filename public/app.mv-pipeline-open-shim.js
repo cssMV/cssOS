@@ -57,9 +57,31 @@
     if (typeof globalThis.cssosLoadPanel === "function") {
       if (!loadInflight) loadInflight = globalThis.cssosLoadPanel("mv-pipeline");
       loadInflight.then(function () {
-        if (typeof globalThis.openMvPipelinePanel === "function" &&
-            globalThis.openMvPipelinePanel.__cssosShim !== true) {
-          try { globalThis.openMvPipelinePanel.apply(null, args); }
+        /* CSSOS_WAVE_2459 20261208 — Jing「检查所有生成入口, 是否真的可以生成出作品?」
+         *
+         * 判据必须查闭包里的 _teReal, 【不能查 globalThis.openMvPipelinePanel】。
+         * 原来那句 `globalThis.openMvPipelinePanel.__cssosShim !== true` 永远为 false:
+         * 下面 W1500 的《时间帝国》守卫用 defineProperty 把 opener 包成 teGuardedOpen,
+         * getter 永远返回这个包装器, 而包装器自己也打了 __cssosShim = true(第 135 行)。
+         * 于是重模块明明加载好了, 这里也只会落到 else 打一行 warn ——
+         * 【真 opener 一次都没被调用】= 任何生成入口的第一次点击被吞掉, 第二次才真开始。
+         *
+         * 实测(生产, 干净页, 走 autoStart:false 的不生成路径):
+         *   第 1 次调用 → cssmvRunPipeline false→true(模块装上了), 面板没建出来,
+         *                控制台 "[mv-pipeline-shim] panel module loaded but didn't expose…"
+         *   第 2 次调用 → 面板建出来了
+         * 影响面 = 凡走 openMvPipelinePanel 的入口: logo/长按/mic/▶/watch-btn/键盘 N/
+         * 应用渲染/右键一键MV/人物卡/胶囊＋/上传音源/草稿续跑/分享 CTA/mv-import。
+         * (AI 助理多部编排与「未完成作品续跑」走别的链, 本来就没事 —— 这也是为什么
+         *  作品一直生成得出来, 这个 bug 藏住了。)
+         *
+         * 直接调 _teReal 而不是再走一遍 getter: 后者会把《时间帝国》守卫再跑一次,
+         * 而它在这次调用的第一趟里已经判过了。
+         *
+         * 并发不必在这里去重: runAll 最前面有 W2169 的 8 秒重复触发闸(它才是真源),
+         * 加载窗口内连点多次最多被它拦下并打出调用栈, 不会双倍烧钱。 */
+        if (typeof _teReal === "function" && _teReal !== placeholder) {
+          try { _teReal.apply(null, args); }
           catch (err) { console.warn("[mv-pipeline-shim] heavy opener threw:", err); }
         } else {
           console.warn("[mv-pipeline-shim] panel module loaded but didn't expose openMvPipelinePanel");
@@ -83,9 +105,9 @@
         s.src = tag.getAttribute("src");
         s.async = false;
         s.onload = function () {
-          if (typeof globalThis.openMvPipelinePanel === "function" &&
-              globalThis.openMvPipelinePanel.__cssosShim !== true) {
-            try { globalThis.openMvPipelinePanel.apply(null, args); } catch (_) {}
+          /* W2459 — 与上面同一个修法同一个理由: 查 _teReal, 不查公开 getter。 */
+          if (typeof _teReal === "function" && _teReal !== placeholder) {
+            try { _teReal.apply(null, args); } catch (_) {}
           }
         };
         document.head.appendChild(s);

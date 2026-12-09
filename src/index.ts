@@ -30192,6 +30192,94 @@ function dnsFailureCode(err: unknown): string {
   return "";
 }
 
+/* CSSOS_WAVE_2462 20261208 — Jing「做」: 按 HOST 的 DNS 断路器。
+ *
+ * 承 W2460。那一波只治了【同一格内不重试三次】, 但 kie / kie_gpt / kie_gemini
+ * 是【三个 provider 格共用一个 host api.kie.ai】, 于是每格还要各自白试一次 DNS。
+ * 生产日志(Dec 09 01:02):
+ *   kie 504: fetch failed → kie_gpt threw: fetch failed → kie_gemini threw: fetch failed
+ * 三跳各约 1 秒, 全花在同一个解析不出来的域名上。
+ *
+ * 【判据必须是 host, 不是 provider】—— 这是本波的全部意义。按 provider 记,
+ * 三格互不知情, 省不掉任何东西; 按 host 记, 第一格栽了后面两格直接跳过, 一次都不发。
+ *
+ * 为什么只对 DNS 失败开闸, 不对普通失败开:
+ * DNS NXDOMAIN 是【确定性的、全域的、持续的】—— 同一秒里换哪个 provider 格、
+ * 重试多少次, 结果都一样, 所以跳过是纯收益。而 HTTP 5xx / 超时 / 限流是偶发的,
+ * 拿它们冷冻整家 provider 风险远大于收益(一次抖动就把有余额的通道冻掉 60 秒)。
+ *
+ * 冷却只给 60 秒, 并且是【自然半开】: 到点就放一次真实尝试过去, 成功立刻清除,
+ * 再失败再冷却。域名随时可能恢复(kie.ai 正处在 clientHold, 解除就会立刻能用),
+ * 冷却太长 = KIE 回来了我们还在绕过它, 那就违反「三强打前锋」的引擎铁律了。
+ *
+ * 清除的时机刻意宽松: 只要对该 host 的请求【在 HTTP 层拿到了任何响应】就清 ——
+ * 哪怕是 401/402/500。那已经证明 DNS 是好的, 而本断路器只管 DNS。 */
+const LLM_HOST_DNS_COOLDOWN_MS = Math.max(
+  5_000,
+  Number(process.env.LLM_HOST_DNS_COOLDOWN_MS || 60_000),
+);
+const __llmHostDnsDown = new Map<string, { until: number; code: string; since: number; skips: number }>();
+
+function llmHostOf(url: string): string {
+  try { return new URL(String(url)).host; } catch { return ""; }
+}
+
+function markLlmHostDnsDown(url: string, code: string): void {
+  const host = llmHostOf(url);
+  if (!host) return;
+  const prev = __llmHostDnsDown.get(host);
+  const now = Date.now();
+  __llmHostDnsDown.set(host, {
+    until: now + LLM_HOST_DNS_COOLDOWN_MS,
+    code,
+    since: prev?.since || now,
+    skips: prev?.skips || 0,
+  });
+  if (!prev) {
+    console.warn(`[llm-router] 断路器合上: ${host} DNS 解析失败(${code}) — 接下来 ${LLM_HOST_DNS_COOLDOWN_MS}ms 内指向它的 provider 一律跳过, 不再白试`);
+  }
+}
+
+function clearLlmHostDnsDown(url: string): void {
+  const host = llmHostOf(url);
+  if (!host) return;
+  const prev = __llmHostDnsDown.get(host);
+  if (!prev) return;
+  __llmHostDnsDown.delete(host);
+  console.warn(`[llm-router] 断路器打开: ${host} 恢复可达(冷却期内共跳过 ${prev.skips} 次, 已停摆 ${Math.round((Date.now() - prev.since) / 1000)}s)`);
+}
+
+/** 该 url 的 host 是否仍在 DNS 冷却期内。到点自然半开(返回 null = 放一次真实尝试过去)。 */
+function llmHostDnsCooling(url: string): { host: string; code: string; leftMs: number } | null {
+  const host = llmHostOf(url);
+  if (!host) return null;
+  const st = __llmHostDnsDown.get(host);
+  if (!st) return null;
+  const leftMs = st.until - Date.now();
+  if (leftMs <= 0) return null;          // 半开: 不删条目, 让这一次真实尝试去决定(成功→clear, 再失败→重新 mark)
+  st.skips += 1;
+  return { host, code: st.code, leftMs };
+}
+
+/** 给 callLlm 的 fetch 再套一层: 成功就清断路器, DNS 失败就按 host 合上。
+ *  装在 fetch 这一层而不是各个 provider 分支的 catch 里 —— 一处覆盖全部分支
+ *  (kie / kie_gpt / kie_gemini / 以及将来新增的任何格), 不留"忘了接的那一格"。 */
+function withLlmHostDnsCircuit(f: typeof globalThis.fetch): typeof globalThis.fetch {
+  return ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string"
+      ? input
+      : (input instanceof URL ? input.href : String((input as Request)?.url || ""));
+    return f(input as RequestInfo, init).then(
+      (resp) => { clearLlmHostDnsDown(url); return resp; },
+      (err) => {
+        const code = dnsFailureCode(err);
+        if (code) markLlmHostDnsDown(url, code);
+        throw err;
+      },
+    );
+  }) as typeof globalThis.fetch;
+}
+
 /* CSSOS_PERSON_MV_WAVE66 20260508 — Jing — routers honor engine_health.disabled_until.
  * Wave 59 wrote disabled_until on 5+ consecutive failures but routers kept
  * trying every provider. Now each router checks isEngineDisabled(provider)
@@ -30385,7 +30473,10 @@ async function resolveEngineModel(
 async function callLlm(req: LlmRequest): Promise<LlmResponse> {
   // CSSOS_WAVE_202 — shadow global fetch with a 60s-timeout wrapper.
   // eslint-disable-next-line @typescript-eslint/no-shadow
-  const fetch = makeTimeoutFetch(req.timeout_ms || LLM_ROUTER_TIMEOUT_MS);   // W1815 — 允许单次调用放宽(歌词链)
+  /* W2462 — 外面再套一层按 host 的 DNS 断路器(见 withLlmHostDnsCircuit)。
+   * 顺序重要: 超时包装在内层, 断路器在外层 —— 这样断路器看到的是最终的成败,
+   * 包括被超时 abort 的那一次(abort 不是 DNS 失败, dnsFailureCode 判它为 "", 不会误合闸)。 */
+  const fetch = withLlmHostDnsCircuit(makeTimeoutFetch(req.timeout_ms || LLM_ROUTER_TIMEOUT_MS));   // W1815 — 允许单次调用放宽(歌词链)
   const order = llmProviderOrder(req.prefer);
   let lastErr = "no_providers_available";
   let lastStatus = 0;
@@ -30394,6 +30485,17 @@ async function callLlm(req: LlmRequest): Promise<LlmResponse> {
     const cfg = LLM_PROVIDER_DEFAULTS[provider];
     const apiKey = String(process.env[cfg.keyEnv] || "").trim();
     if (!apiKey) continue;
+    /* W2462 — 该 host 的 DNS 刚栽过且还在冷却 → 这一格直接跳过, 连 fetch 都不发。
+     * 位置必须在这里: 再往下一行就开始拼请求/发网络了。
+     * lastErr/lastStatus 要如实写 —— 万一整条链全被跳过, 调用方得看到
+     * "host_dns_down" 而不是默认的 "no_providers_available"(那会把人引向"没配 key")。 */
+    const __dnsCool = llmHostDnsCooling(cfg.url);
+    if (__dnsCool) {
+      console.warn(`[llm-router] ${provider} 跳过 — ${__dnsCool.host} DNS 仍在冷却(${__dnsCool.code}, 还剩 ${__dnsCool.leftMs}ms), 不白试`);
+      lastErr = `host_dns_down_${__dnsCool.code}`;
+      lastStatus = 503;
+      continue;
+    }
     // CSSOS_WAVE_180 — precedence: per-request prefer_model > env
     // override > provider default. Per-request wins because callers
     // who know they need a specific model (long-form drama, vision)

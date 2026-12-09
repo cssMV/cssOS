@@ -181,6 +181,113 @@
    * 全是我们自己用封面拼出来的幻灯片视频, 一个真视频都没有。按"有 mp4 = 真视频"来标,
    * 屏幕上就是在撒谎。后端没给 visual_kind 时一律按【幻灯】处理 —— 宁可少标, 绝不错标。
    * 等用户以后真的加了视频, 后端把 kind 升成 video/hybrid, 这里自然长出三颗。 */
+  /* ── W2469 · 版本格 ───────────────────────────────────────────────────
+   * 胶囊原来只管【形态】(真视频/混合/幻灯), 不管【版本】: 它读的是
+   * preview_video_url 这一个单值, 所以一个作品永远只能摆出一格画面。
+   * 旧版本的行和字节都在 work_media_versions 里留着(一版一行, 天生无上限),
+   * 缺的从来不是存储, 是【读】。这里把它读出来, 每一版摆一格。 */
+  function versionList(w) {
+    try {
+      var a = (w && Array.isArray(w.video_versions)) ? w.video_versions : [];
+      return a.filter(function (v) { return v && typeof v.url === "string" && v.url.trim(); });
+    } catch (_e) { return []; }
+  }
+  function verKey(v) { return "ver:" + String(v.key || (String(v.lang || "") + "|" + v.version)); }
+  /* 版本的规格文字: 库里存了分辨率就显示分辨率(Jing 要的"不同的分辨率版本"),
+   * 没存就退回时长。各版时长本来就不同(342 / 348 …), 足以区分。 */
+  var _resCache = {};     // url(路径) → "1470×630"
+  var _resPending = {};
+  /* 库里没有存分辨率的列, 所以这里【懒探测】: 每一版只取一次 metadata
+   * (preload="metadata", 不下整片), 拿到就缓存并重画一次胶囊。
+   * 探不到就退回时长 —— 各版时长本来就不同(342 / 348 …), 足以区分。 */
+  function probeRes(url) {
+    var k;
+    try { k = new URL(url, location.href).pathname; } catch (_e) { k = String(url); }
+    if (_resCache[k] || _resPending[k]) return _resCache[k] || "";
+    _resPending[k] = 1;
+    try {
+      var el = document.createElement("video");
+      el.preload = "metadata";
+      el.muted = true;
+      el.addEventListener("loadedmetadata", function () {
+        var w = el.videoWidth || 0, h = el.videoHeight || 0;
+        if (w > 0 && h > 0) _resCache[k] = w + "\u00d7" + h;
+        delete _resPending[k];
+        try { el.removeAttribute("src"); el.load(); } catch (_e1) {}
+        try {
+          var bar = document.getElementById("watch-language-pill");
+          if (bar) bar.dataset.visualSig = "";       // 让下一次 sync 带上分辨率重画
+        } catch (_e2) {}
+      }, { once: true });
+      el.addEventListener("error", function () { delete _resPending[k]; }, { once: true });
+      el.src = url;        // 绝不写空串(W2415): 这里一定有值, 调用处已过滤
+    } catch (_e) { delete _resPending[k]; }
+    return "";
+  }
+  function verSpec(v) {
+    var u = String((v && v.url) || "").trim();
+    if (!u) return "";
+    var r = probeRes(u);
+    if (r) return r;
+    return v && v.duration_secs ? (Math.round(v.duration_secs) + "s") : "";
+  }
+  function verLabel(v) {
+    var s = String(v.label || "").trim();
+    return s || (T("Version ", "\u7248\u672c ") + String(v.version || "?"));
+  }
+  /* 比【路径】不比整串 URL: 播放地址带短时效签名 token, 比整串会每次都判成
+   * "换了一版" → 每 2 秒 reload 一次视频。 */
+  function samePath(a, b) {
+    try { return new URL(a, location.href).pathname === new URL(b, location.href).pathname; }
+    catch (_e) { return String(a) === String(b); }
+  }
+  /* 换版本 = 换 <video> 的 src。三条硬规矩, 一条都不能省:
+   *  1. 绝不写 src="" —— 空串会被解析成【首页地址】, 那是 Safari 强退的真因(W2415)。
+   *     拿不到地址就【不换】, 保持现状。
+   *  2. 对回【音频】的进度, 不是视频自己的 —— 四轨分离, 歌声在
+   *     <audio#watch-audio-preview>(W653 单一音频权威), 只对视频会音画分家。
+   *     这与 cssosSeekBy 是同一条规矩, 刻意照抄, 不另写一套。
+   *  3. 各版时长不同(342 / 348 …), seek 目标必须夹在新版时长内。 */
+  function switchVersion(key, w) {
+    var vers = versionList(w), hit = null;
+    for (var i = 0; i < vers.length; i++) if (verKey(vers[i]) === key) { hit = vers[i]; break; }
+    if (!hit) return;
+    var want = String(hit.url || "").trim();
+    if (!want) return;
+    var v = document.getElementById("watch-video");
+    if (!v) return;
+    var now = String(v.currentSrc || v.src || "");
+    if (now && samePath(now, want)) return;          // 已经是这一版
+    var a = document.getElementById("watch-audio-preview");
+    var usable = function (el) {
+      return !!(el && (el.currentSrc || el.src) && isFinite(el.duration) && el.duration > 0);
+    };
+    var t = usable(a) ? (a.currentTime || 0) : (isFinite(v.currentTime) ? v.currentTime : 0);
+    var wasPlaying = !v.paused;
+    var ws = document.querySelector("#watch-panel .watch-screen") || document.querySelector(".watch-screen");
+    if (ws) ws.classList.remove("watch-screen-audio-fallback");
+    try {
+      v.src = want;
+      v.load();
+      v.addEventListener("loadedmetadata", function onMeta() {
+        try { v.removeEventListener("loadedmetadata", onMeta); } catch (_e0) {}
+        try {
+          var d = (isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+          v.currentTime = d ? Math.max(0, Math.min(d - 0.1, t)) : 0;
+        } catch (_e1) {}
+        if (wasPlaying) { try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (_e2) {} }
+      }, false);
+    } catch (_e) {}
+  }
+
+  /* W2469b(Jing 2026-12-09)——【三种形态恒列】, 版本挂在真视频之下。
+   *
+   * 改之前这里是三选一: visual_kind 是什么就只摆哪一格, 于是绝大多数作品的胶囊
+   * 只有【幻灯】一格, 用户根本看不出还有别的形态。Jing: 「多画面胶囊必须列出
+   * 幻灯片/混合视频/真视频, 真视频之下可能还需要列出不同的分辨率版本。」
+   *
+   * 这一版作品没有的形态【照列但标为不可用】—— 列出来是为了让用户知道有这回事,
+   * 点它不会把画面弄黑(黑屏比少一格糟得多)。 */
   function forms() {
     var w = curWork();
     if (!w) return [];
@@ -189,29 +296,54 @@
     var nFrames = Number(w.visual_frames || 0) || 0;
     var n = nFrames || slides.length || 1;
     n = Math.min(Math.max(n, 1), Math.max(coverCount(), nFrames || 1));
+
+    var hasFile   = !!vu;                                   // 有没有一条可放的 mp4
+    var hasSlides = slides.length > 0;
+    var isReal    = (w.is_real_video_mv === true) || kind === "video";
+
     var out = [];
-    if (kind === "video") {
-      out.push({ key: "video", glyph: "🎬", label: T("Real video", "真视频"), spec: resLabel() });
-    } else if (kind === "hybrid") {
-      out.push({ key: "hybrid", glyph: "🎞", label: T("Hybrid video", "混合视频"), spec: resLabel() });
-      out.push({ key: "slides", glyph: "🖼", label: T("Slideshow", "幻灯"), spec: T(n + " img", n + "\u5f20"), n: n });
-    } else {
-      /* 今天所有作品都落在这里。画面就是那条拼出来的幻灯(可能已渲染成 mp4, 也可能是实时幻灯层)。 */
-      out.push({ key: "slides", glyph: "\ud83d\uddbc", label: T("Slideshow", "\u5e7b\u706f"), spec: T(n + " img", n + "\u5f20"), n: n, rendered: !!vu });
+    out.push({ key: "slides", glyph: "\ud83d\uddbc", label: T("Slideshow", "\u5e7b\u706f"),
+               spec: T(n + " img", n + "\u5f20"), n: n, rendered: hasFile,
+               avail: hasSlides || hasFile });
+    out.push({ key: "hybrid", glyph: "\ud83c\udf9e", label: T("Hybrid video", "\u6df7\u5408\u89c6\u9891"),
+               spec: hasFile ? resLabel() : "", avail: hasFile && hasSlides });
+    out.push({ key: "video", glyph: "\ud83c\udfac", label: T("Real video", "\u771f\u89c6\u9891"),
+               spec: hasFile ? resLabel() : "", avail: isReal && hasFile });
+
+    /* 版本格只在【真视频被选中】时展开 —— 它们是真视频的下一层, 不是平级的第四种形态。
+     * 两版以上才展开: 只有一版时多一格是噪音。 */
+    var vers = versionList(w);
+    var sel = pref();
+    if (vers.length >= 2 && (sel === "video" || String(sel).indexOf("ver:") === 0)) {
+      vers.forEach(function (ver) {
+        out.push({
+          key: verKey(ver), glyph: "\ud83c\udfa5", label: verLabel(ver),
+          spec: verSpec(ver), avail: true, isVer: true,
+        });
+      });
     }
     return out;
   }
 
-  /* 选中哪一种: 用户选过的优先, 否则最高形态(= 最新生成的那一层)。 */
+  /* 选中哪一种: 用户选过的优先; 否则按【作品本来的形态】落位(真视频 > 混合 > 幻灯),
+   * 而不是列表第一格 —— 三格恒列之后, 第一格永远是幻灯, 照旧写法会把真视频作品
+   * 默认显示成幻灯。 */
   function chosen(list) {
     var p = pref();
     for (var i = 0; i < list.length; i++) if (list[i].key === p) return p;
+    var byKey = {};
+    list.forEach(function (f) { byKey[f.key] = f; });
+    var order = ["video", "hybrid", "slides"];
+    for (var k = 0; k < order.length; k++) {
+      if (byKey[order[k]] && byKey[order[k]].avail) return order[k];
+    }
     return list.length ? list[0].key : "";
   }
 
   /* 真正切换画面层。幻灯/混合都要把帧喂给幻灯模块; 真视频要把幻灯撤下来。 */
   function applyForm(key) {
     var w = curWork();
+    if (String(key || "").indexOf("ver:") === 0) { switchVersion(key, w); return; }
     var ws = document.querySelector("#watch-panel .watch-screen") || document.querySelector(".watch-screen");
     var slides = slideList(w);
     try {
@@ -258,16 +390,22 @@
     list.forEach(function (f) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "cssos-cell cssos-cell-visual" + (f.key === sel ? " active" : "");
+      var ok = (f.avail !== false);
+      b.className = "cssos-cell cssos-cell-visual" + (f.key === sel ? " active" : "") + (ok ? "" : " cssos-cell-unavail");
+      if (!ok) { b.dataset.unavail = "1"; b.style.opacity = "0.42"; }
       b.dataset.visual = f.key;
       b.setAttribute("data-pill-key", "vis-" + f.key);
       var g = document.createElement("span"); g.className = "lang-flag"; g.textContent = f.glyph;
       var n = document.createElement("span"); n.className = "lang-name"; n.textContent = f.label;
       b.appendChild(g); b.appendChild(n);
       if (f.spec) { var sp = document.createElement("span"); sp.className = "cssos-vspec"; sp.textContent = "· " + f.spec; b.appendChild(sp); }
-      b.title = f.label + (f.spec ? " · " + f.spec : "");
+      b.title = f.label + (f.spec ? " \u00b7 " + f.spec : "")
+        + (ok ? "" : " \u00b7 " + T("not available for this work", "\u8fd9\u4e2a\u4f5c\u54c1\u6ca1\u6709\u8fd9\u4e00\u5f62\u6001"));
       b.addEventListener("click", function (e) {
         e.stopPropagation();
+        /* 不可用的形态: 照列(让用户知道有这回事), 但点了【什么都不做】——
+         * 切过去只会得到黑屏, 黑屏比少一格糟得多。 */
+        if (!ok) return;
         setPref(f.key);                 // ← 用户手动选过 → 从此以它为准
         bar.dataset.visualSig = "";     // 强制下一次 sync 重画选中态
         applyForm(f.key);

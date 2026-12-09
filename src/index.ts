@@ -56645,6 +56645,49 @@ app.get("/api/works/public/:id", async (req, res) => {
     );
     const signedAudio1 = signArtifactUrl(id, row.audio_track_1_url || null, signKind);
     const signedAudio2 = signArtifactUrl(id, row.audio_track_2_url || null, signKind);
+
+    /* W2469 —— 多画面胶囊要能切【新旧画面】。
+     *
+     * work_media_versions 本来就是【一版一行】的数组表, 天生无上限; 缺的从来不是
+     * 存储, 是【读】: loadWorkTakes 只读 kind='audio' 与 kind='cover' 两支, 视频那支
+     * 是个空占位, 于是旧版本的行和字节都留住了, 用户却在界面上切不出来。
+     *
+     * 只【新增】字段, 不动任何现有字段 —— 老客户端读不到它, 行为与今天完全一致。
+     *
+     * 去重是必须的: 同一作品可能有多行指向【同一个 url】(例如 'original' 与 lang 为
+     * 空的那行), 不去重会在胶囊里并排出现两格一模一样的东西。 */
+    let videoVersions: Array<Record<string, unknown>> = [];
+    try {
+      const rv = await withClient((c) => c.query<{
+        lang: string | null; version_no: number; label: string | null;
+        url: string; subtitle_url: string | null;
+        duration_secs: number | null; is_current: boolean;
+      }>(
+        `SELECT lang, version_no, label, url, subtitle_url, duration_secs, is_current
+           FROM work_media_versions
+          WHERE work_id = $1::uuid AND kind = 'video'
+            AND url IS NOT NULL AND url <> ''
+          ORDER BY COALESCE(lang,''), version_no ASC`,
+        [id]));
+      const seenUrl = new Set<string>();
+      for (const v of rv.rows) {
+        if (seenUrl.has(v.url)) continue;
+        seenUrl.add(v.url);
+        videoVersions.push({
+          key: `${v.lang || ""}|${v.version_no}`,
+          lang: v.lang,
+          version: v.version_no,
+          label: v.label || null,
+          url: signArtifactUrl(id, v.url, signKind),
+          subtitle_url: v.subtitle_url || null,
+          duration_secs: v.duration_secs,
+          is_current: v.is_current === true,
+        });
+      }
+    } catch (e) {
+      console.warn("[works/public] 读视频版本失败(不影响作品本体):",
+        (e as Error)?.message?.slice(0, 140));
+    }
     return res.json({
       ok: true,
       data: {
@@ -56708,6 +56751,8 @@ app.get("/api/works/public/:id", async (req, res) => {
         // X-Preview-Limit-Seconds header response from /secure/artifacts).
         final_mv_url: fullAccess ? signedFinalMv : null,
         preview_video_url: signedPreviewVideo,
+        // W2469 —— 多画面胶囊的【版本数组】。空数组 = 这个作品只有一版画面。
+        video_versions: videoVersions,
         audio_track_1_url: fullAccess ? signedAudio1 : null,
         audio_track_2_url: fullAccess ? signedAudio2 : null,
         // CSSOS_PHASE3_KARAOKE — per-word timings from a Whisper pass

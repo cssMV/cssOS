@@ -2910,13 +2910,42 @@
     // rendering" rather than "100% done but UI broken". The real jump
     // to 100% only happens when the API actually returns successfully
     // and completeStageProgress sets p.pct = 100 explicitly.
+    /* CSSOS_WAVE_2464 20261209 — 【补上 t=eta 处的 34 点跳变】。Jing 同意。
+     *
+     * 改动只有一个时间常数 EASE_K, 以及第二支的起点从 92 改成 90(= 第一支现在
+     * 真正到达的值)。上面 #119 / #196 两段注释描述的意图一个字没变, 这次是让
+     * 代码终于做到它自己写的那件事。
+     *
+     * 原来断在哪:
+     *   第一支 92 × (1 − e^(−t/eta)), 在 t = eta 处只到 92 × (1 − 1/e) = 58.2%;
+     *   第二支却从 92 起步。于是跨过 t = eta 的那一帧, 进度条【一跳 33.8 个点】。
+     *   #119 的注释写的是「Approach 95 % over etaSecs」—— 作者本意就是要在 t=eta
+     *   到顶, 指数衰减在一个时间常数里只走 63%, 代码从来没做到。
+     *
+     * 现在: EASE_K = ln(46) ≈ 3.8286 使第一支在 t = eta 处【自然到 90.0%】
+     *   92 × (1 − e^(−3.8286)) = 92 × 0.978261 = 90.000
+     * 第二支从 90 起, 用掉的量 6.0(原 4.0)——
+     *   **天花板仍然是 96%, 一个点都没动**, 爬升时间常数仍是 5 × eta。
+     *   也就是说「平台期」行为逐字不变, 变的只有 t < eta 那一段的形状和接缝。
+     *
+     * 为什么不是把第二支改成从 58.2 起: 那样长尾会从 58% 爬到 96%, 一个真的
+     * 超时作业会显得「才过半」—— #196 要的恰恰相反(「清楚读成 still rendering」)。
+     * 接缝要消失, 只能让第一支爬到位, 不能让第二支降下来。
+     *
+     * 这条曲线由 STAGES 里每一条共用, 但【真正在跑的只有五个阶段】——
+     * compose 那条记录自 W2137 起就不在 DAG 里了(铁律「永不烧录·四轨分离」:
+     * 歌词/音乐/画面/字幕四条轨永远分开, 播放端实时合成, 没有"合成一个文件"这一步),
+     * 它留在 STAGES 里【只是为了不打乱 STAGE_ORDER 的索引】, 见本文件 277 行那段。
+     * 当年 #183(music)/ #196(compose)调的是 etaSecs 和 96% 这个顶, 不是这个形状,
+     * 所以它们的平台期全部不受影响。 */
+    const EASE_K = 3.8286; // = ln(46), 使第一支在 t = eta 处恰好到 90%
     let eased;
     if (tSecs <= p.etaSecs) {
-      eased = 92 * (1 - Math.exp(-tSecs / p.etaSecs));
+      eased = 92 * (1 - Math.exp(-tSecs * EASE_K / p.etaSecs));
     } else {
       const extraT = tSecs - p.etaSecs;
-      // From 92% creep slowly toward the 96% ceiling over 5 × etaSecs.
-      eased = 92 + 4.0 * (1 - Math.exp(-extraT / (p.etaSecs * 5)));
+      // From 90% (第一支的终点) creep slowly toward the same 96% ceiling over 5 × etaSecs.
+      eased = 90 + 6.0 * (1 - Math.exp(-extraT / (p.etaSecs * 5)));
     }
     p.pct = Math.min(96, Math.max(p.pct, eased));
     renderProgress(id);

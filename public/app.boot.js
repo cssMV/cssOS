@@ -225,14 +225,9 @@ if (enterWatchButton) {
   });
 }
 
-if (listenButton) {
-  listenButton.addEventListener("click", async () => {
-    await globalThis.invokeUniversalCreationEntry?.({
-      origin: "logo",
-      preferredTab: "music"
-    });
-  });
-}
+/* CSSOS_WAVE_2461 20261208 — 原来这里给 #listen-btn 绑 click(preferredTab:"music")。
+ * 那个按钮 2026-03-20 已从 index.html 移除, listenButton 恒为 null, 这一支从未执行过。
+ * 一并删掉, 免得被当成"坏掉的入口"去修。听歌入口现在走 Dock / ▶ / 胶囊条。 */
 
 if (watchButton) {
   watchButton.addEventListener("click", async () => {

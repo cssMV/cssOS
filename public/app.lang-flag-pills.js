@@ -875,6 +875,9 @@
     }
     function rm(sel) { var el = bar.querySelector(sel); if (el) el.remove(); }
     // CSSOS_WAVE_678k — Jing「Want an MV 一直不工作; 要弹 MV 管线/AI 助理, 别触发暂停」。
+    // ⚠ 下面这句【已不成立】, 更正见本函数下方 W2454 那段注释(约 25 行后)。
+    //   invokeUniversalCreationEntry 现在是定义着的(app.watch-surface-bridges.js:17),
+    //   makeOwnMv 早已改走它。别照这句去改代码。
     // invokeUniversalCreationEntry 全站从未定义 → 旧主路径恒为空操作。改为直接打开 MV 管线
     //(open-shim 会懒加载 mv-pipeline 模块再开), 失败兜底点 AI 助理 FAB。不暂停当前播放。
     // CSSOS_WAVE_679c — Jing 铁律: MV 面板内打开的任何东西(MV 管线/AI 助理)都必须【高于媒体】, 否则被影院

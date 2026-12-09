@@ -104,7 +104,11 @@ const foryouSelection = document.getElementById("foryou-selection");
 const foryouSelectionKicker = document.getElementById("foryou-selection-kicker");
 const foryouSelectionTitle = document.getElementById("foryou-selection-title");
 const foryouSelectionLyrics = document.getElementById("foryou-selection-lyrics");
-const listenButton = document.getElementById("listen-btn");
+/* CSSOS_WAVE_2461 20261208 — listenButton 已删: #listen-btn 这个按钮在
+ * 2026-03-20 (d550d232) 的前端重构里就从 For You 面板移除了, 九个月来
+ * getElementById 恒为 null, app.boot.js 里那段 addEventListener 从未绑上。
+ * 留着一个恒空的入口变量, 下一个人会以为"这个入口坏了要修", 去把按钮加回来。
+ * watchButton (#watch-btn) 仍然存在, 不要一起删。 */
 const watchButton = document.getElementById("watch-btn");
 const mvTitle = document.getElementById("mv-title");
 const mvSub = document.getElementById("mv-sub");

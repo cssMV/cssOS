@@ -10440,6 +10440,22 @@
    * 换 id 能让它生效, 但会让 10KB 样式突然全部上纳 —— 影响面大,
    * 已报 Jing, 未经他同意不动。 */
   function ensureCinemaStyles() {
+    /* CSSOS_WAVE_2461 20261208 — Jing「剩下的按你建议的做」: 本函数【显式停用】。
+     *
+     * 它在线上本来就一次也没注入过(见上面 W2457 那段的实测数据), 但那是靠
+     * 【id 恰好被 app.watch-ui.js 占了】—— 那叫"碰巧不生效", 不叫"写明了不注入"。
+     * 哪天有人动了 app.watch-ui.js 的 STYLE_ID, 这 10KB 影院 CSS 就会毫无预告地
+     * 整体上身, 把 style.mv-pipeline.css 现在管着的胶囊/进度条样式全冲掉。
+     *
+     * 照平台既有做法办: 整段 early-return 停用、字符串保留不删 ——
+     * 与 app.panel-swipe-nav.js 同一个模式(宪法第 4 条:「整模块 early-return
+     * 停用(文件保留, 不删)…留着一半逻辑等于留一个随时会复活的坑」)。
+     * 保留字符串是因为删掉 = 不可逆地丢掉一份历史样式, 而留着它零代价(永不执行)。
+     *
+     * 【生成界面的真源是 style.mv-pipeline.css + 胶囊宫法 #cssos-pill-bar-constitution。】
+     * 要让下面这些规则生效, 必须先想清楚它们会冲掉什么, 并且先问 Jing。 */
+    return;
+    /* eslint-disable no-unreachable */
     if (document.getElementById("cssos-cinema-style")) return;
     const s = document.createElement("style");
     s.id = "cssos-cinema-style";

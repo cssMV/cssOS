@@ -230,6 +230,28 @@
     } catch (_e) { return []; }
   }
   function verKey(v) { return "ver:" + String(v.key || (String(v.lang || "") + "|" + v.version)); }
+  /* CSSOS_WAVE_2474c — 哪一条版本行是【幻灯渲染版】。
+   * 两个判据都认, 因为两者各自会漏:
+   *  · lang === "canon-slideshow" 是 W2474 入库时打的显式标记 —— 最可靠, 但只有新行有;
+   *  · 文件名 canon- 是平台给"幻灯渲染 MV"的既有命名(对照 epic-/film-/vid-),
+   *    存量行只有这个线索。
+   * 判不出来就返回 "" —— 宁可不切, 也不要切到一条不知道是什么的片子上。 */
+  function slideshowRenderUrl(w) {
+    try {
+      var vers = versionList(w);
+      for (var i = 0; i < vers.length; i++) {
+        var v = vers[i];
+        var lang = String(v.lang || "").toLowerCase();
+        var base = String(v.url || "").split("?")[0].split("/").pop().toLowerCase();
+        if (lang === "canon-slideshow" || base.indexOf("canon-") === 0) return String(v.url || "");
+      }
+    } catch (_e) {}
+    return "";
+  }
+  function isRealVideoWork(w) {
+    try { return (w && w.is_real_video_mv === true) || String((w && w.visual_kind) || "").toLowerCase() === "video"; }
+    catch (_e) { return false; }
+  }
   /* 版本的规格文字: 库里存了分辨率就显示分辨率(Jing 要的"不同的分辨率版本"),
    * 没存就退回时长。各版时长本来就不同(342 / 348 …), 足以区分。 */
   var _metaCache = {};    // url(路径) → { res: "1470\u00d7630", dur: 342 }
@@ -316,7 +338,13 @@
     var vers = versionList(w), hit = null;
     for (var i = 0; i < vers.length; i++) if (verKey(vers[i]) === key) { hit = vers[i]; break; }
     if (!hit) return;
-    var want = String(hit.url || "").trim();
+    switchToUrl(hit.url);
+  }
+  /* CSSOS_WAVE_2474c 20261209 — 原来这段换 src 的逻辑只长在 switchVersion 里。
+   * 形态格(幻灯/混合/真视频)也要换片源了(见下面 applyForm), 抽出来【复用同一份】,
+   * 而不是在 applyForm 里再写一遍 —— 上面那三条硬规矩抄一遍就等于埋三个坑。 */
+  function switchToUrl(url) {
+    var want = String(url || "").trim();
     if (!want) return;
     var v = document.getElementById("watch-video");
     if (!v) return;
@@ -431,23 +459,49 @@
       if (key === "slides") {
         /* ⚠ 幻灯若【已渲染成 mp4】(今天绝大多数作品), 那条 mp4 本身就是幻灯 ——
          * 此时挂 audio-fallback 会把 video 压到 opacity:0.1, 等于把幻灯本体关掉,
-         * 屏幕反而变空。只有没有渲染视频、需要实时放封面时才挂。 */
-        var renderedSlideshow = !!videoUrl(w);
-        if (ws) {
-          if (renderedSlideshow) ws.classList.remove("watch-screen-audio-fallback");
-          else ws.classList.add("watch-screen-audio-fallback");
+         * 屏幕反而变空。只有没有渲染视频、需要实时放封面时才挂。
+         *
+         * CSSOS_WAVE_2474c 20261209 — Jing:「选幻灯时切到那条 canon-*。」
+         * 上面那句注释的前提是【preview_video_url 就是幻灯渲染版】—— 在今天以前成立,
+         * 因为绝大多数作品只有那一条 mp4。可一旦作品挂上真视频, videoUrl(w) 返回的
+         * 就是真视频了, 于是"有 mp4"为真 → 撤掉回落层 → 真视频以全不透明盖在上面,
+         * 幻灯层在它背后看不见。【选幻灯, 放出来的是真视频】, 三格变成两格半。
+         * 《白鹤报恩》是第一个同时有三形态的作品, 这个毛病从它起看得见。
+         *
+         * 改法分三种情形, 一种都不能漏:
+         *  a) 库里有幻灯渲染版(canon-*)→ 切过去。这是 Jing 要的那条。
+         *  b) 没有渲染版, 但作品的主片源【是真视频】→ 不能拿真视频冒充幻灯,
+         *     挂回落层 + 放封面图。这正是 W789 给"浏览器拦视频"做的那条图片路径,
+         *     也是纯音频场景真正顶上去的东西(canon 同样是视频, 拦视频时一样被拦)。
+         *  c) 没有渲染版, 主片源本来就是幻灯 mp4 → 原样不动(今天绝大多数作品)。 */
+        var canonUrl = slideshowRenderUrl(w);
+        if (canonUrl) {
+          switchToUrl(canonUrl);                                   // (a)
+          if (ws) ws.classList.remove("watch-screen-audio-fallback");
+        } else if (isRealVideoWork(w)) {
+          if (ws) ws.classList.add("watch-screen-audio-fallback");  // (b)
+        } else {
+          var renderedSlideshow = !!videoUrl(w);                    // (c)
+          if (ws) {
+            if (renderedSlideshow) ws.classList.remove("watch-screen-audio-fallback");
+            else ws.classList.add("watch-screen-audio-fallback");
+          }
         }
         if (typeof globalThis.cssmvSetCoverSlides === "function") {
           globalThis.cssmvSetCoverSlides(slides.slice(0, Math.min(slides.length, coverCount())));
         }
       } else if (key === "hybrid") {
-        /* 混合: 视频照放, 幻灯层留着垫底 —— 视频有空档/放不出时画面不会塌成黑屏。 */
+        /* 混合: 视频照放, 幻灯层留着垫底 —— 视频有空档/放不出时画面不会塌成黑屏。
+         * W2474c: 必须【切回主片源】。幻灯格现在会把 src 换成 canon-*,
+         * 不切回来的话, 从幻灯点回混合/真视频, 放的还是那条幻灯渲染版。 */
+        switchToUrl(videoUrl(w));
         if (ws) ws.classList.remove("watch-screen-audio-fallback");
         if (typeof globalThis.cssmvSetCoverSlides === "function") {
           globalThis.cssmvSetCoverSlides(slides.slice(0, Math.min(slides.length, coverCount())));
         }
       } else {
-        /* 真视频: 撤掉幻灯回落层, 画面完全交给视频。 */
+        /* 真视频: 撤掉幻灯回落层, 画面完全交给视频。(W2474c: 同上, 切回主片源。) */
+        switchToUrl(videoUrl(w));
         if (ws) ws.classList.remove("watch-screen-audio-fallback");
       }
     } catch (_e) {}

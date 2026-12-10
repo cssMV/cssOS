@@ -42,6 +42,16 @@
       "creation.lyricDirectivesPlaceholder": "Override any part of the template (except the English music-style, a Suno requirement). e.g. 'Each section: first 2 lines in English, last 2 in Japanese; incantation in Latin; source: from the Book of Songs.' Or give your own section titles / storyline.",
       "creation.sectionForm.hint": "Leave blank — the system picks a structure via civilization linkage. Check for the classic template, or type your own.",
       "creation.hymn.pickTradition": "Pick a tradition — open to all creators",
+      // CSSOS_WAVE_2477 — 装配片。**新键, 不是改旧键的值。**
+      // 一个键的身份绑在它的英文原文上: 改旧键的英文而键名不变,
+      // 其他语言缓存里那份【旧文案的译文】会原样留着, 非英语用户看到的还是旧的,
+      // 而且不报错。te.open.* 四条因此保留不删。
+      "te.asm.badge": "THE ASSEMBLY \u00b7 GROWING EVERY MONTH",
+      "te.asm.title": "The film is being shot one scene at a time, and you can watch it grow",
+      "te.asm.lead": "Everything below is finished film, not a mock-up and not a pitch reel. When a scene is done it is cut in, and this page gets longer. Nothing is ever replaced.",
+      "te.asm.ofTarget": " of 180+ minutes",
+      "te.asm.updated": "last updated",
+      "te.asm.note": "Shot natively at 4398 \u00d7 1886 \u2014 21:9, wider than 4K UHD. No upscaling anywhere. Picture, dialogue, score and subtitles stay on four separate tracks and are never burned into the image, which is how one film can carry six endings and a dozen languages without being rendered again.",
       "te.open.badge": "SHOT \u00b7 SCENE 1",
       "te.open.title": "The first 90 seconds already exist",
       "te.open.lead": "One unbroken 90-second take. No cuts. The camera walks the length of a second-hand bookshop and stops on a single book \u2014 the one a novelist wrote a century ago to warn the world, which the world decided was a very good story.",

@@ -111,6 +111,21 @@
 .ovid{width:100%;max-width:1100px;aspect-ratio:21/9;background:#000;border-radius:12px;
       border:1px solid rgba(0,245,160,.22);box-shadow:0 0 38px rgba(0,245,160,.10)}
 .onote{margin-top:12px;font-size:12.5px;line-height:1.6;opacity:.55}
+/* CSSOS_WAVE_2477 — 装配片进度。只读展示, 故只取胶囊外观, 不取凸嵌凹互锁(宪法) */
+.oprog{max-width:1100px;margin:14px auto 0;padding:0 2px}
+.obar{height:6px;border-radius:999px;background:rgba(0,245,160,.10);
+      border:1px solid rgba(0,245,160,.22);overflow:hidden}
+.obar > i{display:block;height:100%;min-width:4px;border-radius:999px;
+      background:linear-gradient(90deg,#00f5a0,#0bf7ff);
+      box-shadow:0 0 14px rgba(0,245,160,.45);transition:width .6s ease}
+.opct{margin-top:8px;font-size:12.5px;letter-spacing:.04em;opacity:.78}
+.opct b{color:#00f5a0;font-size:15px;font-weight:700}
+.opct em{display:block;margin-top:3px;font-style:normal;font-size:11px;opacity:.5}
+.oscenes{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:14px}
+.oscene{font-size:11px;letter-spacing:.05em;padding:4px 11px;border-radius:999px;
+      border:1px solid rgba(0,245,160,.18);color:#90a6a6;background:rgba(0,245,160,.04)}
+.oscene.done{border-color:rgba(0,245,160,.45);color:#00f5a0;background:rgba(0,245,160,.11)}
+.oscene b{font-weight:700;letter-spacing:.1em;opacity:.75;margin-right:5px}
 </style>
 <!-- CSSOS_WAVE_2076 20260904 — 这一页原本【一个 og 标签都没有】。
      发六平台时暴露: Facebook / LinkedIn 抓到的卡片只有标题没有图,
@@ -139,18 +154,59 @@
     <div class="title"><h1 data-i18n="te.intro.title">EMPIRE OF TIME</h1><div class="k" data-i18n="te.intro.kicker">AMERICAN EMPIRE · OPENING · CAST</div></div>
     <p class="lead" data-i18n="te.intro.lead">A near-future America. Immortal Martians have quietly tampered with humanity's timeline for centuries — in the name of "ending all pain." Only three can sense that time itself has been rewritten —</p>
 <!-- CSSOS_WAVE_2081 — 第 1 场成片放上众筹页。
-     众筹页上写一百句"我们能拍", 都不如让人点开看这 90 秒。
+     众筹页上写一百句"我们能拍", 都不如让人点开看。
      它同时证明两件事: 这部电影真的在拍 · 我们确实拍得出长镜头。
-     poster 用末帧(桌上那本书), 未播放时就已经把第 1 转折的钩子摆在那里。 -->
+
+     CSSOS_WAVE_2477 20261210 — 从【固定的 90 秒】改成【不断生长的装配片】。
+     Jing 2026-12-10:「以后每个月拍得多少分钟就加上去, 直到 180+ 分钟完整,
+     直到多结局长片电影完成。」
+
+     为什么要改结构而不是每月换个 src: 原来的块把「90 秒」写死在标题里,
+     每月只换文件会让文案和内容对不上, 而且观众看不出它在长。
+     现在**每月只改下面那个 <script type="application/json"> 一处**,
+     标题 / 进度条 / 场次清单全部跟着走, HTML·CSS·JS 一行都不用动。
+
+     数字一律留在翻译键【外面】(语言宪法: tr("1.5 minutes") 会让每个数字
+     各成一个键, 把共享缓存撑成 N 份)。 -->
     <div class="opening" id="opening">
-      <div class="obadge" data-i18n="te.open.badge">SHOT · SCENE 1</div>
-      <h2 data-i18n="te.open.title">The first 90 seconds already exist</h2>
-      <p class="olead" data-i18n="te.open.lead"></p>
-      <video class="ovid" controls playsinline preload="metadata"
-             poster="https://cdn.cssstudio.app/artifacts/te-s1/scene1-poster.jpg"
-             src="https://cdn.cssstudio.app/artifacts/mv/te-scene1-opening.mp4"></video>
-      <div class="onote" data-i18n="te.open.note"></div>
+      <div class="obadge" data-i18n="te.asm.badge">THE ASSEMBLY · GROWING EVERY MONTH</div>
+      <h2 data-i18n="te.asm.title">The film is being shot one scene at a time, and you can watch it grow</h2>
+      <p class="olead" data-i18n="te.asm.lead">Everything below is finished film, not a mock-up and not a pitch reel. When a scene is done it is cut in, and this page gets longer. Nothing is ever replaced.</p>
+      <video class="ovid" id="teAsmVid" controls playsinline preload="metadata"></video>
+      <div class="oprog">
+        <div class="obar"><i id="teAsmFill" style="width:0"></i></div>
+        <div class="opct"><b id="teAsmDone">&mdash;</b><span data-i18n="te.asm.ofTarget"> of 180+ minutes</span><em id="teAsmWhen"></em></div>
+      </div>
+      <div class="oscenes" id="teAsmScenes"></div>
+      <div class="onote" data-i18n="te.asm.note">Shot natively at 4398 × 1886 — 21:9, wider than 4K UHD. No upscaling anywhere. Picture, dialogue, score and subtitles stay on four separate tracks and are never burned into the image, which is how one film can carry six endings and a dozen languages without being rendered again.</div>
     </div>
+
+    <!-- 每月只改这一处 ↓ ────────────────────────────────────────────────
+         done_seconds : 已完成的成片秒数(装配片的真实时长, 必须用 ffprobe 量, 不许估)
+         video/poster : 当前装配片。换新版时换地址, **旧版字节一个都不删**(版本铁律)
+         scenes       : done:true 的会亮起来; 没拍的留着当路线图
+    ──────────────────────────────────────────────────────────────────── -->
+    <script type="application/json" id="teAssembly">
+    {
+      "done_seconds": 90,
+      "target_minutes": 180,
+      "video":  "https://cdn.cssstudio.app/artifacts/mv/te-scene1-opening.mp4",
+      "poster": "https://cdn.cssstudio.app/artifacts/te-s1/scene1-poster.jpg",
+      "updated": "2026-12-10",
+      "scenes": [
+        { "k": "PROLOGUE 1", "t": "The Quiet Planet",             "done": false },
+        { "k": "PROLOGUE 2", "t": "The First Artefact \u2014 A Book",  "done": true  },
+        { "k": "PROLOGUE 3", "t": "The Second Artefact \u2014 A Record", "done": false },
+        { "k": "PROLOGUE 4", "t": "A False Birth",                "done": false },
+        { "k": "PROLOGUE 5", "t": "Near-Future America",          "done": false },
+        { "k": "PROLOGUE 6", "t": "The Other One in the Room",    "done": false },
+        { "k": "PART ONE",   "t": "Filed as Fiction \u00b7 10 scenes", "done": false },
+        { "k": "PART TWO",   "t": "Earth 16 / Mars 15",           "done": false },
+        { "k": "PART THREE", "t": "The Coronation \u00b7 14 scenes",   "done": false },
+        { "k": "ENDINGS",    "t": "Six",                          "done": false }
+      ]
+    }
+    </script>
     <div class="cast" id="cast"></div>
     <button class="enter" onclick="openTrailers()" data-i18n="te.intro.enterFilm">ENTER THE FILM ▶</button>
     <button class="enter" style="background:#0c1f19;color:var(--mint);border:1px solid #1c4a3a;box-shadow:none;margin-top:14px" onclick="openSyn()" data-i18n="te.intro.readStory">READ THE STORY</button>
@@ -301,7 +357,34 @@
       var v = t(k, null); if (v && v !== k) el.innerHTML = v;
     });
   }
-  function renderAll() { buildData(); renderCast(); renderTrailers(); applyStatic(); }
+  // CSSOS_WAVE_2477 — 装配片: 全部状态来自上面那份内联清单, 每月只改它。
+  function renderAssembly() {
+    var el = document.getElementById("teAssembly"); if (!el) return;
+    var m; try { m = JSON.parse(el.textContent); } catch (e) { console.warn("[te-assembly] bad manifest:", e); return; }
+    var vid = document.getElementById("teAsmVid");
+    if (vid && m.video) { vid.src = m.video; if (m.poster) vid.poster = m.poster; }
+
+    var secs = Number(m.done_seconds) || 0, target = (Number(m.target_minutes) || 180) * 60;
+    // 数字留在键外面(语言宪法)。不足 60 秒按秒显示, 否则按分。
+    var doneEl = document.getElementById("teAsmDone");
+    if (doneEl) doneEl.textContent = secs < 60 ? (secs + "s") : ((secs / 60).toFixed(1) + " min");
+    var fill = document.getElementById("teAsmFill");
+    if (fill) fill.style.width = Math.max(0, Math.min(100, secs / target * 100)) + "%";
+    var when = document.getElementById("teAsmWhen");
+    if (when && m.updated) {
+      var lbl = "last updated"; try { var v = t("te.asm.updated", null); if (v && v !== "te.asm.updated") lbl = v; } catch (e) {}
+      when.textContent = lbl + " " + m.updated;
+    }
+    var box = document.getElementById("teAsmScenes");
+    if (box && Array.isArray(m.scenes)) {
+      box.innerHTML = m.scenes.map(function (sc) {
+        return '<span class="oscene' + (sc.done ? ' done' : '') + '"><b>'
+             + String(sc.k || "").replace(/[<>&]/g, "") + '</b>'
+             + String(sc.t || "").replace(/[<>&]/g, "") + '</span>';
+      }).join("");
+    }
+  }
+  function renderAll() { buildData(); renderCast(); renderTrailers(); renderAssembly(); applyStatic(); }
 
   const fs = document.getElementById('fsChar'), fsV = document.getElementById('fsViewer');
   function openChar(i){ const c=CAST[i]; fsV.src=c.glb; document.getElementById('fsName').textContent=c.name;

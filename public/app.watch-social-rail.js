@@ -309,7 +309,14 @@
       "#cssos-watch-social-rail[data-dragging='1'] .csr-grip{cursor:grabbing;opacity:1;transform:scale(1.15);}" +
       /* 长按到时的复位提示: 把手闪一下绿, 告诉用户"松手就回默认位置"。 */
       ".csr-grip[data-reset-armed='1'] i{background:#00f5a0;}" +
-      ".csr-grip[data-reset-armed='1']{opacity:1;transform:scale(1.2);}";
+      ".csr-grip[data-reset-armed='1']{opacity:1;transform:scale(1.2);}" +
+      /* CSSOS_WAVE_2473b 20261209 — 右侧栏淡出时, 子元素的点击必须一起关掉。
+       * 上面那条 "#cssos-watch-social-rail>*{pointer-events:auto}" 会【压过】父元素的
+       * pointer-events:none —— 只把容器设成 none, 按钮照样点得到, 于是栏看不见却仍然
+       * 挡住底下的画面。那正是 W2213 里那条常驻 toast 的毛病(看不见却吃点击, 最难查)。
+       * 所以淡出时给栏打一个类, 把子元素一并关掉; 这样用户点屏幕唤回 chrome 的那一下
+       * 只会唤出, 不会顺手按到"分享"。 */
+      "#cssos-watch-social-rail.cssos-chrome-idle>*{pointer-events:none !important;}";
     document.head.appendChild(s);
   }
 
@@ -883,16 +890,33 @@
     }, 2000);
   }
 
-  // CSSOS_WAVE_1124 — Jing 指令④: 10 秒无操作淡出【返回 / 搜索框 / 多语言】; 右轨图标/传统字幕/AI 常驻。
+  // CSSOS_WAVE_1124 — Jing 指令④: 10 秒无操作淡出【返回 / 搜索框 / 多语言】。
   //   用 opacity 淡出(不 display:none, 避免布局跳)。任何交互即恢复 + 重置计时。
+  //
+  // CSSOS_WAVE_2473b 20261209 — Jing:「自动隐藏 —— 右侧栏 + AI 助理 10 秒无操作淡出,
+  //   确定:自动隐藏。」于是 W1124 那句「右轨图标/AI 常驻」【作废】, 右侧栏整条(连同
+  //   栏内那颗 AI ＋, 它是栏的子节点, 用户拖走后仍然是子节点)一并进入淡出名单。
+  //   目的是 Jing 说的「让整个媒体画面清清爽爽」。
+  //
+  //   两件事刻意【不】跟着变:
+  //   · 主界面那颗全局 FAB(#cssos-agent-fab)不进名单 —— 淡出只在影院里发生
+  //     (setChromeHidden 由 watchOpen() 守着), 外面的求助入口必须一直在。
+  //   · 栏自己的 pointer-events 不去碰。它在 CSS 里本来就是 none(让点击从图标之间的
+  //     空隙穿过去落到画面上), 写成 "auto" 会把整条栏变成一块挡板。
   var _idleTimer = null;
-  var IDLE_HIDE_IDS = ["cssos-watch-backbtn", "watch-search-box", "cssos-lang-fold"];
+  var IDLE_HIDE_IDS = ["cssos-watch-backbtn", "watch-search-box", "cssos-lang-fold",
+                       "cssos-watch-social-rail"];
   function setChromeHidden(hidden) {
     IDLE_HIDE_IDS.forEach(function (id) {
       var e = document.getElementById(id); if (!e) return;
       e.style.transition = "opacity .45s ease";
       e.style.opacity = hidden ? "0" : "1";
-      e.style.pointerEvents = hidden ? "none" : "auto";
+      if (id === "cssos-watch-social-rail") {
+        // 栏: 容器的 pointer-events 归 CSS 管, 这里只切子元素(见上面的 .cssos-chrome-idle)。
+        e.classList.toggle("cssos-chrome-idle", !!hidden);
+      } else {
+        e.style.pointerEvents = hidden ? "none" : "auto";
+      }
     });
   }
   function bumpIdle() {

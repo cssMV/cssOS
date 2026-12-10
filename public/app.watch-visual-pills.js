@@ -187,7 +187,7 @@
       var v = document.getElementById("watch-video");
       if (v && isFinite(v.duration) && v.duration > 0) d = fmtDur(v.duration);
     } catch (_e) {}
-    if (r && d) return r + " \u00b7 " + d;
+    if (r && d) return r + " \u2022 " + d;
     return r || d;
   }
 
@@ -198,6 +198,11 @@
    * 全是我们自己用封面拼出来的幻灯片视频, 一个真视频都没有。按"有 mp4 = 真视频"来标,
    * 屏幕上就是在撒谎。后端没给 visual_kind 时一律按【幻灯】处理 —— 宁可少标, 绝不错标。
    * 等用户以后真的加了视频, 后端把 kind 升成 video/hybrid, 这里自然长出三颗。 */
+  /* CSSOS_WAVE_2473 20261209 — Jing:「圆点就是一个间隔符号…不然 ♪N 的数字会和时长/
+   * 其他内容混在一起(之前发生过)。」于是【全部胶囊轨统一】用实心圆点 \u2022,
+   * 原来的中间圆点 \u00b7 太细, 在小字号下几乎看不见, 起不到隔开两个数字的作用。
+   * 我第一版只改了 ♪ 那一轨、把画面这轨留着 —— 那是过度自我限制, Jing 当场纠正:
+   * 这不是"他只说了 ♪", 而是"分隔符"这件事本来就该全平台一个样。 */
   /* ── W2469 · 版本格 ───────────────────────────────────────────────────
    * 胶囊原来只管【形态】(真视频/混合/幻灯), 不管【版本】: 它读的是
    * preview_video_url 这一个单值, 所以一个作品永远只能摆出一格画面。
@@ -266,7 +271,7 @@
     var m = probeMeta(u);
     var res = (m && m.res) || "";
     var dur = fmtDur((v && v.duration_secs) || (m && m.dur) || 0);
-    if (res && dur) return res + " \u00b7 " + dur;
+    if (res && dur) return res + " \u2022 " + dur;
     return res || dur;
   }
   /* 库里的标签也要【当成翻译键】送进 tr() —— 这是 W2470 语言宪法第四节:
@@ -442,9 +447,9 @@
       var g = document.createElement("span"); g.className = "lang-flag"; g.textContent = f.glyph;
       var n = document.createElement("span"); n.className = "lang-name"; n.textContent = f.label;
       b.appendChild(g); b.appendChild(n);
-      if (f.spec) { var sp = document.createElement("span"); sp.className = "cssos-vspec"; sp.textContent = "· " + f.spec; b.appendChild(sp); }
-      b.title = f.label + (f.spec ? " \u00b7 " + f.spec : "")
-        + (ok ? "" : " \u00b7 " + T("not available for this work"));
+      if (f.spec) { var sp = document.createElement("span"); sp.className = "cssos-vspec"; sp.textContent = "\u2022 " + f.spec; b.appendChild(sp); }
+      b.title = f.label + (f.spec ? " \u2022 " + f.spec : "")
+        + (ok ? "" : " \u2022 " + T("not available for this work"));
       b.addEventListener("click", function (e) {
         e.stopPropagation();
         /* 不可用的形态: 照列(让用户知道有这回事), 但点了【什么都不做】——

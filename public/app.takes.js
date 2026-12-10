@@ -28,6 +28,34 @@
 
   /* 归一化 URL 做去重键 —— 只比路径, 忽略签名/查询串。
    * 与后端 takeDedupeKey() 同一套规则; 不一致就会出现「后端认为 2 版、前端认为 3 版」。 */
+  /* CSSOS_WAVE_2473 20261209 — Jing: 「正确应该这样标注: ♪2 • 5:26, 这样简洁,
+   * 只有符号和数字, 也避免了中文硬编码问题。」
+   *
+   * 版本标签一律【算出来】, 不再显示库里存的那串文案。库里存着
+   * 「Suno V6 新版 #1」「原版(重编曲之前)」这类字串 —— 既是中文硬编码
+   * (W2470 语言宪法: 全球用户不只中英文, 它们永远进不了翻译链), 又是多余的
+   * (用户要分辨的只是「哪一版、多长」)。纯符号+数字对任何语言的用户都一样可读。
+   *
+   * 注意: 库里的 label 字段【没有删】, 仍然原样存着(多出来的版本一律不删, 同理
+   * 多出来的元数据也不删), 只是不再拿它当显示文案。 */
+  function mmss(sec) {
+    var n = Number(sec);
+    if (!isFinite(n) || n <= 0) return "";
+    n = Math.round(n);
+    var m = Math.floor(n / 60), r = n % 60;
+    return m + ":" + (r < 10 ? "0" : "") + r;
+  }
+  function takeLabel(n, dur) {
+    var t = mmss(dur);
+    /* 分隔符是实心圆点 \u2022 —— W2473 Jing:「圆点就是一个间隔符号, 不然 ♪N 的数字
+     * 会和时长/其他内容混在一起(之前发生过)。」原为 W2189 定的中间圆点 \u00b7,
+     * 太细, 小字号下几乎看不见, 隔不开两个数字("♪65:04")。
+     * 【全部胶囊轨统一】: ♪ 轨(本文件) · 画面轨(app.watch-visual-pills.js) ·
+     * 语言/声线提示(app.lang-flag-pills.js)。改一处就得三处一起改, 否则同一条
+     * 胶囊条上会出现两种点。 */
+    return "\u266a" + n + (t ? " \u2022 " + t : "");
+  }
+
   function key(url) {
     var u = s(url);
     if (!u) return "";
@@ -53,11 +81,13 @@
       if (!k || seen[k]) return;
       seen[k] = 1;
       var n = list.length + 1;
+      var dsec = (dur == null ? null : Number(dur)) || null;
       list.push({
         take: n,
-        label: s(label) || ("♪" + n),
+        /* W2473 — 永远是 ♪N • m:ss, 不读 label 参数(保留形参, 调用方不必改)。 */
+        label: takeLabel(n, dsec),
         url: u,
-        duration_secs: (dur == null ? null : Number(dur)) || null,
+        duration_secs: dsec,
         subtitle_url: s(subUrl) || null,
         /* CSSOS_WAVE_2175 20260925 — 这一版自己的封面。null = 回退作品封面。
          * 老字段那条路(legacy)没有版本号, 也就没有对应封面 —— 保持 null, 行为不变。 */

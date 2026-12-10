@@ -66797,7 +66797,10 @@ function buildOgMeta(work: ShareCoverWorkRow, requestUrl: string): string {
     ? `${title} — ${styleHead} · CSS Studio`
     : `${title} — CSS Studio`;
   // W1002 — 永不黑框: 解析不到可抓取封面时退到品牌兜底图(而非完全不输出 og:image)。
-  const cover = pickRandomCover(work) || SHARE_OG_FALLBACK_IMAGE;
+  // W2473 — 必须过 _ogSafeImageUrl: pickRandomCover 只做绝对化, 会把 .webp 原样喂给爬虫,
+  // 而 Facebook/Threads 不渲染 WebP 的 og:image(见本文件 _ogSafeImageUrl 上方注释) →
+  // 分享卡片是空的/色块。全库 2083 个作品封面是 .webp, 少这一层等于对 Meta 系全盘失效。
+  const cover = _ogSafeImageUrl(pickRandomCover(work)) || SHARE_OG_FALLBACK_IMAGE;
   const lines: string[] = [];
   lines.push(`<meta property="og:type" content="video.other" />`);
   lines.push(`<meta property="og:title" content="${escapeHtmlAttr(title)}" />`);

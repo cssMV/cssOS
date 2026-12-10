@@ -404,6 +404,55 @@ Mrs Sinclair — that's how it's done. You don't hand them the whole thing and
 watch them pick the silliest bit. **You give them one fact with a hole in it and
 you let the country stare at the hole.**
 
+**EXT. THE STREET OUTSIDE THE NEWSPAPER — MINUTES LATER**
+
+Ethan and Clara come out onto the pavement. Clara is lighting a cigarette with
+hands that are not quite steady, because it has gone well.
+
+They pass a council noticeboard behind glass. **Ethan stops walking.**
+
+CLOSE — the board. A planning notice, a dog-fouling by-law, a timetable. And in
+the middle, in a wooden frame with a small brass hook under it where a pencil
+should hang, a laminated card:
+
+> **PUBLIC OBJECTIONS**
+> Period closed.
+> Objections received: **0**
+
+The hook is empty. The box below it is empty. The glass has been recently
+cleaned.
+
+**CLARA**
+*(following his eyes, not understanding, and pleased with the day)*
+What?
+
+**ETHAN**
+*(and he does not explain, and they walk on)*
+Nothing. It's tidy.
+
+> **NOTE —— 「可数的安详」第一格(W2476 新增 · 安详度刻度表的 earth 线入口)。**
+>
+> **为什么这一条线需要它:** 这条线所有的「变好」都是环境性的 ——
+> 编辑室照常运转、街上安静、所有人都在忙自己的事。
+> **而刻度表自己的规矩是「变好必须是可数的」。**
+> 这条线原先唯一被数过的东西是 §1 的「十一个罐子变十个」,
+> 那是**损失**,不是安详。这一格补上那个空缺,而且**只花一个插入镜头**。
+>
+> **它同时是伏笔:** 第三部的加冕「不是政变,是一次修订」——
+> 一次**零异议**通过的修订。观众在这里先看过一次零异议长什么样,
+> 当时只觉得干净。
+>
+> **死规矩:**
+> - **那张卡必须是确定性道具**(实拍或合成,走铁律 7.6)。
+>   **凡入画的文字一律不许交给引擎** —— 它会把「OBJECTIONS」画成别的词,
+>   而这一格的全部作用就在那个 **0** 上。
+> - **不许配乐。不许推镜。不许给 Ethan 反应特写。** 他停了半步,看了,走了。
+> - 「Nothing. It's tidy.」之后**直接切**。
+>   **不许有人问第二遍,不许有人解释。** 观众现在不该懂;
+>   他们应该在第三部才懂,而那时已经太晚了。
+> - **不加镜头数。** 这一格并进 §5 的收尾,占一个插入镜 + 一句对白,
+>   不新开场景、不加演员、不加基准板。
+
 ---
 
 ## 6. WHAT HAPPENED TO THE STORY

@@ -198,8 +198,18 @@
      *  会把它的内联重写一遍 —— 那是运气, 不是设计。)
      * 所以给这两个开 keepInline: placeOne 第一次动手前先把原内联拍个快照, clearOne 照原样放回去。 */
     { id: "watch-sound-hint",          ax: "center", ay: "bottom", padY: 64, keepInline: true },
-    { id: "cssos-tap-to-play-overlay", ax: "center", ay: "bottom", padY: 18, keepInline: true }
+    { id: "cssos-tap-to-play-overlay", ax: "center", ay: "bottom", padY: 18, keepInline: true },
+
+    /* CSSOS_WAVE_2492 20261213 — 「Resumed at m:ss」续播提示(app.resume-progress.js)。
+     * body 直属子节点 + position:fixed(同 cssos-site-legal) → posn:"fixed"。
+     * 竖屏是 left:50% + bottom:32 → ax:"center", padY:32。
+     * keepInline: 它自己在做 translateY 的淡入动画, 我们会盖掉 transform,
+     * 收工后必须把它原来的内联原样还回去(它只活 3.3 秒, 但别留破绽)。 */
+    { id: "cssos-resume-toast",        ax: "center", ay: "bottom", padY: 32, keepInline: true, posn: "fixed" }
   ];
+  /* W2492 — 供「出生即摆正」用的 id 集合(见文件末尾那个 childList 观察器)。 */
+  var ITEM_IDS = Object.create(null);
+  ITEMS.forEach(function (sp) { ITEM_IDS[sp.id] = sp; });
 
   var ROT_PROPS = ["position", "left", "top", "right", "bottom",
                    "transform", "transform-origin", "width", "height", "max-height"];
@@ -629,6 +639,62 @@
       attributes: true, subtree: true,
       attributeFilter: ["class", "data-media-rotated"]
     });
+  } catch (_e) {}
+
+  /* ── W2492 出生即摆正 ─────────────────────────────────────────────────────
+   *
+   * Jing:「一旦系统在后台识别到媒体是横屏, 那么所有内容/按钮/搜索框等都必须和媒体一样,
+   *        提前转好正确的显示状态, 等到显示的时候就自然而然地使用横屏显示,
+   *        而不是先显示竖屏状态, 然后急急忙忙转为横屏显示, 让用户尴尬。」
+   *
+   * 幕布(W2377)只管【换作品那一刻已经在 DOM 里】的那些。可提示类的东西是【后来才生出来的】:
+   * 「Tap for sound」「Resumed at 3:12」都是事发当场 createElement 出来的 ——
+   * 它们出生时方向早就判定完了, 幕布已经揭过, 于是只能等 500ms 节拍的下一拍才被转过去。
+   * **那半秒就是 Jing 说的尴尬。**
+   *
+   * 修法不是把节拍调快(那是全局代价), 是【在它出生的同一帧就摆正】:
+   * MutationObserver 的回调是微任务, 跑在这一帧渲染【之前】——
+   * 在回调里同步 placeOne, 浏览器根本没机会把竖屏那一版画出来。
+   * 所以这里**刻意不做 rAF 合并**(与 W2385 那个相反): rAF 合并会推到下一帧, 等于白做。
+   *
+   * 代价控制住了, 不会重演 W2385:
+   *   · subtree: false —— 只看三个容器的直接子节点, 不是整篇文档;
+   *   · 先按 id 查表, 名单外的节点【一次布局都不读】, 回调直接返回;
+   *   · 名单里的元素本来就极少、且几乎都是一次性的(提示条/蒙层/toast)。 */
+  try {
+    var __birthMo = new MutationObserver(function (recs) {
+      if (rotFlag() !== "1") return;                 // 没转屏 → 什么都不用做
+      var Lw = window.innerHeight || 0, Lh = window.innerWidth || 0;
+      if (!(Lw > 0 && Lh > 0)) return;
+      for (var i = 0; i < recs.length; i++) {
+        var added = recs[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (!n || n.nodeType !== 1 || !n.id) continue;
+          var spec = ITEM_IDS[n.id];
+          if (!spec) continue;
+          /* 同步摆正 —— 这一帧还没画, 用户看不到竖屏那一版。 */
+          try { placeOne(n, spec, Lw, Lh); } catch (_e) {}
+        }
+      }
+    });
+    var __birthWatch = function () {
+      try {
+        if (document.body && !document.body.__cssosBirthMo) {
+          document.body.__cssosBirthMo = 1;
+          __birthMo.observe(document.body, { childList: true });
+        }
+        var p0 = panel();
+        if (p0 && !p0.__cssosBirthMo) { p0.__cssosBirthMo = 1; __birthMo.observe(p0, { childList: true }); }
+        var scr = document.querySelector("#watch-panel .watch-screen");
+        if (scr && !scr.__cssosBirthMo) { scr.__cssosBirthMo = 1; __birthMo.observe(scr, { childList: true }); }
+      } catch (_e) {}
+    };
+    __birthWatch();
+    /* 面板/画面框可能比本模块晚出生 —— 跟着已有的 500ms 节拍补挂, 不另开计时器。 */
+    var __birthOrigSync = sync;
+    sync = function () { __birthWatch(); return __birthOrigSync.apply(this, arguments); };
+    globalThis.cssosSyncMvChromeLandscape = sync;
   } catch (_e) {}
 
   ["resize", "orientationchange"].forEach(function (ev) {

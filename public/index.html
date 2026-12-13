@@ -2639,6 +2639,9 @@
          (#watch-panel[data-media-rotated]) 由它写, 这边只读。
          还原 = 删掉这一行。 -->
     <script src="app.mv-chrome-landscape.js?v=20261213-w2492-birth-place"></script>
+    <!-- W2493 — 生成面板整块转横屏(Jing 选 A)。必须排在 panel-drag / panel-shell-actions
+         之后无所谓: 它们只在运行时按 data-mv-pipe-rot 查一次全局函数, 不在加载期耦合。 -->
+    <script src="app.mv-pipeline-landscape.js?v=20261213-w2493-pipe-rot"></script>
     <script src="app.watch-title-marquee.js?v=20260822-w1856"></script>
     <script src="app.watch-playback-watchdog.js?v=20261206-w2446-hidden-stall"></script>
     <!-- CSSMV_POPUPS_THEME_FIX 20260425 #108 — Jing: light-theme paint
@@ -2671,8 +2674,8 @@
          renderDeliveryDigestSummaryModule that app.cssmv-governance.js
          calls at top-level), but BEFORE app.boot.js so the bridges are
          present when boot wires up event handlers. -->
-    <script src="app.panel-shell-actions.js?v=20260823-w1874-exitfs"></script>
-    <script src="app.panel-drag.js?v=20260505c-end"></script>
+    <script src="app.panel-shell-actions.js?v=20261213-w2493-rot-resize"></script>
+    <script src="app.panel-drag.js?v=20261213-w2493-rot-drag"></script>
     <script src="app.panel-focus.js?v=20260530-w506-revert"></script>
     <script src="app.i18n-hierarchy-defaults.js?v=20260926-w2210-kill-engine-panels"></script>
     <script src="app.theme-quick-toggle.js?v=20260527-w461-pill-bar"></script>

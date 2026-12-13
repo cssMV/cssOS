@@ -67,7 +67,7 @@
       "box-shadow:0 6px 22px rgba(0,0,0,0.30);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);";
     bar.innerHTML =
       '<span>🎉 ' + lc(
-        "CSS Studio has been accepted into the NVIDIA Inception program — more horsepower behind every frame."
+        "CSS Studio has joined NVIDIA Inception — while Empire of Time is being shot one scene at a time, in public."
       ) + '</span>' +
       '<button type="button" aria-label="dismiss" id="cssos-appstore-ribbon-x" ' +
         'style="position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:transparent;' +

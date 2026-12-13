@@ -55443,6 +55443,30 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     const actor = ar.rows[0];
     if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
 
+    /* CSSOS_WAVE_2486 20261213 (Jing)「/ask 判 bot → 回一句静态开场白, 不调 LLM」
+     *
+     * 为什么这条必须有: 这个端点【零鉴权】—— 从 req.params.id 直奔查库→调 LLM,
+     * 没有会话检查、没有余额闸、没有限流。而 robots.txt 是 `Allow: /` 且一条
+     * Disallow 都没有, 等于明确邀请爬虫来点。前端 app.actor-gallery.js 又在
+     * 问道面板没有历史时自动 `ask("")` —— 爬虫会执行 JS, **渲染一次演员页就等于
+     * 替我们付一次钱**。
+     *
+     * 实测 2026-12-13: 当天 4 次 ask, 2 次来自搜索引擎爬虫(同一个 Google 段地址)、
+     * 1 次来自某大厂机房段、1 次未知 —— 只有一次可能是真人。
+     * 金额当时极小($0.03/天), 但**没有任何上限**: 爬虫频率一涨就线性涨, 收入为零。
+     *
+     * 判据【只认已知爬虫的 UA】, 不用"没有 Referer"那一条 —— 隐私浏览器、
+     * 部分 App WebView 都会剥掉 Referer, 拿它判人会误伤真实用户。
+     * 宁可漏掉几个没自报家门的爬虫, 也不能把一个真人挡在门外。
+     *
+     * 爬虫拿到的不是错误, 是一句【事实开场白】: 从 digital_actors 现成字段拼,
+     * 零 LLM、零积分, 而且对 SEO 更好 —— 爬虫索引到的是这位演员真实的身份描述,
+     * 而不是一段每次都不同的随机生成文本。 */
+    const askUA = String(req.get("user-agent") || "");
+    const askCrawlerToken = (askUA.match(
+      /(googlebot|bingbot|applebot|yandexbot|baiduspider|duckduckbot|slurp|petalbot|ia_archiver|semrushbot|ahrefsbot|mj12bot|dotbot|gptbot|ccbot|claudebot|perplexitybot|amazonbot|bytespider|facebookexternalhit|twitterbot|linkedinbot|telegrambot|whatsapp|discordbot|slackbot|crawler|spider|crawling)/i,
+    )?.[1] || "").toLowerCase();
+
     const body = req.body || {};
     const mode = String(body.mode || "native").toLowerCase() === "modern" ? "modern" : "native";
     const uiLocale = (String(body.uiLocale || "en").trim() || "en").slice(0, 12);
@@ -55463,13 +55487,29 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
      * 这种「问了但没答上」永远不会进统计, 而它恰恰是最该修的。
      * 全程 fire-and-forget: 记录失败绝不能连累回答, 读者等的是妲己, 不是我们的日志。 */
     const askedQuestion = [...history].reverse().find((m) => m.role === "user")?.content?.trim() || "";
-    if (askedQuestion) {
+    /* CSSOS_WAVE_2486 20261213 (Jing)「空问题也记进 actor_ask_log」——
+     * 原来这里是 `if (askedQuestion)`: 没有用户消息就什么都不记。可【开场问候】
+     * (history 为空, 用户一个字都没打)恰恰是唯一不经计费闸、且量最大的那条路,
+     * 于是它在我们自己的统计里【完全不存在】。
+     *
+     * 实测对照(2026-12-13): 全表 133 条、近 7 天 0 条 —— 而当天 nginx 实打实有 4 次
+     * POST /api/actors/:id/ask, 每次烧掉约 1.4 KIE 积分。差额全是开场白。
+     * 「查了半年没发现」不是因为藏得深, 是因为**我们记的是问题, 不是调用**。
+     *
+     * 现在一律落库, 开场白记成 `(opening)`、爬虫记成 `(opening · crawler: <token>)`,
+     * 这样 `SELECT count(*)` 就直接等于 LLM 调用次数, 不必再去翻 nginx。
+     * 刻意不加新列: 现有三个 source_* 字段语义都不是"谁发起的", 而加列要迁移;
+     * 写进 question 里一眼可见、可 grep、零迁移, 够用。 */
+    {
       const src = askSourceFromReferer(String(req.get("referer") || ""));
+      const _logQ = askedQuestion
+        ? askedQuestion.slice(0, 2000)
+        : (askCrawlerToken ? `(opening · crawler: ${askCrawlerToken})` : "(opening)");
       ensureActorAskLog()
         .then(() => withClient((c) => c.query(
           `INSERT INTO actor_ask_log (actor_id, question, source_path, source_slug, source_ads)
            VALUES ($1,$2,$3,$4,$5)`,
-          [id, askedQuestion.slice(0, 2000), src.path, src.slug, src.ads])))
+          [id, _logQ, src.path, src.slug, src.ads])))
         .catch((e) => { try { console.warn("[ask-log] insert failed", String(e)); } catch { /* noop */ } });
     }
 
@@ -55562,6 +55602,32 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     // W1636 — 问(LLM)软额度: 开场问候(history 为空)永久免费(发现钩子); 从第一个真问题起计。
     //   staff 免; 匿名 → 演员口吻提醒登录(不烧 LLM, 提醒本身即回复); 登录 → 问额度→钱包→柔性提醒。
     const isIntro = history.length === 0;
+    /* W2486 — 爬虫到此为止。位置刻意选在【落库之后、计费闸与 LLM 之前】:
+     *   · 落库在前 → 第 ④ 条仍然看得见这次访问(记成 "(opening · crawler: …)"),
+     *     我们要的是"知道它来过", 不是"假装它没来过";
+     *   · 计费闸在后 → 爬虫连闸都不碰, 不占任何人的免费额度、不动钱包。
+     * 回复用与 _emitNudgeReply 完全相同的 SSE 形状(delta + done), 前端一字不用改。 */
+    if (askCrawlerToken) {
+      const _civLine = actor.origin_type === "civilization"
+        ? `a historical figure of ${actor.civilization || "their civilization"}`
+        : "an original digital actor";
+      const _crawlLine =
+        `${name} — ${_civLine}. ` +
+        String(actor.persona || actor.style_descriptor || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      (res as any).flushHeaders?.();
+      try { res.write("data: " + JSON.stringify({ delta: _crawlLine }) + "\n\n"); } catch { /* client gone */ }
+      try {
+        res.write("data: " + JSON.stringify({
+          done: true, full: _crawlLine, emotion: "tender",
+          lang: mode === "modern" ? uiLocale : civLang, name,
+          billing: { mode: "none", nudge: null },
+        }) + "\n\n");
+      } catch { /* client gone */ }
+      return res.end();
+    }
     const askEmail = String((req.session as any)?.email || "").toLowerCase();
     const askUserId = String((req.session as any)?.user_id || "").trim();
     const askExempt = !!(askEmail && isCssosAdminEmail(askEmail));

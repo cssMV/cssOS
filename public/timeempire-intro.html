@@ -126,6 +126,9 @@
       border:1px solid rgba(0,245,160,.18);color:#90a6a6;background:rgba(0,245,160,.04)}
 .oscene.done{border-color:rgba(0,245,160,.45);color:#00f5a0;background:rgba(0,245,160,.11)}
 .oscene b{font-weight:700;letter-spacing:.1em;opacity:.75;margin-right:5px}
+.oscene.legacy{border-color:rgba(255,196,80,.40);color:#f0c070;background:rgba(255,196,80,.07)}
+.olegacy{font-style:normal;font-size:9.5px;letter-spacing:.08em;margin-left:6px;padding:1px 5px;
+      border-radius:999px;border:1px solid rgba(255,196,80,.45);opacity:.85}
 </style>
 <!-- CSSOS_WAVE_2076 20260904 — 这一页原本【一个 og 标签都没有】。
      发六平台时暴露: Facebook / LinkedIn 抓到的卡片只有标题没有图,
@@ -178,7 +181,7 @@
         <div class="opct"><b id="teAsmDone">&mdash;</b><span data-i18n="te.asm.ofTarget"> of 180+ minutes</span><em id="teAsmWhen"></em></div>
       </div>
       <div class="oscenes" id="teAsmScenes"></div>
-      <div class="onote" data-i18n="te.asm.note">Shot natively at 4398 × 1886 — 21:9, wider than 4K UHD. No upscaling anywhere. Picture, dialogue, score and subtitles stay on four separate tracks and are never burned into the image, which is how one film can carry six endings and a dozen languages without being rendered again.</div>
+      <div class="onote" data-i18n="te.asm.note">Shot natively at 4398 × 1886 — 21:9, wider than 4K UHD. Scenes marked 720p were shot before that spec was fixed and are scaled up here; they will be re-shot. Picture, dialogue, score and subtitles stay on four separate tracks and are never burned into the image, which is how one film can carry six endings and a dozen languages without being rendered again.</div>
     </div>
 
     <!-- 每月只改这一处 ↓ ────────────────────────────────────────────────
@@ -188,14 +191,14 @@
     ──────────────────────────────────────────────────────────────────── -->
     <script type="application/json" id="teAssembly">
     {
-      "done_seconds": 90,
+      "done_seconds": 116,
       "target_minutes": 180,
-      "video":  "https://cdn.cssstudio.app/artifacts/mv/te-scene1-opening.mp4",
-      "poster": "https://cdn.cssstudio.app/artifacts/te-s1/scene1-poster.jpg",
-      "updated": "2026-12-10",
+      "video":  "https://cdn.cssstudio.app/artifacts/mv/te-asm-web-309ce2854a61b2d1f9af1d3d.mp4",
+      "poster": "https://cdn.cssstudio.app/artifacts/covers/te-asm-web-af5335b656f15ee6b738905e.jpg",
+      "updated": "2026-12-13",
       "scenes": [
-        { "k": "PROLOGUE 1", "t": "The Quiet Planet",             "done": false },
-        { "k": "PROLOGUE 2", "t": "The First Artefact \u2014 A Book",  "done": true  },
+        { "k": "PROLOGUE 1", "t": "The Quiet Planet",             "done": true  },
+        { "k": "PROLOGUE 2", "t": "The First Artefact \u2014 A Book",  "done": true, "legacy": true },
         { "k": "PROLOGUE 3", "t": "The Second Artefact \u2014 A Record", "done": false },
         { "k": "PROLOGUE 4", "t": "A False Birth",                "done": false },
         { "k": "PROLOGUE 5", "t": "Near-Future America",          "done": false },
@@ -378,9 +381,11 @@
     var box = document.getElementById("teAsmScenes");
     if (box && Array.isArray(m.scenes)) {
       box.innerHTML = m.scenes.map(function (sc) {
-        return '<span class="oscene' + (sc.done ? ' done' : '') + '"><b>'
+        // legacy = 在定下 4K 规格之前拍的, 拼进装配片时放大过。标出来, 不含糊。
+        var tag = sc.legacy ? '<i class="olegacy">720p</i>' : '';
+        return '<span class="oscene' + (sc.done ? ' done' : '') + (sc.legacy ? ' legacy' : '') + '"><b>'
              + String(sc.k || "").replace(/[<>&]/g, "") + '</b>'
-             + String(sc.t || "").replace(/[<>&]/g, "") + '</span>';
+             + String(sc.t || "").replace(/[<>&]/g, "") + tag + '</span>';
       }).join("");
     }
   }

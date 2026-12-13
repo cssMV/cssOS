@@ -55434,6 +55434,27 @@ async function readSse(r: Response, onEvent: (ev: any) => void): Promise<void> {
   }
 }
 
+/* CSSOS_WAVE_2491 20261213 — 爬虫判据抽成一处, 供 /ask 与 /say 共用。
+ *
+ * 为什么非抽不可: W2486 只给 /ask 装了闸, 而**花钱的不止 /ask**。
+ * 2026-12-13 线上实测 —— Googlebot 执行完页面 JS 之后接着打了 /say:
+ *     17:26:59  POST /api/actors/act-legend-jezebel/say      499
+ *     19:57:08  POST /api/actors/act-legend-messalina/say    499
+ * 两次都对上余额哨兵的下跌(17:28 −1.30 / 20:02 −1.17), 后端日志同一秒
+ * `[KIE-SPEND] model=google/gemini-3-1-flash-tts caller=ifilmSpeakTimed`。
+ * **499 = 爬虫自己先断开了, 但那次 TTS 我们已经付过。**
+ *
+ * 判据【只认已自报家门的爬虫 UA】, 与 W2486 逐字同一条 —— 不用"没有 Referer",
+ * 那会误伤隐私浏览器和部分 App WebView 里的真人。
+ *
+ * 教训记在这里: 给一个端点装闸之前, 先问「同一个入口还会把谁一起带着花钱」。
+ * 问道面板打开一次是【两次】付费调用: /ask 出词, /say 出声。只堵一半等于没堵。 */
+const KNOWN_CRAWLER_UA_RE =
+  /(googlebot|bingbot|applebot|yandexbot|baiduspider|duckduckbot|slurp|petalbot|ia_archiver|semrushbot|ahrefsbot|mj12bot|dotbot|gptbot|ccbot|claudebot|perplexitybot|amazonbot|bytespider|facebookexternalhit|twitterbot|linkedinbot|telegrambot|whatsapp|discordbot|slackbot|crawler|spider|crawling)/i;
+function knownCrawlerToken(ua: string): string {
+  return (String(ua || "").match(KNOWN_CRAWLER_UA_RE)?.[1] || "").toLowerCase();
+}
+
 app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res) => {
   noStore(res);
   try {
@@ -55462,10 +55483,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
      * 爬虫拿到的不是错误, 是一句【事实开场白】: 从 digital_actors 现成字段拼,
      * 零 LLM、零积分, 而且对 SEO 更好 —— 爬虫索引到的是这位演员真实的身份描述,
      * 而不是一段每次都不同的随机生成文本。 */
-    const askUA = String(req.get("user-agent") || "");
-    const askCrawlerToken = (askUA.match(
-      /(googlebot|bingbot|applebot|yandexbot|baiduspider|duckduckbot|slurp|petalbot|ia_archiver|semrushbot|ahrefsbot|mj12bot|dotbot|gptbot|ccbot|claudebot|perplexitybot|amazonbot|bytespider|facebookexternalhit|twitterbot|linkedinbot|telegrambot|whatsapp|discordbot|slackbot|crawler|spider|crawling)/i,
-    )?.[1] || "").toLowerCase();
+    const askCrawlerToken = knownCrawlerToken(String(req.get("user-agent") || ""));
 
     const body = req.body || {};
     const mode = String(body.mode || "native").toLowerCase() === "modern" ? "modern" : "native";
@@ -55977,6 +55995,16 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
     if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    /* CSSOS_WAVE_2491 20261213 — 爬虫到此为止, **不合成语音**。
+     * 位置选在计费闸之前: 爬虫连「匿名尝鲜 1 句」那个名额都不该占。
+     * 回的是与下面「无权发声」逐字相同的形状(ok:true + 空 voice), 前端一字不用改 ——
+     * 爬虫本来也不会放声音, 它只是执行了页面 JS。
+     * 实测依据见 knownCrawlerToken 上方注释(Googlebot 两次, 均 499 但钱已花出去)。 */
+    const sayCrawlerToken = knownCrawlerToken(String(req.get("user-agent") || ""));
+    if (sayCrawlerToken) {
+      return res.json({ ok: true, data: { voice_url: "", tokens: [],
+        billing: { mode: "none", free_remaining: 0, charged_cents: 0, nudge: null } } });
+    }
     // W1634 — 柔性额度(Jing 设计, 取代硬 402): 自我介绍免费(缓存, 不走这里); 问答语音
     //   每演员每月免费额度(按档 free3/starter20/pro60/studio200)→ 用完走钱包按句扣 →
     //   钱包空 → 无声(文字永远免费)+ 柔性提醒。staff 无限。匿名每演员每会话尝鲜 1 句。

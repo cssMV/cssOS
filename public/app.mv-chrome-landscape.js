@@ -168,7 +168,21 @@
      * 为什么这次敢用包裹层(头部注释说过右轨不能用): 右轨的 buildRail() 每轮都把轨拽回
      * #watch-panel, 而水印由 ensureWatchShareInfoChipModule() 创建, 开头就是
      * `if (chip) return chip;` —— 只建一次, 不会被谁拽走。 */
-    { id: "cssos-watermark-stage",   fill: true }
+    { id: "cssos-watermark-stage",   fill: true },
+
+    /* CSSOS_WAVE_2489 20261213 — 屏幕最底那条法人行(© 2026 CSS Studio LLC · Washington, DC ·
+     * admin@cssstudio.app)。Jing:「底部的©️版权信息…还是竖屏显示。」
+     *
+     * 它**不在 #watch-panel 里** —— 是 body 的直属子节点(W2114 的硬要求: 任何带 transform
+     * 的祖先都会把 position:fixed 变成相对那个祖先定位)。名单里头一个这样的外来户。
+     *
+     * 所以它必须留在 fixed: 换成 absolute 的话, 包含块变成初始包含块,
+     * `top:50%` 算的是【整张文档】的一半 —— 落地页能滚好几屏, 这一行会被甩到视口外面去。
+     * fixed 的 50%/50% 才是视口中心, 与其它件(都在满视口的 #watch-panel 里)算出来的一样。
+     * → 新增 posn 字段, 只此一例。
+     *
+     * 关系照搬竖屏: left:0/right:0(满宽, fitInset 0) + bottom:2 → padY 2。 */
+    { id: "cssos-site-legal",        ax: "center", ay: "bottom", fit: "width", fitInset: 0, padY: 2, posn: "fixed" }
   ];
 
   var ROT_PROPS = ["position", "left", "top", "right", "bottom",
@@ -293,6 +307,8 @@
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-danmu,' +
       /* W2488 — 小脚一并进幕布: 它和别人一样, 没判定方向之前不许先按竖屏露一眼。 */
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-caption,' +
+      /* W2489 — 法人行【刻意不进幕布】: 它在 #watch-panel 外面, 落地页(没有 MV 在播)
+       * 也一直显示。拿面板状态去藏它 = 平时就看不见那行法人信息。 */
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-backbtn,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-mv-flagship-badge,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #watch-exit-cinema,' +
@@ -359,7 +375,7 @@
     if (spec.fit === "height") el.style.setProperty("max-height", (Lh - 2 * INSET) + "px", "important");
     if (spec.maxH)             el.style.setProperty("max-height", spec.maxH + "px", "important");
 
-    el.style.setProperty("position", "absolute", "important");
+    el.style.setProperty("position", spec.posn || "absolute", "important");
     el.style.setProperty("left", "50%", "important");
     el.style.setProperty("top", "50%", "important");
     /* right/bottom 必须显式放开 —— App 端有 `html.cssos-app #watch-panel ... {inset:0}`,

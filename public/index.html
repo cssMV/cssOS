@@ -2638,7 +2638,7 @@
          必须排在 app.watch-face-crop.js 之后: 转不转的唯一判据
          (#watch-panel[data-media-rotated]) 由它写, 这边只读。
          还原 = 删掉这一行。 -->
-    <script src="app.mv-chrome-landscape.js?v=20261213-w2488-caption-rot"></script>
+    <script src="app.mv-chrome-landscape.js?v=20261213-w2489-legal-rot"></script>
     <script src="app.watch-title-marquee.js?v=20260822-w1856"></script>
     <script src="app.watch-playback-watchdog.js?v=20261206-w2446-hidden-stall"></script>
     <!-- CSSMV_POPUPS_THEME_FIX 20260425 #108 — Jing: light-theme paint
@@ -3465,7 +3465,7 @@
     <!-- CSSOS_WAVE_2038 的法人行(审核员/爬虫读的公司名·属地·联系方式), W2114 起挂在 body 下、
          position:fixed 贴屏幕最底边。放 body 直属子节点是硬要求 —— 任何带 transform/filter 的
          祖先都会把 fixed 变成相对它自己定位。 -->
-    <div class="site-intro site-legal">
+    <div class="site-intro site-legal" id="cssos-site-legal">
       <span>&copy; 2026 CSS Studio LLC</span><span class="sep">&middot;</span><span>Washington, DC</span><span class="sep">&middot;</span><a href="mailto:admin@cssstudio.app">admin@cssstudio.app</a>
     </div>
   </body>

@@ -390,6 +390,27 @@
     } catch (_e) {}
   }
   globalThis.cssosClearMediaRotFlag = clearRotFlag;
+  /* CSSOS_WAVE_2487 20261213 — 把方向判定暴露出去, 供「进影院态」那一刻立刻重判。
+   *
+   * 为什么需要: 方向只在 loadedmetadata / resize / orientationchange / 以及 2 秒一次的
+   * 轮询里重判, **「进影院态」不在其中**。可那恰恰是方向要重新判定的时刻 ——
+   * 窗口态画面是小框(不转), 影院态变成满屏竖视口(遇 21:9 片源就要转)。
+   *
+   * 实测(375×812 竖视口, 进影院态计时):
+   *     t =  390ms  chrome 放出来(幕布已在这一首揭过, 不再拉)
+   *     t = 1778ms  data-media-rotated 才翻成 "1"
+   *     ──────────  1,388ms 的裸露窗口
+   * 这 1.4 秒里所有功能键以竖屏姿态压在画面上, 然后当场翻过去 ——
+   * Jing:「搜索框总是在横屏和竖屏之间跳跃, 或者先显示为竖屏, 直到媒体被检测为横屏
+   * 之后, 才急急忙忙转为横屏显示。」说的就是它。
+   *
+   * **关键认识: 那 1.4 秒不是在等数据, 是在等轮询的下一拍。** 视频早就在播、
+   * videoWidth/videoHeight 早就有了, 容器矩形进影院态当帧就定了 —— 判据要的东西
+   * 一件不缺。所以修法不是"提前猜", 而是"该判的时候就判"。
+   *
+   * 判据本身一个字没动 —— 第 95 行那条「只信解码器给的真实尺寸, 不猜、不查库」
+   * 是 W1854/W1858/W1893 三次栽跟头换来的, 这里只是多一个【触发时机】。 */
+  globalThis.cssosMarkMediaOrientation = markSourceOrientation;
   try { window.addEventListener("cssos:work-id-changed", clearRotFlag, { passive: true }); } catch (_e) {}
   try {
     var __vf = document.getElementById("watch-video");

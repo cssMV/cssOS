@@ -134,7 +134,23 @@
     { id: "cssfx-spark",             fill: true },
     /* padY 62 = 底栏(10 贴边 + 42 高) + 10 间隙 —— 弹幕块要浮在那条 bar 【上方】,
      * 不是压在它身上(竖屏下两者本来也是分开的: danmu bottom:120 / bar bottom:8)。 */
-    { id: "cssos-watch-danmu",       ax: "left",   ay: "bottom", maxH: 200, padY: 62 }
+    { id: "cssos-watch-danmu",       ax: "left",   ay: "bottom", maxH: 200, padY: 62 },
+    /* CSSOS_WAVE_2487 20261213 — 水印舞台。Jing:「如水印ID…明明媒体都横屏显示了,
+     * 他还在坚持竖屏显示。」实测 #watch-share-info-chip 身上从来没有 data-mv-chrome-rot,
+     * 它一直按竖屏躺在画面上。
+     *
+     * 水印不能直接进这张名单: 它是 Sora 式【随机浮水印】, 每隔一阵自己改 left/top 百分比
+     * (reposition() in app.watch-ui.js)。placeOne 会按 ax/ay 把它钉死在某个角上,
+     * 等于把那个特性删掉。
+     *
+     * 所以给它套一层 fill 舞台 —— 这正是 #cssfx-center-burst / #cssfx-spark 的办法:
+     * 层本身变成横幅画布(100vh 宽 × 100vw 高), **里面按百分比定位的东西自动按横幅重排,
+     * 一行坐标数学都不用改**。水印的 left:x% / top:y% 从此对的是横幅, 不是竖视口。
+     *
+     * 为什么这次敢用包裹层(头部注释说过右轨不能用): 右轨的 buildRail() 每轮都把轨拽回
+     * #watch-panel, 而水印由 ensureWatchShareInfoChipModule() 创建, 开头就是
+     * `if (chip) return chip;` —— 只建一次, 不会被谁拽走。 */
+    { id: "cssos-watermark-stage",   fill: true }
   ];
 
   var ROT_PROPS = ["position", "left", "top", "right", "bottom",
@@ -268,6 +284,13 @@
        * 而 100vw 是【设备视口】的宽, 它们真正落进去的却是那块 100vh 宽的横幅画布
        * —— 916 宽的容器里被按 430 掐成 346(实测)。这是 W1927「比错对象」的第三次。
        * 没转时变量就是 100vw, 竖屏逐字等价。 */
+      /* W2487 水印舞台的常态: 与 .watch-screen 同大小、不吃点击、与水印同层。
+       * 没转屏时 clearOne 会把内联剥光, 剩下这条规则 → 舞台仍是满幅,
+       * 水印的百分比照旧对着整幅画面算, **与改动前逐字等价**。
+       * z-index 跟水印自己原本的 8 一致 —— 与那圈光芒(::after, z-index:2)的
+       * 上下关系一个字没变(W1983)。 */
+      '#watch-panel #cssos-watermark-stage{' +
+        'position:absolute;inset:0;pointer-events:none;z-index:8;}' +
       ':root{--cssos-stage-w:100vw;}' +
       '#watch-panel[data-media-rotated="1"]{--cssos-stage-w:100vh;}' +
       '#watch-panel[data-media-rotated="1"] #cssos-watch-social-rail{gap:0 !important;}' +
@@ -348,10 +371,31 @@
     try { el.setAttribute("data-mv-chrome-rot", "1"); } catch (_e) {}
   }
 
+  /* CSSOS_WAVE_2487 20261213 — 把浮水印收进它自己的舞台。
+   * 幂等: 已经在舞台里就什么都不做。水印还没被创建(标题是占位假标题时整个 display:none)
+   * 也不做 —— 下一轮 sync 再来。 */
+  function adoptWatermark() {
+    try {
+      var chip = document.getElementById("watch-share-info-chip");
+      if (!chip) return;
+      var stage = document.getElementById("cssos-watermark-stage");
+      if (stage && chip.parentNode === stage) return;
+      if (!stage) {
+        var screen = document.querySelector("#watch-panel .watch-screen");
+        if (!screen) return;
+        stage = document.createElement("div");
+        stage.id = "cssos-watermark-stage";
+        screen.appendChild(stage);
+      }
+      if (chip.parentNode !== stage) stage.appendChild(chip);
+    } catch (_e) {}
+  }
+
   function sync() {
     var p = panel();
     if (!p) return;
     injectStyle();
+    adoptWatermark();
     var flag = rotFlag();
     /* 还没判定 → 不摆位、也不露面。等 face-crop 拿到真实尺寸写下 "1"/"0" 再说。 */
     if (flag === null && !CURTAIN_ENABLED) {
@@ -391,6 +435,60 @@
   }
 
   globalThis.cssosSyncMvChromeLandscape = sync;
+
+  /* ───────────────────────────────────────────────────────────────────────
+   * CSSOS_WAVE_2487 20261213 — 进/出影院态那一刻, 立刻重判方向, 别等轮询。
+   *
+   * Jing:「搜索框总是在横屏和竖屏之间跳跃, 或者先显示为竖屏, 直到媒体被检测为横屏
+   * 之后, 才急急忙忙转为横屏显示。」
+   *
+   * 实测(375×812 竖视口, 从进影院态开始计时):
+   *     t =  390ms  chrome 露面(这一首的幕布早在窗口态就揭过, armCurtain 因
+   *                 curtainReleased 直接 return —— 而换态根本不复位这个旗标)
+   *     t = 1778ms  data-media-rotated 才翻成 "1"(等的是 face-crop 那个 2 秒轮询)
+   *     ──────────  1,388ms, 功能键整整一秒多按竖屏压在画面上, 然后当场翻过去
+   *
+   * 三个动作, 顺序不能换:
+   *   1. armCurtain(true) —— force, 因为 curtainReleased 已经是 true 了,
+   *      不 force 就等于没拉幕(这正是上面 390ms 那一行的由来);
+   *   2. 让 face-crop 当场重判 —— 数据一件不缺(视频在播、容器矩形换态当帧就定),
+   *      1.4 秒纯粹是在等轮询的下一拍;
+   *   3. sync() —— 摆好位置再揭幕。顺序反了就等于没装幕布。
+   *
+   * 节流照搬 W2385 的做法(rAF 合并 + 只盯 #watch-panel 自己): sync 里有强制同步布局,
+   * 监听整篇文档 + 不合并 = 布局抖动 = 卡死启动页, 那个坑踩过一次。
+   * 另外按【状态字符串】去重 —— #watch-panel 的 class 还挂着 is-live-border /
+   * is-waiting 等高频状态, 不去重就是每秒好几次强制布局。 */
+  try {
+    var __stRaf = 0, __stKey = "";
+    var __stageKey = function () {
+      var p0 = panel();
+      if (!p0) return "";
+      return (p0.classList.contains("maximized") ? "M" : "-") +
+             (p0.classList.contains("is-cssmv-fullscreen") ? "F" : "-") +
+             (document.body.classList.contains("cssos-cinema-mode") ? "C" : "-");
+    };
+    __stKey = __stageKey();
+    var __onStage = function () {
+      if (__stRaf) return;
+      __stRaf = requestAnimationFrame(function () {
+        __stRaf = 0;
+        var k = __stageKey();
+        if (!k || k === __stKey) return;
+        __stKey = k;
+        armCurtain(true);
+        try {
+          if (typeof globalThis.cssosMarkMediaOrientation === "function") {
+            globalThis.cssosMarkMediaOrientation();
+          }
+        } catch (_e) {}
+        sync();
+      });
+    };
+    var __wp0 = panel();
+    if (__wp0) new MutationObserver(__onStage).observe(__wp0, { attributes: true, attributeFilter: ["class"] });
+    if (document.body) new MutationObserver(__onStage).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  } catch (_e) {}
 
   /* 重放。这几个元素的位置被别的模块反复重写(bottomflow 每轮渲染写内联;
    * 右轨 buildRail 每轮重建子节点; 标题 anchor-* 会改 top/left), 所以不能只设一次。

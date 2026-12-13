@@ -17,7 +17,24 @@
    *
    * 停用的是【显示】, 不是关闭逻辑: W1596 的 sessionStorage 语义、W2214 的
    * 「点哪都能关」原样留着, 开回来就还是那个行为。 */
-  var ENABLED = false;
+  /* CSSOS_WAVE_2482 20261213 — Jing:「要不要改一下平台弹出窗口的广告词?」
+   *   W2264 当时留的话是「以后还会用到的, 也许是不同的内容」—— 这就是那个以后。
+   *   开关改回 true, 换文案, 其余一行未动(sessionStorage 关闭语义、点哪都能关、
+   *   全屏搬运, 全部沿用)。
+   *
+   * 【措辞是硬约束, 不是文风】NVIDIA 品牌规范明令: 不得以任何暗示「关联/背书/赞助」
+   *   的方式使用 NVIDIA 品牌。所以这句只能用 NVIDIA 自己在录取信里用的动词 ——
+   *   "your application was approved" / "welcome to the NVIDIA Inception program",
+   *   以及他们自己的表述 "through its NVIDIA Inception program membership"。
+   *
+   *   ❌ 不许写: supported by / backed by / endorsed by / partnered with / 荣获…支持
+   *   ✅ 只许写: accepted into / member of / has joined
+   *
+   *   这不是谨慎过头: 说「获支持」主语就变成了 NVIDIA, 说「入选」主语还是我们自己,
+   *   后者其实更硬, 而且经得起他们法务查。改这句话前先回来读这段。
+   *
+   * 依据: inceptionprogram@nvidia.com, 2026-12-09 09:52, 致 CSS Studio LLC。 */
+  var ENABLED = true;
   if (!ENABLED) return;
   var KEY = "cssos_appstore_ribbon_dismissed_session";
   function lc(en, zh) {
@@ -50,8 +67,7 @@
       "box-shadow:0 6px 22px rgba(0,0,0,0.30);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);";
     bar.innerHTML =
       '<span>🎉 ' + lc(
-        "CSS Studio is now on the App Store — across all of Apple: iPhone, iPad, Apple Watch, Apple TV & Vision Pro.",
-        "CSS Studio 已登陆苹果商店 —— 覆盖苹果全生态:iPhone、iPad、Apple Watch、Apple TV 与 Vision Pro。"
+        "CSS Studio has been accepted into the NVIDIA Inception program — more horsepower behind every frame."
       ) + '</span>' +
       '<button type="button" aria-label="dismiss" id="cssos-appstore-ribbon-x" ' +
         'style="position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:transparent;' +

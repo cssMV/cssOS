@@ -132,9 +132,27 @@
      * #cssfx-confetti(彩纸)也没转 —— Jing 点的是「中央爆/飘字层」, 彩纸不在其中。 */
     { id: "cssfx-center-burst",      fill: true },
     { id: "cssfx-spark",             fill: true },
-    /* padY 62 = 底栏(10 贴边 + 42 高) + 10 间隙 —— 弹幕块要浮在那条 bar 【上方】,
-     * 不是压在它身上(竖屏下两者本来也是分开的: danmu bottom:120 / bar bottom:8)。 */
-    { id: "cssos-watch-danmu",       ax: "left",   ay: "bottom", maxH: 200, padY: 62 },
+    /* CSSOS_WAVE_2488 20261213 — 左下【标题摘要】小脚。Jing(图1):「其他都横屏显示了,
+     * 左下角的内容还是竖屏显示。」那块是 #cssos-watch-caption(app.watch-cinema-caption.js,
+     * W1115): 标题 / `single · ♪1 5:07` / 一句说明 —— 正是他截图里躺着没转的三行。
+     *
+     * 它从来不在这张名单上, 所以整条链(摆位 + 幕布)都没管过它。
+     *
+     * 搬的还是【同一组关系】, 不另定数:
+     *   竖屏 CSS 是 position:absolute; left:14px; right:14px; bottom:58px
+     *   → 画布里 fit:"width" + fitInset:14(左右各 14)、padY:58(离画布底 58)。
+     * 58 这个数在竖屏的意思是「浮在底栏上方一行」, 搬进画布后意思一个字没变。
+     *
+     * 它的定位全部来自样式表规则、没有一行内联, 所以 clearOne 退回去时是干净的
+     * —— 不会重演 W2387 那种「剥了别人的内联」。 */
+    { id: "cssos-watch-caption",     ax: "center", ay: "bottom", fit: "width", fitInset: 14, padY: 58 },
+    /* W2488 — 62 → 120。**这是上面那条带出来的, 不是顺手。**
+     * 竖屏下两者本来是错开的(caption 58..111 / danmu 120 起), 我把 caption 按 58 搬进画布,
+     * 而 danmu 停在 62 → 弹幕正好压在小脚那三行上, 是我造成的重叠。
+     * 改回竖屏真值 120, 两者重新回到竖屏时的上下关系。
+     * (原 W2370 注释留档: 「padY 62 = 底栏(10 贴边 + 42 高) + 10 间隙」—— 那是按底栏推出来的
+     *  派生值, 当时名单里还没有 caption。真源一直是竖屏那个 bottom:120。) */
+    { id: "cssos-watch-danmu",       ax: "left",   ay: "bottom", maxH: 200, padY: 120 },
     /* CSSOS_WAVE_2487 20261213 — 水印舞台。Jing:「如水印ID…明明媒体都横屏显示了,
      * 他还在坚持竖屏显示。」实测 #watch-share-info-chip 身上从来没有 data-mv-chrome-rot,
      * 它一直按竖屏躺在画面上。
@@ -273,6 +291,8 @@
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-bottomflow,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssmv-mv-title,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-danmu,' +
+      /* W2488 — 小脚一并进幕布: 它和别人一样, 没判定方向之前不许先按竖屏露一眼。 */
+      '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-caption,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-backbtn,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-mv-flagship-badge,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #watch-exit-cinema,' +

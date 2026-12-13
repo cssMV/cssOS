@@ -182,7 +182,23 @@
      * → 新增 posn 字段, 只此一例。
      *
      * 关系照搬竖屏: left:0/right:0(满宽, fitInset 0) + bottom:2 → padY 2。 */
-    { id: "cssos-site-legal",        ax: "center", ay: "bottom", fit: "width", fitInset: 0, padY: 2, posn: "fixed" }
+    { id: "cssos-site-legal",        ax: "center", ay: "bottom", fit: "width", fitInset: 0, padY: 2, posn: "fixed" },
+
+    /* CSSOS_WAVE_2490 20261213 — 「🔇 Tap for sound」两件。Jing:「甚至"Tap for sound"
+     * 也还是竖屏显示。」平台有两个长得像、来历不同的:
+     *   #watch-sound-hint            W280 的小提示(静音自播时浮 4 秒)  bottom:64
+     *   #cssos-tap-to-play-overlay   W1890 的那条可点的提示条          bottom:18
+     * 两个都是 left:50% + translateX(-50%), 搬进画布后 ax:"center" 就是同一个意思。
+     *
+     * **keepInline 是为这两个专门加的, 不是顺手。** 它们的定位【只有内联、没有样式表规则】,
+     * 而且只在创建那一刻写一次(showWatchSoundHintModule 里 `if (!hint)` 之后才 cssText)。
+     * 原来的 clearOne 是 removeProperty —— 转一次再转回来, 这两个的 position/left/bottom
+     * 就被永久删掉了, 退回静态流, 再也回不到原位。
+     * (#cssos-watch-bottomflow 没出这个事, 只是因为 app.watch-bottom-stack.js 每 500ms
+     *  会把它的内联重写一遍 —— 那是运气, 不是设计。)
+     * 所以给这两个开 keepInline: placeOne 第一次动手前先把原内联拍个快照, clearOne 照原样放回去。 */
+    { id: "watch-sound-hint",          ax: "center", ay: "bottom", padY: 64, keepInline: true },
+    { id: "cssos-tap-to-play-overlay", ax: "center", ay: "bottom", padY: 18, keepInline: true }
   ];
 
   var ROT_PROPS = ["position", "left", "top", "right", "bottom",
@@ -307,6 +323,10 @@
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-danmu,' +
       /* W2488 — 小脚一并进幕布: 它和别人一样, 没判定方向之前不许先按竖屏露一眼。 */
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-caption,' +
+      /* W2490 — 这两件进幕布只是为了齐整, 实际几乎不会被它挡到:
+       * 它们是播放被拦之后才出现的, 那时 .cssos-chrome-ready 早就挂上了。 */
+      '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #watch-sound-hint,' +
+      '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-tap-to-play-overlay,' +
       /* W2489 — 法人行【刻意不进幕布】: 它在 #watch-panel 外面, 落地页(没有 MV 在播)
        * 也一直显示。拿面板状态去藏它 = 平时就看不见那行法人信息。 */
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-backbtn,' +
@@ -356,11 +376,34 @@
      * 它身上的内联是别人的财产, 直接返回。
      * **通则: 清理内联样式前先问「这是不是我写的」—— 共享 DOM 上, 删比写危险。** */
     if (!el || el.getAttribute("data-mv-chrome-rot") !== "1") return;
-    ROT_PROPS.forEach(function (k) { try { el.style.removeProperty(k); } catch (_e) {} });
+    /* W2490 — 有快照就【照原样放回去】, 没有才删。
+     * 删是对的只有一种情况: 这些属性本来就来自样式表, 删掉内联它们自己会回来。
+     * 定位只写在内联、且只写一次的元素(「Tap for sound」两件)删了就永远回不来。 */
+    var snap = el.__cssosRotSnap;
+    ROT_PROPS.forEach(function (k) {
+      try {
+        if (snap && Object.prototype.hasOwnProperty.call(snap, k) && snap[k]) {
+          el.style.setProperty(k, snap[k].v, snap[k].p || "");
+        } else {
+          el.style.removeProperty(k);
+        }
+      } catch (_e) {}
+    });
+    if (snap) { try { delete el.__cssosRotSnap; } catch (_e2) { el.__cssosRotSnap = null; } }
     try { el.removeAttribute("data-mv-chrome-rot"); } catch (_e) {}
   }
 
   function placeOne(el, spec, Lw, Lh) {
+    /* W2490 — 动手之前拍一次快照(只拍第一次, 之后那些值都是我写的了)。
+     * 只给 keepInline 的元素拍: 其余元素的定位来自样式表, 删内联就够, 存快照反而会把
+     * 某一刻的瞬时值钉死(bottomflow 的 dock-clear 就是会变的)。 */
+    if (spec.keepInline && !el.__cssosRotSnap) {
+      var snap0 = {};
+      ROT_PROPS.forEach(function (k) {
+        try { snap0[k] = { v: el.style.getPropertyValue(k), p: el.style.getPropertyPriority(k) }; } catch (_e) {}
+      });
+      el.__cssosRotSnap = snap0;
+    }
     /* 先把尺寸定了再量 —— dx/dy 要用元素【转后画布里】的真实宽高算, 量错一步全错。 */
     if (spec.fill) {
       /* 铺满整块横幅画布 —— 与画面层逐字同几何(face-crop 第 161-162 行), 于是特效层

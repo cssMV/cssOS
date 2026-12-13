@@ -34,7 +34,22 @@
    *   后者其实更硬, 而且经得起他们法务查。改这句话前先回来读这段。
    *
    * 依据: inceptionprogram@nvidia.com, 2026-12-09 09:52, 致 CSS Studio LLC。 */
-  var ENABLED = true;
+  /* CSSOS_WAVE_2484 20261213 — Jing:「我觉得还是取消横幅广告吧, 仅保留进入主界面的
+   *   小弹窗广告就行了。」
+   *
+   * 同一句 NVIDIA Inception 公告有两处载体, 这次只留后者:
+   *   ① 这条顶部横幅 ........... 常驻页顶, 挤占首屏一条 → 【关】
+   *   ② #cssos-autoenter-prompt .. 进平台时弹一次, 看过即走 → 【留】
+   *     (app.autoplay-feed.js, W2482d)
+   *
+   * 为什么是横幅让位而不是弹窗: 同一句话说两遍本身就是噪音, 而横幅是【常驻】的那个 ——
+   * 它每一屏都在占位, 弹窗只在进站那一下出现。要留一个, 留只说一次的那个。
+   *
+   * 【仍然不删代码】—— W2264 Jing 的原话:「以后还会用到的, 也许是不同的内容,
+   * 关闭不显示即可, 不要删除掉代码。」这次照旧: 只改这一个布尔值。
+   * 上面那段 NVIDIA 措辞约束(❌supported by / ✅has joined)对弹窗那份拷贝同样有效,
+   * 改文案前先回来读。 */
+  var ENABLED = false;
   if (!ENABLED) return;
   var KEY = "cssos_appstore_ribbon_dismissed_session";
   function lc(en, zh) {

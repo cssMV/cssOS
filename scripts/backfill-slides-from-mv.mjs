@@ -120,9 +120,54 @@ async function toWebp(buf) {
   }
 }
 
+/* W2483b — 片源有两种形态, 第一版只认了一种。
+ *
+ *   ① 绝对 URL (https://…/final_mv.mp4) .... ffprobe/ffmpeg 直接吃, 支持 Range
+ *   ② 相对 R2 asset key (works/run_…/final_mv.mp4) .. 不是 URL, 原样喂给 ffprobe
+ *      就是「量不到时长」—— 第一轮 26 个失败【全部】是这一种, 一个坏片都没有。
+ *
+ * ② 只能经 /api/work-assets/blob?asset_key= 取(sanitizeWorkAssetKey + fetchBucketObject)。
+ * 那个端点是 res.end(buffer) —— 【不支持 Range】, 所以 -ss 的 input seek 退化成
+ * 「每抽一帧整片下载一次」= 8 次。于是这里反过来: 整片落一个临时文件, 本地抽完再删。
+ * 一次下载 vs 八次, 而且本地 seek 比 HTTP seek 快得多。
+ *
+ * 走 127.0.0.1:3000 而不是公网域名: 同机直连, 不过 nginx、不出网、不吃 CDN 缓存。 */
+const NODE_ORIGIN = process.env.CSSOS_NODE_ORIGIN || "http://127.0.0.1:3000";
+
+async function materialize(videoUrl) {
+  const raw = String(videoUrl || "").trim();
+  if (/^https?:\/\//i.test(raw)) return { path: raw, cleanup: () => {} };
+
+  const api = `${NODE_ORIGIN}/api/work-assets/blob?asset_key=${encodeURIComponent(raw)}`;
+  const resp = await fetch(api);
+  if (!resp.ok) throw new Error(`blob ${resp.status} ${raw}`);
+  const bytes = Buffer.from(await resp.arrayBuffer());
+  if (bytes.length < 4096) throw new Error(`blob too small (${bytes.length}B) ${raw}`);
+
+  const tmp = path.join(
+    process.env.TMPDIR || "/tmp",
+    `w2483-${crypto.randomBytes(8).toString("hex")}.mp4`,
+  );
+  fs.writeFileSync(tmp, bytes, { mode: 0o600 });
+  return { path: tmp, cleanup: () => { try { fs.unlinkSync(tmp); } catch (_e) {} } };
+}
+
 async function doWork(row) {
   const out = { id: row.id, title: (row.title || "").slice(0, 28), src: row.src_kind, added: 0, skipped: 0 };
-  const dur = await videoDuration(row.video_url);
+
+  let media;
+  try { media = await materialize(row.video_url); }
+  catch (e) { out.error = `取不到片源: ${String(e.message || e).slice(0, 80)}`; return out; }
+
+  try {
+    return await extractFrom(row, media.path, out);
+  } finally {
+    media.cleanup();
+  }
+}
+
+async function extractFrom(row, mediaPath, out) {
+  const dur = await videoDuration(mediaPath);
   if (!dur) { out.error = "量不到时长"; return out; }
 
   /* 掐头去尾各 6%: 片头常是黑场/标题卡, 片尾常是淡出 —— 都不适合当封面。
@@ -132,7 +177,7 @@ async function doWork(row) {
 
   for (const t of points) {
     let jpg;
-    try { jpg = await grabFrame(row.video_url, t); }
+    try { jpg = await grabFrame(mediaPath, t); }
     catch (e) { out.skipped++; continue; }
     if (!jpg || jpg.length < 2048) { out.skipped++; continue; }
 

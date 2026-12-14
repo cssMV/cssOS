@@ -111,6 +111,15 @@
 .ovid{width:100%;max-width:1100px;aspect-ratio:21/9;background:#000;border-radius:12px;
       border:1px solid rgba(0,245,160,.22);box-shadow:0 0 38px rgba(0,245,160,.10)}
 .onote{margin-top:12px;font-size:12.5px;line-height:1.6;opacity:.55}
+.oqual{max-width:1100px;margin:10px auto 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+.oqual button{background:#0c1f19;color:var(--mint);border:1px solid #1c4a3a;border-radius:999px;
+  padding:6px 14px;font:inherit;font-size:12px;letter-spacing:.03em;cursor:pointer}
+.oqual button:hover{background:#113028}
+.oqual button em{font-style:normal;opacity:.75}
+.oqual .q-on{display:none}
+.oqual button.on .q-off{display:none}
+.oqual button.on .q-on{display:inline}
+.oqualnote{font-size:11.5px;opacity:.45;flex:1 1 220px;min-width:0}
 /* CSSOS_WAVE_2477 — 装配片进度。只读展示, 故只取胶囊外观, 不取凸嵌凹互锁(宪法) */
 .oprog{max-width:1100px;margin:14px auto 0;padding:0 2px}
 .obar{height:6px;border-radius:999px;background:rgba(0,245,160,.10);
@@ -180,6 +189,10 @@
         <div class="obar"><i id="teAsmFill" style="width:0"></i></div>
         <div class="opct"><b id="teAsmDone">&mdash;</b><span data-i18n="te.asm.ofTarget"> of 180+ minutes</span><em id="teAsmWhen"></em></div>
       </div>
+      <div class="oqual">
+        <button id="teAsmQual" type="button" hidden><span class="q-off"><span data-i18n="te.asm.watchMaster">Watch the native master</span> <em id="teAsmWH"></em></span><span class="q-on" data-i18n="te.asm.backToFast">Back to the fast version</span></button>
+        <span class="oqualnote" data-i18n="te.asm.masterNote">The master is a large file and is wider than 4K UHD, so some phones and older browsers cannot decode it. The page plays a 2560-wide copy by default so it starts at once.</span>
+      </div>
       <div class="oscenes" id="teAsmScenes"></div>
       <div class="onote" data-i18n="te.asm.note">Shot natively at 4398 × 1886 — 21:9, wider than 4K UHD. Scenes marked 720p were shot before that spec was fixed and are scaled up here; they will be re-shot. Picture, dialogue, score and subtitles stay on four separate tracks and are never burned into the image, which is how one film can carry six endings and a dozen languages without being rendered again.</div>
     </div>
@@ -195,6 +208,8 @@
       "target_minutes": 180,
       "video":  "https://cdn.cssstudio.app/artifacts/mv/te-asm-web-d61b37868402ef65073d74f1.mp4",
       "poster": "https://cdn.cssstudio.app/artifacts/covers/te-asm-web-a65c510e6bb2b57d1c865b78.jpg",
+      "master": "https://cdn.cssstudio.app/artifacts/mv/te-asm-master-d189c727169d891b9838a57b.mp4",
+      "master_wh": "4398 \u00d7 1886",
       "updated": "2026-12-13",
       "scenes": [
         { "k": "PROLOGUE 1", "t": "The Quiet Planet",             "done": true  },
@@ -366,6 +381,26 @@
     var m; try { m = JSON.parse(el.textContent); } catch (e) { console.warn("[te-assembly] bad manifest:", e); return; }
     var vid = document.getElementById("teAsmVid");
     if (vid && m.video) { vid.src = m.video; if (m.poster) vid.poster = m.poster; }
+
+    // 画质切换: 默认放能秒开的 web 版, 母版(比 4K UHD 还宽)按需取。
+    // 不把母版设成默认 —— 4398 宽超出很多设备的硬解上限, 会退软解, 表现是卡顿/发烫/合成面撑爆。
+    var qbtn = document.getElementById("teAsmQual");
+    if (qbtn && vid && m.master) {
+      var wh = document.getElementById("teAsmWH");
+      if (wh && m.master_wh) wh.textContent = m.master_wh;
+      qbtn.hidden = false;
+      qbtn.addEventListener("click", function () {
+        var at = vid.currentTime || 0, wasPlaying = !vid.paused;
+        var toMaster = !qbtn.classList.contains("on");
+        vid.addEventListener("loadedmetadata", function once() {
+          vid.removeEventListener("loadedmetadata", once);
+          try { vid.currentTime = at; } catch (e) {}
+          if (wasPlaying) { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }
+        });
+        vid.src = toMaster ? m.master : m.video;
+        qbtn.classList.toggle("on", toMaster);
+      });
+    }
 
     var secs = Number(m.done_seconds) || 0, target = (Number(m.target_minutes) || 180) * 60;
     // 数字留在键外面(语言宪法)。不足 60 秒按秒显示, 否则按分。

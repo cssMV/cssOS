@@ -73,6 +73,45 @@
 > 道具编号叫 `prop-birth-ledger-1961`。**一张 1971 年的出生不可能在 1961 年登记** ——
 > 两处都应改成 1971。**已按 1971 渲染 4B,本子未动。**
 
+### 🎬 全剧组已建进数字演员市场 —— 21 位 · Jing 2026-12-13
+
+**Jing:「Ethan Vance 和 Clara Sinclair 等剧本里的所有人物,请都在平台的数字演员市场各新建一个。」**
+
+脚本 `scripts/seed-timeempire-cast.sql`(`ON CONFLICT DO UPDATE`,可重复跑)。全部免费 · public · curated。
+
+| 主演 | 重要配角 | 其余具名 |
+|---|---|---|
+| Ethan Vance (40s) | June Hale (30s) · Margot (60s) | Merritt (40s) · Daniel Vance |
+| Clara Sinclair (40s) | Dr. Helen Reese (80s) · Norris (50s) | Mrs. Odell (70s) · The Novelist |
+| xÈth ×2(人类 / 火星) | Priya Shah (30s) · Brewer (60s) | Young Martian (20s) |
+| | Harold Beak (70s) · Mrs. Audrey Leigh (60s) | The Unknown President |
+| | Holbrook (50s) · Declan (20s) · Parrish (50s) | |
+
+**一张脸都没有新生成。** R2 的 `timeempire/plates/` 里**本来就有 21 张基准板**,
+而且剧本的人物表早就指定了用哪一张(`face-ethan-v2.png` / `face-margot.png` /
+`face-woman-1977.png` …)。**我差点去生成二十张已经存在的脸** ——
+又是「先找,别造」。动手前列一次目录,花了十秒。
+
+#### 两个人物各有两张脸,不是重复板
+
+| 人物 | 两张 | 为什么 |
+|---|---|---|
+| **xÈth** | `face-xeth` / `face-xeth-mars-hd` | 人类伪装 / 火星真身 |
+| **Dr. Helen Reese** | `face-helen-reese` / `face-woman-1977` | **八十岁的她 / 1977 年洁净室里三十岁的她** |
+
+Helen 这一组是**同一个人的两个年纪**,不是新旧两版。
+`face-ethan-v2` / `face-clara-v2` / `face-june-v2` 才是「新版+旧版」——
+**旧版一张都没删,全留在 `reference_images` 里**(多出来的版本一律不删)。
+
+#### 火星脸已重拍高清 —— 496×486 → 1024×1024
+
+走平台**已有的**锁脸路径 `callKieJob("google/nano-banana", {image_urls})`
+(就是 `generateReferenceLockedCover()` 用的那条),拿原板当参照。
+**3 积分 = $0.015**,身份完整保住:中脊、赭橙皮肤、尖耳、全黑眼睛、高领白袍一致。
+**原板没删**,仍在 `reference_images` 里。生成器 `scripts/te-portrait.py`。
+
+---
+
 ### 🎭 xÈth 有两张脸 —— Jing 2026-12-13 定
 
 | | 板子 | 规格 | 用在哪 |

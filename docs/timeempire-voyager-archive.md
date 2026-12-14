@@ -80,6 +80,25 @@
 | **人类伪装脸** | `timeempire/plates/face-xeth.png` | 1024×1024 | 地球上的一切:§4 登记簿 · §5 竞选之夜 · §6 · 加冕 |
 | **火星真实脸** | `timeempire/plates/face-xeth-mars.png` | **496×486 ⚠** | 火星 · 揭露的那一刻 · 任何卸下伪装的时候 |
 
+**两张脸都已建进数字演员市场**(Jing 2026-12-13 指示),同一个人物两条记录,互相在 `bio` 里指认:
+
+| actor_id | 名 | 选角 |
+|---|---|---|
+| `act-te-xeth-human` | xÈth (Human Disguise) | 免费 · public · curated |
+| `act-te-xeth-mars` | xÈth (True Martian Form) | 免费 · public · curated |
+
+脚本 `scripts/seed-timeempire-actors.sql`(`ON CONFLICT DO UPDATE`,可重复跑)。
+
+**没走 `/api/actors`,是故意的** —— 那个端点会**自己生成一张脸**(文字→合成脸,且铁律不接受上传图片)。
+走它就会得到两张**不是这两张板子**的脸,还白烧两次图像生成。
+直接按平台 `seedDigitalActorsOnce()` 的写法入库,`cover_image` / `reference_images` 用已定的板子。
+
+**`face_prompt` 严格照红线写:只有板子上的具体特征,没有任何行业/产业标签。**
+
+验到接口层(库里有 · 列表 `?search=` 搜得到 · 详情取得到 · 封面 HTTP 200);
+**渲染出来的卡片没亲眼看** —— 演员市场在 SPA 面板里(`app.actor-gallery.js`),
+`timeempire-cast.html` 是另一张静态页、没接这张表。
+
 **人类脸(实际看过):** 六十来岁,银白短发,**琥珀色眼睛**,一抹极淡的微笑,灰底。
 与任何在世公众人物无相似。很贴「温和,且危险」—— 笑容淡到让人不安,眼睛不太像人类的。
 生于 1971,近未来正好这个年纪。

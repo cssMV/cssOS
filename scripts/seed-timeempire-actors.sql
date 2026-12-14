@@ -10,7 +10,7 @@ INSERT INTO digital_actors (
 (
  'act-te-xeth-human',
  'xÈth (Human Disguise)', 'xÈth (Human Disguise)', 'synthetic', 'Original',
- 'The face xÈth wears on Earth. A man in his late fifties, silver-white hair, amber eyes, and a smile so faint it unsettles. Gentle, unhurried, never raises his voice — and rewriting the timeline in the name of ending all suffering.',
+ 'The face xÈth wears on Earth. Ethan''s classmate from the same Ivy League years — cultivated, unhurried, never raises his voice, and the most reasonable man in any room. Silver-white hair, amber eyes, a smile so faint it unsettles. He is rewriting the timeline in the name of ending all suffering.',
  'One of two faces of the same character. The human disguise: used for everything on Earth. The other is act-te-xeth-mars.',
  'male', '50s',
  ARRAY['silver-white hair','amber eyes','faint smile','pale complexion','clean-shaven'],

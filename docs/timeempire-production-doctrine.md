@@ -535,7 +535,7 @@ every person's stride at a slightly different point in its cycle
 
 - [ ] **4B 那一行字** —— `a date, a weight, a name`。那个名字 = xÈth 给自己办的
       人类身份(也是他参选用的名字), **五份设定文档里从来没定过**。
-      确定性道具 `prop-birth-ledger-1961`, 第一部要逐像素复用。**不许代编。**
+      确定性道具 `prop-birth-ledger-1971`, 第一部要逐像素复用。**不许代编。**
 - [ ] **§3 的 `b_open-coldopen` 素材** —— 本子说「重用已拍的」, 但本地与 R2 都找不到
 - [ ] **PROLOGUE 4 的完成标志** —— 专页上暂未翻(4B 还缺), 等 Jing 定
 

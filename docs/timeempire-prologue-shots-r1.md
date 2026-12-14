@@ -100,7 +100,7 @@
 
 **不动。** 重用已拍的 `b_open-coldopen` 素材,本来就不进生成。R 不适用。
 
-### §4 A FALSE BIRTH(1961 户籍登记处)
+### §4 A FALSE BIRTH(1971 户籍登记处)
 
 | | 原分镜 | 重写 | 改了什么 · 为什么 | 预期 R | 档 |
 |---|---|---|---|---|---|
@@ -337,7 +337,7 @@ seedance-2  4K    208.00 积分/秒 = $1.04 /秒     ← 5.07 倍 · 出片 4398
 ### ⛔ 4B 卡在一个【没人定过】的名字上
 
 本子:`CLOSE ON the line as it is written: a date, a weight, a name.`
-确定性道具 `prop-birth-ledger-1961`,**第一部要逐像素复用同一份**。
+确定性道具 `prop-birth-ledger-1971`,**第一部要逐像素复用同一份**。
 
 那个名字 = **xÈth 给自己办的人类身份**,也就是他后来参选、登上最高职位用的名字。
 翻遍 `timeempire-bible-v2-epic` · `screenplay-prologue` · `screenplay-part2-earth` ·

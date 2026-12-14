@@ -275,7 +275,7 @@ nothing, and the birds come back.
 
 ## 4. A FALSE BIRTH
 
-**INT. COUNTY RECORDS OFFICE — THE SOUTH — 1961 — DAY**
+**INT. COUNTY RECORDS OFFICE — THE SOUTH — 1971 — DAY**
 
 Ceiling fan. A ledger. A CLERK writes a line in it, bored, in fountain pen.
 
@@ -428,7 +428,7 @@ Ethan stands in the corridor with the applause coming through the wall.
 - [x] **`face-ethan-v2`** —— 已拍，见下
 - [ ] 新基准板：`scene-cold-island-house` · `scene-ballroom-election` · `scene-service-corridor`
 - [ ] 新面部基准板：`face-novelist`
-- [ ] 确定性道具：`prop-birth-ledger-1961`（第一部复用同一份）
+- [ ] 确定性道具：`prop-birth-ledger-1971`（第一部复用同一份）
 - [ ] 1977 段落：从已拍的 19 条 i2v 里挑，确认哪几条直接进序章
 
 ---

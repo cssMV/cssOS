@@ -1,0 +1,21 @@
+act-te-ethan-vance|Ethan Vance|50s|Lead. Professor of American history at a state university, and xÈth's old classmate. He can tell when time has been rewritten, and he will die.|https://cdn.cssstudio.app/timeempire/plates/face-ethan-v2.png
+act-te-clara-sinclair|Clara Sinclair|50s|Lead. National Archives, analogue media preservation. She swore a custodian's oath, and she takes that oath literally.|https://cdn.cssstudio.app/timeempire/plates/face-clara-v2.png
+act-te-xeth-human|xÈth (Human Disguise)|50s|The face xÈth wears on Earth. A man in his late fifties, silver-white hair, amber eyes, and a smile so faint it unsettles. Gentle, unhurried, never raises his voice — and rewriting the timeline in the name of ending all suffering.|https://cdn.cssstudio.app/timeempire/plates/face-xeth.png
+act-te-xeth-mars|xÈth (True Martian Form)|ageless|What xÈth actually is. An immortal messenger from Mars: elongated cranium ridged down the centre, ochre skin, pointed ears, eyes of solid black. Seen on Mars, and in the moment the disguise comes off.|https://cdn.cssstudio.app/timeempire/plates/face-xeth-mars-hd-19e1901c0e180b1d18f86590.png
+act-te-brewer|Brewer|60s|Director of the Archives and Clara's old colleague. He really did fight for it, and he fought for eleven minutes.|https://cdn.cssstudio.app/timeempire/plates/face-brewer.png
+act-te-daniel-vance|Daniel Vance|30s (1977)|Ethan's father. He appears only in 1977, the year Ethan turned six — one of the people in the room that night.|https://cdn.cssstudio.app/timeempire/plates/face-daniel-vance.png
+act-te-declan|Declan|mid-20s|An applicant. The one June refuses herself, and she is right to.|https://cdn.cssstudio.app/timeempire/plates/face-declan.png
+act-te-helen-reese|Dr. Helen Reese|80s|The woman in the 1977 clean room, and the last person in it still alive.|https://cdn.cssstudio.app/timeempire/plates/face-helen-reese.png
+act-te-harold-beak|Harold Beak|70s|Amateur radio, licensed since he was fourteen. The third act stands on this old man and a printed monthly.|https://cdn.cssstudio.app/timeempire/plates/face-harold-beak.png
+act-te-holbrook|Holbrook|50s|An applicant. The one xÈth refuses in person.|https://cdn.cssstudio.app/timeempire/plates/face-holbrook.png
+act-te-june-hale|June Hale|30s|Deputy archivist at the Office of Remembrance. Efficient, honest, a little tired. She applied once herself, was refused, and was never told why.|https://cdn.cssstudio.app/timeempire/plates/face-june-v2.png
+act-te-margot|Margot|60s|Ethan's colleague. The one the rule gets demonstrated on.|https://cdn.cssstudio.app/timeempire/plates/face-margot.png
+act-te-merritt|Merritt|40s|The facility's duty officer in 1977. He comes in out of the cold.|https://cdn.cssstudio.app/timeempire/plates/face-merritt.png
+act-te-audrey-leigh|Mrs. Audrey Leigh|60s|An applicant. The most important supporting part in the film, and she appears exactly once.|https://cdn.cssstudio.app/timeempire/plates/face-audrey-leigh.png
+act-te-odell|Mrs. Odell|70s|An applicant at the counter. Hers is the one hearing the procedure has to be played out on as if it were real.|https://cdn.cssstudio.app/timeempire/plates/face-odell.png
+act-te-norris|Norris|50s|An archivist in another department. He signed it, and he does not remember signing it.|https://cdn.cssstudio.app/timeempire/plates/face-norris.png
+act-te-parrish|Parrish|50s|Nineteen years on the job. She makes the only case for the other side in the whole film, and she wins it.|https://cdn.cssstudio.app/timeempire/plates/face-parrish.png
+act-te-priya-shah|Priya Shah|30s|A journalist. Good, careful, and she did every single step right.|https://cdn.cssstudio.app/timeempire/plates/face-priya-shah.png
+act-te-novelist|The Novelist|40s|The novelist who stumbled onto the secret. He appears once in Part One and once in Part Three, both times at a bookshelf.|https://cdn.cssstudio.app/timeempire/plates/face-novelist.png
+act-te-unknown-president|The Unknown President|50s|Archival footage: a president from the timeline as it stood before it was rewritten.|https://cdn.cssstudio.app/timeempire/plates/face-unknown-president.png
+act-te-young-martian|Young Martian|20s|A young Martian who has never seen Earth. Asks the building: what was Earth?|https://cdn.cssstudio.app/timeempire/plates/face-young-martian.png

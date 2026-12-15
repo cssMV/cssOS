@@ -712,16 +712,32 @@ const RUST_MV_HOST = (process.env.RUST_MV_HOST || "127.0.0.1").trim();
  * All image/video/ffmpeg generation paths use these constants. */
 const CINEMA_LANDSCAPE = Object.freeze({
   key:     "21:9",
-  w:       2520,
-  h:       1080,              // 2520/1080 = 2.3333 = 21/9 精确; 厂商原生上限, 无需外扩
-  size:    "2520x1080",       // passed to callImageGen
-  ffmpeg:  "2520:1080",       // used in scale/pad ffmpeg filters
+  /* CSSOS_WAVE_2519 20261215 — Jing 锁定:「图片, 锁定: gpt-image-2 3136×1344, 21:9」。
+   *
+   * 为什么从 2520×1080 变 3136×1344: **这两个数以前谁也没见过**。
+   * KIE 分支只送 `prompt` + `aspect_ratio`, 从不送尺寸 —— 所以 `size` 这个字段
+   * 只喂给几乎不走的 fal 兜底, 引擎实际给的是它自己的默认值 1916×821(1.6MP)。
+   * 换句话说: 不是提高了上限, 是**我们一直没开口要**。
+   *
+   * 【W2519 第一版在这里写过 3136×1344, 那是错的】: 当时送的是 `image_size`(gpt-image-2 不认,
+   * 静默忽略), 量到的 3136×1344 只是引擎自己的随机波动 —— 同样入参复测回到 1916×821。
+   * 真参数名是 `resolution`, 见 W2519b。
+   *
+   * 现在这个数是【播放版】尺寸, 不是出图尺寸: 出图走 chain 的 `hiRes`(母版 8K),
+   * 落盘时 sharp 派生出 ≤3836 宽的播放版(见 W2520 persistBase64Cover)。
+   * 3836×1644 = 数学精确 21/9, 宽度约等于 4K, 正好喂饱 cssTV 与 Vision Pro。 */
+  w:       3836,
+  h:       1644,              // 3836/1644 = 2.333333 = 21/9 数学精确(1644 × 7/3 = 3836)
+  size:    "3836x1644",       // fal 兜底的真实出图尺寸 / 占位 SVG 画布 / ASPECT_SIZE_MAP
+  ffmpeg:  "3836:1644",       // (当前无调用方, 保留以备 scale/pad)
   framing: "widescreen 21:9 cinematic composition, subject framed for panoramic cinema scope, " +
-           "environment visible on both sides, horizontal letterbox bars absent, " +
+           "environment visible on both sides, the scene filling the whole 21:9 rectangle edge to edge, " +
            "cinemascope widescreen aspect ratio, " +
            // CSSOS 20260701 — Jing「堵源头」: 人脸感知构图在源头就做,而非事后裁切。
            "if a person is the subject, keep the full head and face inside the frame with " +
-           "comfortable headroom above the head, never crop the top of the head or half the face, " +
+           "comfortable headroom above the head, the crown of the head and the complete face — both eyes, " +
+           "both cheeks and the chin — all held well inside the picture with scene visible all around them, " +
+           "the head turned toward the camera or in three-quarter view, " +
            "position the face along the upper-third of the frame, " +
            /* CSSOS_WAVE_1964 20260825 — Jing:「不再允许输出半个头, 必须好好构图, 要有点艺术风格。」
             * 前一句「never crop … half the face」2026-07 就写了, 之所以没生效, 是因为画幅本身
@@ -729,7 +745,14 @@ const CINEMA_LANDSCAPE = Object.freeze({
             * 模型收到的是方图任务, 一张方构图硬塞进 32:9 的框里, 必然只剩中间那块脸。
             * 画幅那两处已在本波修好; 这里补的是【构图与美学】的正面要求, 不再只写"不要什么"。 */
            "COMPOSITION: full-body or wide medium shot with generous negative space, " +
-           "never a tight face close-up, never a cropped or partial head, " +
+           "the head reading small inside a wide scene, the figure whole from head to foot where the shot allows, " +
+           /* CSSOS_WAVE_2518 20261215 — Jing:「不再允许这些"特写到半边脸", 甚至特写到一个嘴唇/
+            * 一个鼻子的镜头/封面图/幻灯图片。」正面写【最小景别】, 不写"不要特写"——
+            * 真凶是种子词表里那几句 "intimate close-up"(本波已改成 medium shot):
+            * 同一条提示词里一边说"别特写"一边点名"close-up", 模型照着后者画。 */
+           "the tightest shot used anywhere is a medium shot that still contains the whole head and " +
+           "both shoulders with room around them, and a face is always rendered as a complete face " +
+           "inside a complete scene rather than as a single feature filling the frame, " +
            "subject occupies at most one third of the frame width and is placed off-center " +
            "on a rule-of-thirds line, the remaining two thirds carry meaningful environment, " +
            "clear foreground / midground / background depth layers. " +
@@ -819,13 +842,18 @@ const ASPECT_SIZE_MAP: Record<string, string> = {
   "superwide": CINEMA_LANDSCAPE.size,
   "2.39:1": CINEMA_LANDSCAPE.size,
   "anamorphic": CINEMA_LANDSCAPE.size,
-  "9:19.5": PHONE_FULLSCREEN.size,
-  "device-fit": PHONE_FULLSCREEN.size,
+  /* W2517 20261215 — Jing:「全平台, 从系统改成只出 21:9……所有 MV/电影, 哪怕是数字演员市场
+   * 的人物视频, 也必须 21:9, 只是人物照片可以例外。」
+   * 竖版/方图键【照 32:9 的办法处理: 保留键, 重映射到 21:9】, 不删 —— 库里和老端上还在用它们,
+   * 删了会拿到不受支持的尺寸。竖屏贴合由播放端旋转负责(W1902), 不再在生成侧另出竖版。
+   * 数字演员【头像】不读这张表(896x1152 + SINGLE_PORTRAIT_POSITIVE), 故例外自动成立。 */
+  "9:19.5": CINEMA_LANDSCAPE.size,
+  "device-fit": CINEMA_LANDSCAPE.size,
   // Legacy keys — remap to compliant sizes rather than 16:9/9:16 pixels
   "16:9":  CINEMA_LANDSCAPE.size,   // desktop legacy → cinema
-  "9:16":  PHONE_FULLSCREEN.size,   // mobile legacy → device-fit
-  "1:1":   "1080x1080",
-  "4:5":   "1080x1350",
+  "9:16":  CINEMA_LANDSCAPE.size,   // W2517: mobile legacy → 21:9(播放端旋转)
+  "1:1":   CINEMA_LANDSCAPE.size,   // W2517
+  "4:5":   CINEMA_LANDSCAPE.size,   // W2517
 };
 const RUST_MV_PORT = Number(process.env.RUST_MV_PORT || 8081);
 // Runway video can take a while; give the pipeline plenty of headroom.
@@ -6040,6 +6068,7 @@ function persistBase64Cover(b64: string, userId: unknown): string {
   const baseName = `cover-${userHash}-${Date.now()}-${rand}`;
   const webpFilename = `${baseName}.webp`;
   const thumbFilename = `${baseName}.thumb.webp`;
+  const masterPathNoExt = path.join(MV_FALLBACK_ARTIFACTS_DIR, `${baseName}.master`); // W2520 — 母版(扩展名按真实格式)
   const webpPath = path.join(MV_FALLBACK_ARTIFACTS_DIR, webpFilename);
   const thumbPath = path.join(MV_FALLBACK_ARTIFACTS_DIR, thumbFilename);
   const absUrl = `${publicArtifactsBase()}/artifacts/mv-fallback/${webpFilename}`;
@@ -6050,11 +6079,52 @@ function persistBase64Cover(b64: string, userId: unknown): string {
      * the result is byte-identical to the previous Wave 97 webp
      * sibling. Synchronous wait is intentional: callers expect a
      * URL pointing at a real file on return. */
-    const sharpInst = sharp(buf, { failOn: "none" });
-    void sharpInst.webp({ quality: 80 }).toFile(webpPath).then(() => {
+    /* CSSOS_WAVE_2520 20261215 — 母版 / 播放版分层。Jing:「母版就存 8K。」
+     *
+     * 为什么必须分层: 浏览器解码一张图吃的内存【只看原图像素, 与显示多大无关】。
+     * 8K(12244×5248 = 64.3MP)一张解码 ~257MB, 一个 6 帧幻灯 1.5GB —— Safari 当场就死,
+     * 正是平台长期在打的那场内存仗。而我们的 CDN 【没有开按需缩图】(实测
+     * /cdn-cgi/image/ 返回 404, ?width= 被忽略), 所以存什么尺寸就发什么尺寸, 没有中间层。
+     *
+     * 分层方式刻意选了【不改任何调用方】的那一种:
+     *   <base>.webp         ← 原来就是它, 继续是所有人拿到的那个 URL, 现在是【播放版】
+     *   <base>.master.webp  ← 新增的【母版】, 全分辨率, 一个像素不丢
+     *   <base>.thumb.webp   ← 原有 400px 缩略图, 不动
+     * 17 个调用方、库里所有旧 URL 全部照常工作; 母版地址可由播放版地址推出
+     * (`.webp` → `.master.webp`), 不需要加库字段。
+     *
+     * 播放版 3840 宽 = 真 4K 宽度, 正好喂饱 cssTV(4K)与 Vision Pro;
+     * 21:9 下是 3840×1646 ≈ 6.3MP ≈ 25MB 解码, 远在危险线以下。
+     * `withoutEnlargement` 保证【小图不会被放大】—— 低于 3840 的图原样通过, 行为与改动前一致。 */
+    const DISPLAY_MAX_W = CINEMA_LANDSCAPE.w;   // 3836 — 精确 21/9, 约 4K 宽
+    void sharp(buf, { failOn: "none" })
+      .resize({ width: DISPLAY_MAX_W, withoutEnlargement: true })
+      .webp({ quality: 80 }).toFile(webpPath).then(() => {
       try { fs.chmodSync(webpPath, 0o644); } catch {}
     }).catch((e) => {
       console.warn("[mv-cover-fallback] webp encode failed:", (e as Error)?.message);
+    });
+    /* 母版 = 【原始字节, 原样落盘】, 不重新编码。
+     *
+     * W2520 第一版把母版写成 `sharp(buf).webp({quality:82})` —— 三样毛病全占:
+     *   ① 二次压缩: 引擎给的已经是 JPEG, 再转 WebP 是在压过的图上再压一次, 母版的意义就没了;
+     *   ② 慢: 实测这台 4 核 VM 上, 一张 64MP(12244×5248)转 WebP 要 **57.7 秒**;
+     *   ③ 抢 CPU: 这台 VM 当时负载已是 7.08(4 核), 再给每张图加 58 秒满载编码不划算;
+     *      同一个函数里还有播放版和缩略图两个 sharp 任务并发, 三路互抢。
+     *      (第一版曾被我判成"卡死在 0 字节" —— **那是误判**: 我在它写到一半时去看, 又把
+     *      "才过一分钟"当成"过了十分钟"。它 58 秒后正常写出 4.3MB。改它的理由是 CPU 成本,
+     *      不是它坏了。**单次观察 + 没核对时间 = 必然误判, 这一晚栽了三次。**)
+     * 原样落盘是 `fs.writeFile`: 零 CPU、零画质损失, 而且它才是字面意义上的"母版"。
+     * 扩展名按真实格式写(引擎目前回 JPEG), 由 sharp 的 metadata 判, 不靠猜。 */
+    void sharp(buf, { failOn: "none" }).metadata().then((meta) => {
+      if (!meta.width || meta.width <= DISPLAY_MAX_W) return;   // 本来就不大, 不必存两份
+      const ext = String(meta.format || "jpg").replace("jpeg", "jpg");
+      const mPath = masterPathNoExt + "." + ext;
+      fs.writeFileSync(mPath, buf);
+      try { fs.chmodSync(mPath, 0o644); } catch {}
+      setTimeout(() => { optimizeAndUploadAsync(mPath, "artifacts/mv-fallback"); }, 250);
+    }).catch((e) => {
+      console.warn("[mv-cover-fallback] master save failed:", (e as Error)?.message);
     });
     /* Thumb is always 400px wide, q=75 — matches generateThumbnail. */
     void sharp(buf, { failOn: "none" })
@@ -6196,14 +6266,9 @@ app.post("/api/mv/cover", express.json({ limit: "16kb" }), async (req, res) => {
   const coverSizeForRatio = (r: string): string => {
     const s = r.trim().toLowerCase();
     // 明确的竖屏/手机 → device-fit 竖构图
-    if (/(9:1[69]|9:19\.5|portrait|device-fit|1170)/.test(s)) return PHONE_FULLSCREEN.size;
-    const m = s.match(/^(\d+)\s*[:x]\s*(\d+)$/);
-    if (m) {
-      const w = Number(m[1]), h = Number(m[2]);
-      // 竖图(高>宽)→ 设备贴合; 其余一切(含正方/16:9/超宽)→ 2.39 电影
-      if (h > w * 1.05) return PHONE_FULLSCREEN.size;
-    }
-    return CINEMA_LANDSCAPE.size; // 铁律默认: 21:9 宽银幕电影
+    // W2517 — Jing: MV/电影一律 21:9, 竖屏靠播放端旋转。竖版请求不再另出竖图。
+    void s;
+    return CINEMA_LANDSCAPE.size; // 铁律: 21:9 宽银幕电影, 唯一出口
   };
   const fallbackSize = coverSizeForRatio(ratio);
   const isPortraitCover = fallbackSize === PHONE_FULLSCREEN.size;
@@ -6227,8 +6292,11 @@ app.post("/api/mv/cover", express.json({ limit: "16kb" }), async (req, res) => {
         `SELECT name_en FROM digital_actors WHERE actor_id = ANY($1) AND is_premium = true`, [__extraCast.map((m) => m.actor_id)]));
       bigNames = er.rows.map((r) => r.name_en).filter(Boolean).slice(0, 2);
     } catch {}
-    __extrasClause = ` Background extras / passersby (路人甲) populate the scene naturally but WITHOUT close-ups or dialogue.` +
-      (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure doing a cameo — may get one fleeting background close-up.` : "");
+    /* W2518 — Jing:「种子词表里直接写着 close-up。删掉 close-up。」这一句本来【明确授权】
+     * 给客串名人一个背景特写, 比种子词表那几句更直接。连带把否定句里的那个词也去掉 ——
+     * 否定句里带着它, 等于还是把它喂进去了(W1800 / W2391 的结论)。 */
+    __extrasClause = ` Background extras / passersby (路人甲) populate the scene naturally, staying in the background and silent.` +
+      (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure doing a cameo — may appear briefly among them, still at background scale.` : "");
   }
   // 组合 face_prompt 后缀(具名成员, 让文本也点出每个人)。
   const actorSuffix = (await Promise.all(allCastIds.map((id) => buildActorPromptSuffix(id).catch(() => "")))).filter(Boolean).join(" ");
@@ -12051,9 +12119,10 @@ async function runAgentTool(
       // 放大(=用户看到的"竖屏拉伸")。现在按创作者传入的 aspect(creationState.aspectRatio,
       // 本就视口感知: 横屏→2.39:1, 竖屏→9:19.5)选【横向超宽】或【竖屏全幅】出图。
       const _aspectIn = String((inp as any).aspect || "").trim();
-      const _isPortraitCover =
-        _aspectIn === "9:19.5" || _aspectIn === "9:16" || _aspectIn === "device-fit" ||
-        _aspectIn === "4:5" || _aspectIn === "portrait";
+      // W2517 — Jing: 所有 MV/电影一律 21:9(画幅铁律第 4 条), 竖屏靠播放端旋转贴合。
+      //   W998 当年按视口出竖版封面是【旋转方案之前】的权宜, 现已被铁律取代。
+      void _aspectIn;
+      const _isPortraitCover = false;
       const coverSpec = _isPortraitCover ? PHONE_FULLSCREEN : CINEMA_LANDSCAPE;
       const coverPosterHint = _isPortraitCover
         ? "cinematic vertical full-frame poster, dramatic lighting"
@@ -19552,8 +19621,9 @@ app.post("/api/mv/video", express.json({ limit: "64kb" }), async (req, res) => {
           `SELECT name_en FROM digital_actors WHERE actor_id = ANY($1) AND is_premium = true`, [vc.map((m) => m.actor_id)]));
         bigNames = er.rows.map((r) => r.name_en).filter(Boolean).slice(0, 2);
       } catch {}
-      __vidExtras = ` Background extras / passersby (路人甲) fill the frame naturally but get no close-ups and no lines.` +
-        (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure — may get one brief cameo close-up or a single throwaway line.` : "");
+      /* W2518 — 同 __extrasClause: 删掉 close-up, 连否定句里的也删。 */
+      __vidExtras = ` Background extras / passersby (路人甲) fill the frame naturally, staying in the background and silent.` +
+        (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure — may appear briefly among them at background scale, or get a single throwaway line.` : "");
     }
   }
   const prompt = (String((body as any).prompt || "").trim() + __actorVidSuffix + __vidStoryClause + __vidExtras).trim();
@@ -24043,7 +24113,7 @@ const CSSMV_CREATIVE_FAMILIES = [
     languageStyleMix:
       "plain conversational slang fused with sharp poetic fragments",
     visualGrammar:
-      "chromatic blur, handheld closeups, sodium reflections, CRT bloom, rain streaks",
+      "chromatic blur, handheld medium shots of whole figures, sodium reflections, CRT bloom, rain streaks",
     soundPressure:
       "alt-pop pulse, synth bass, glassy pads, intimate verse whispers, explosive choruses",
     imageryAnchors: [
@@ -24931,7 +25001,7 @@ function detectCssmvCanonProfile(input: {
       languageStyleMix:
         "precise Chinese lyric writing with clinical imagery, mechanical nouns, restrained operatic diction, and no slogan language",
       visualGrammar:
-        "black void, white host bodies, chrome machinery, sterile corridor symmetry, piano mechanics, ocular close-ups, slow dolly movement",
+        "black void, white host bodies, chrome machinery, sterile corridor symmetry, piano mechanics, slow dolly movement",
       soundPressure:
         "player piano motif, low strings, surgical percussion, synthetic choir, restrained operatic lift, awakening crescendo",
       imageryAnchors: [
@@ -28349,7 +28419,13 @@ async function persistRemoteImageToStable(url: string): Promise<string> {
       const r = await fetch(u, { signal: ctrl.signal, redirect: "follow" });
       if (r.ok) buf = Buffer.from(await r.arrayBuffer());
     } finally { clearTimeout(to); }
-    if (buf && buf.byteLength > 0 && buf.byteLength < 40 * 1024 * 1024) {
+    /* CSSOS_WAVE_2520 20261215 — 上限 40MB → 96MB。Jing 锁定「母版就存 8K」,
+     * 而 nano-banana-3 的 8K(12244×5248)单张就是 ~45MB —— 卡在旧闸外面。
+     * 【这个闸失败的方式是静默的】: 超限不报错, 直接 `return u` 把 KIE 的临时图床地址
+     * 原样存进库, 那个地址 24h 后 404。于是「第二天所有新画面集体变黑, 日志里一句错都没有」,
+     * 而且违反「生成的一切必须落我们自己的 R2」那条铁律。
+     * 96MB 留足余量(8K 母版 45MB, webp 重编码后更小), 同时仍挡得住异常的巨型响应。 */
+    if (buf && buf.byteLength > 0 && buf.byteLength < 96 * 1024 * 1024) {
       const stable = persistBase64Cover(buf.toString("base64"), "system");
       if (stable) return stable;
     }
@@ -28710,12 +28786,15 @@ async function enqueueSlideshowPoolGeneration(workId: string, cap?: number): Pro
     // Combined with the Wave 126 `object-fit: cover !important` guard,
     // the figure is correctly proportioned with minimal edge crop —
     // never the old square-then-stretch squash.
-    const ORIENT = (idx: number): { size: string; orientation: string; framing: string } =>
-      idx % 2 === 0
-        ? { size: CINEMA_LANDSCAPE.size, orientation: "landscape",
-            framing: CINEMA_LANDSCAPE.framing }
-        : { size: PHONE_FULLSCREEN.size, orientation: "portrait",
-            framing: PHONE_FULLSCREEN.framing };
+    /* CSSOS_WAVE_2517 20261215 — Jing:「全平台, 从系统改成只出 21:9。除非是数字演员市场的人物,
+         * 可以不用 21:9。所有 MV/电影, 哪怕是数字演员市场的人物视频, 也必须 21:9,
+         * 只是人物照片可以例外。」
+         * 这一条本来就是画幅铁律第 4 条写着的(「生成侧不再另出竖版: 一次生成 21:9, 两端各自贴合」),
+         * 只是代码半年没跟上 —— 竖屏早就靠播放端旋转解决(W1902), 这里还在按奇偶出 9:16。
+         * 数字演员【头像】不走这条路(896x1152 + SINGLE_PORTRAIT_POSITIVE), 故例外自动成立。 */
+    const ORIENT = (_idx: number): { size: string; orientation: string; framing: string } =>
+      ({ size: CINEMA_LANDSCAPE.size, orientation: "landscape",
+         framing: CINEMA_LANDSCAPE.framing });
     const BATCH = 4;
     const INTER_BATCH_SLEEP_MS = 1200;
     for (let i = 0; i < need; i += BATCH) {
@@ -29576,16 +29655,16 @@ async function generateThemedFramePool(workId: string, addCount: number): Promis
     if (!work) return { ok: false, added: 0 };
     const theme = [work.title, work.style, String(work.lyrics_preview || "").slice(0, 160)].filter(Boolean).join(" — ");
     const angles = [
-      "wide cinematic establishing shot, warm key light", "intimate detail close-up, shallow depth of field, cool rim light",
+      "wide cinematic establishing shot, warm key light", "intimate medium shot of the whole figure, shallow depth of field, cool rim light",
       "high-angle dramatic composition, golden hour", "moody low-key chiaroscuro, single source light",
       "vibrant saturated graphic poster style", "soft pastel dreamlike haze, bloom",
       "stark high-contrast monochrome with one accent color", "epic god-rays through architecture",
       "night scene with sacred glow and starlight", "aerial sweeping panorama at dawn",
       "weathered ancient stone texture, reverent stillness", "storm-light drama over the skyline",
     ];
-    const ORIENT = (i: number) => i % 2 === 0
-      ? { size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing }
-      : { size: PHONE_FULLSCREEN.size, orientation: "portrait", framing: PHONE_FULLSCREEN.framing };
+    // W2517 — 只出 21:9(见 enqueueSlideshowPoolGeneration 的同款注释)。
+    const ORIENT = (_i: number) =>
+      ({ size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing });
     const BATCH = 4;
     for (let i = 0; i < addCount; i += BATCH) {
       const slice: Promise<void>[] = [];
@@ -32594,38 +32673,38 @@ const IMAGE_PROVIDERS = ["fal", "huggingface", "pollinations", "fireworks", "dee
  * widest: 该模型实测能接受的最宽档。要电影画幅时送这个值, 而不是统一值。
  * 只有 gpt-image-2 实测吃 21:9(产出 1915×821 = 2.333); 其余先按 16:9(通用安全值),
  * 等各家逐个验过再往上抬 —— 宁可稳出 16:9, 不要再跌回方图。 */
-const KIE_IMAGE_GEN_MODELS: { model: string; aspect: boolean; widest?: string }[] = [
-  /* CSSOS_WAVE_2391b 20261126 — 踢掉【两个文字渲染型模型】。Jing:「①立刻止血。」
+const KIE_IMAGE_GEN_MODELS: { model: string; aspect: boolean; widest?: string; hiRes?: string }[] = [
+  /* CSSOS_WAVE_2521 20261215 — Jing:「升级出图链到最新版。」整条链换代, 三家全部实测过。
    *
-   * 实测(同一条带标题+歌词的提示词, 三家各跑一张):
-   *   ideogram/v3        → 把歌词写成书法画在水面上(「桜の宴に 杯を回す」「殿上人の袖月に濡れて」)
-   *   google/imagen4-fast → 把歌词写成竖排日文画在右侧
-   *   grok-imagine        → 干净, 而且是三张里最好的宴会场景
+   * 选型判据按优先级: ①画幅必须是【精确 2.3333】 ②带 CJK 提示词时【不写字】 ③分辨率 ④价格。
    *
-   * 这是【选型反了】: 我们要的是画面里绝不出现文字, 链里却放着两个以文字渲染见长的模型 ——
-   * 代码原注释自己都写着 ideogram「文字渲染强」。再怎么改提示词也压不住一个专门写字的模型。
+   * 实测全表(2026-12-15, 同一条提示词; 画幅用 aspect_ratio:"21:9", 档位用 `resolution`):
+   *   型号                      输出            比例     偏差      像素     价    文字
+   *   nano-banana-3 8K         12244×5248     2.33308  -0.011%  64.3MP  $0.09   干净
+   *   nano-banana-3 4K          6122×2624     2.33308  -0.011%  16.1MP  $0.045  干净
+   *   seedream/5-5              3136×1344     2.33333  ±0      ✅ 4.2MP $0.018  干净
+   *   gpt-image-2-6/flare       3840×1648     2.33010  -0.139%   6.3MP          干净
+   *   minimax-h3                6272×2688     2.33333  ±0       16.9MP $0.0275  ❌ 整条提示词排版成海报
+   *   flux-3/klein              4096×1760     2.32730  -0.26%
+   *   grok-imagine-image-2-0    【拒绝 21:9】
+   *   gpt-image-2(旧主力)       3840×1648     2.33010  -0.139%
+   *   nano-banana-2-1(旧末档)   1584×672      2.35714  +1.02%  ← 旧末档偏差是新链首的 90 倍
    *
-   * 这两家是 W2391 那批「画面里印出 Act I Scene 1 / 京の灰 / 雨乞い」的直接产出方。
-   * 【将来要加回来, 必须先证明它在带 CJK 文本的提示词下不写字 —— 不是凭它别的本事好。】 */
-  { model: "gpt-image-2-text-to-image",   aspect: true,  widest: "21:9" },  // OpenAI, 实测吃 21:9
-  { model: "grok-imagine/text-to-image",  aspect: true,  widest: "16:9" },  // 实测拒 21:9; 实测不写字
-  /* CSSOS_WAVE_2391 20261125 — 末档换代。Jing:「只把末档换成 2-1。」
+   * 只有 seedream 与 minimax 是【数学上精确】的 21/9; nano-banana-3 差 0.011%
+   * (12244 宽上差 1.3 像素, 肉眼与贴合都无意义), gpt-image-2-6 差 0.139%(3840 宽上差 5 像素)。
+   * 排序仍按【偏差大小】, 不按"是不是整除"——旧末档 +1.02% 才是真正会露边的那种。
    *
-   * 原末档是 `google/nano-banana`, `aspect: false` —— 它【根本不接受画幅参数】,
-   * 一旦链条回落到它, 产出必然是方图, **结构上必然违反画幅铁律**。
-   * 换句话说这个兜底"兜住"的是一张铁定不合格的图。
+   * 【minimax-h3 是这一轮最大的坑】: 它又大又便宜(16.9MP / $0.0275, 比 nano-banana-3 的 4K
+   * 还划算), 纯英文风景提示词下表现完美 —— 但换成真实提示词(日文标题+幕场+歌词+曲风),
+   * 它把【整条提示词排版成一张海报】印在画面上。这正是 W2391b 踢掉 ideogram / imagen4 的同一个病。
+   * **它是按 W2391b 那条规矩("要加回来必须先证明它在带 CJK 的提示词下不写字")测出来的 ——
+   * 不测就会直接进链, 然后把每一幕的标题和歌词印满屏幕。新增任何型号都必须过这一关。**
    *
-   * `nano-banana-2-1` 是 KIE 上 nano-banana 家族的最新代, 且更便宜
-   * (2K 6 积分 $0.030, 而 nano-banana-2 的 2K 要 12 积分 $0.060)。
-   * 实测(2026-11-25): 吃 `aspect_ratio:"21:9"` → 产出 1584×672 = 2.357、1493×640 = 2.333,
-   * 正中铁律。**注意它不吃 `image_size`** —— 传 image_size 会被静默忽略并退回 1024×1024 方图,
-   * 这一点是真金白银试出来的, 校验接口不会报错。
-   *
-   * 链首仍是 gpt-image-2(超宽请求从它开始), 本次【没有动】首选引擎。
-   *
-   * 查型号存亡只能靠 createTask 探测, 目录里的 modelDescription 不是调用用的 id:
-   * 实测 `google/nano-banana-2-1` 不被支持, 正确 id 是不带前缀的 `nano-banana-2-1`。 */
-  { model: "nano-banana-2-1",             aspect: true,  widest: "21:9" },  // 末档: 最新代, 实测吃 21:9
+   * 旧链三家全部退出: grok-imagine-image-2-0 拒绝 21:9; nano-banana-2-1 给 2.357 不精确;
+   * gpt-image-2 被同门更新的 2-6/flare 取代。**换完之后连末档都是干净的, 前两档还是精确 2.3333。** */
+  { model: "nano-banana-3",                 aspect: true,  widest: "21:9", hiRes: "8K" },  // Google 最新代; 8K 母版
+  { model: "seedream/5-5-text-to-image",    aspect: true,  widest: "21:9", hiRes: "4K" },  // ByteDance; 精确 21:9, 最便宜
+  { model: "gpt-image-2-6/flare-text-to-image", aspect: true, widest: "21:9", hiRes: "4K" },  // OpenAI 最新代; 兜底
 ];
 let __kieImageRotor = 0;
 function kieAspectRatio(w: number, h: number): string {
@@ -32798,6 +32877,14 @@ export async function callImageGen(req: ImageGenRequest): Promise<ImageGenRespon
           const input: Record<string, unknown> = { prompt: String(req.prompt || "").slice(0, 5000) };
           // W1964c — 送【这一家自己吃得下】的最宽档, 而不是统一值(各家允许集不同)。
           if (spec.aspect) input.aspect_ratio = (wantsWide && spec.widest) ? spec.widest : ar;
+          /* W2519b 20261215 — 参数名是 `resolution`, **不是 `image_size`**。
+           * 第一版送的是 image_size, 实测它在 gpt-image-2 / nano-banana-3 两家都是
+           * **被静默接受然后忽略**(HTTP 200, 照常计费, 给默认尺寸)。
+           * 我因此量到一次 3136×1344 就当成"参数生效了", 复测才发现那只是引擎自己的随机波动
+           * —— 同样的入参再跑一次回到 1916×821。**静默忽略 + 随机波动 = 一次测量根本不算数。**
+           * 判参数生效的唯一办法: 用非法值探一次(真参数会报
+           * "x is not within the range of allowed options"), 再同参数复测一次。 */
+          if (spec.hiRes) input.resolution = spec.hiRes;
           const r = await callKieJob(spec.model, input, { timeoutMs: 300_000 });
           if (r.ok && r.urls && r.urls.length) {
             return { ok: true, status: 200, provider: "nanobanana", model: spec.model, image_url: String(r.urls[0]), raw: r };
@@ -47515,7 +47602,7 @@ async function generateCoverPoolForWork(
   ].filter(Boolean).join(", ");
   const angles = [
     "wide cinematic establishing shot, warm key light",
-    "intimate close-up, shallow depth of field, cool rim light",
+    "intimate medium shot of the whole figure, shallow depth of field, cool rim light",
     "high-angle dramatic composition, golden hour",
     "abstract textured backdrop, bold complementary palette",
     "moody low-key chiaroscuro, single source light",
@@ -47529,9 +47616,8 @@ async function generateCoverPoolForWork(
     // CSSOS_WAVE_631 — Jing 铁律: 桌面/横屏 2.39:1 · 手机/竖屏 device-fit, 禁方图/16:9/9:16(否则变形)。
     // 旧版 size:"1024x1024" 方图 → 宽屏 cover 显示时大量裁切/比例不符。改为交替输出两种朝向,
     // 让桌面与手机各有贴合的帧; 朝向写进 meta 供 /slideshow 按设备筛选。
-    const orient = (i % 2 === 0)
-      ? { size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing }
-      : { size: PHONE_FULLSCREEN.size, orientation: "portrait", framing: PHONE_FULLSCREEN.framing };
+    // W2517 — 只出 21:9(见 enqueueSlideshowPoolGeneration 的同款注释)。
+    const orient = { size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing };
     try {
       const img = await callImageGen({
         /* W2436 — 末尾那句 `album cover art, no text, no warped or distorted faces.` 已删。

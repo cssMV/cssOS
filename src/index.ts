@@ -3613,7 +3613,17 @@ app.post("/api/works/:id/ensure-canonical", async (req, res) => {
   const id = String(req.params.id || "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: "invalid_work_id" });
   try {
-    const r = await ensureCanonicalMV(id);
+    /* CSSOS_WAVE_2528 — ?force=1 重渲(回灌用), 必须持 admin 令牌。
+     * 本端点本身是【无鉴权】的懒回填入口(任何端播放前都会调), 所以 force 不能跟着一起开放 ——
+     * 那等于给任何人一个"让服务器跑十分钟 ffmpeg"的按钮。 */
+    let force = false;
+    if (String(req.query.force || "") === "1" || (req.body && (req.body as any).force)) {
+      const expected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+      const provided = String(req.headers["x-admin-token"] || req.query.token || "").trim();
+      if (!expected || provided !== expected) return res.status(401).json({ ok: false, code: "ADMIN_ONLY" });
+      force = true;
+    }
+    const r = await ensureCanonicalMV(id, { force });
     return res.json(r);
   } catch (e) {
     return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) });
@@ -29195,8 +29205,12 @@ async function ffprobeDurationSecs(filePath: string): Promise<number> {
 }
 
 const _canonInflight = new Set<string>();
-async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: string; skipped?: string; error?: string }> {
+async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Promise<{ ok: boolean; url?: string; skipped?: string; error?: string }> {
   if (!workId || _canonInflight.has(workId)) return { ok: false, skipped: "inflight" };
+  /* CSSOS_WAVE_2528 20261215 — force: 重渲一条已经存在的 canon mp4。
+   * 只给 W2528 的回灌用(把 LIMIT 1 时代的单图片成片换成真幻灯 + 抬到 4398x1886)。
+   * 落盘是内容哈希, 新片必然是新地址, 旧字节一个比特都不动 —— 符合版本铁律。
+   * 绝不对外开放: 调用方必须自带 CSSOS_ADMIN_TOKEN(见 /api/works/:id/ensure-canonical)。 */
   _canonInflight.add(workId);
   const tmp: string[] = [];
   try {
@@ -29205,11 +29219,12 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       `SELECT preview_audio_url AS audio, preview_video_url AS video, cover_image AS cover FROM user_works WHERE id=$1::uuid`, [workId]);
     const w = wr.rows[0];
     if (!w) return { ok: false, error: "not_found" };
-    if (w.video) return { ok: true, url: w.video, skipped: "has_video" };   // 已有真视频 → 不动
+    const _force = !!opts?.force;
+    if (w.video && !_force) return { ok: true, url: w.video, skipped: "has_video" };   // 已有真视频 → 不动
     if (!w.audio) return { ok: false, skipped: "no_audio" };                 // 无音频(纯叙事)→ 不归这条
     const mk = await pool.query<{ url: string }>(
       `SELECT url FROM work_assets WHERE work_id=$1::uuid AND asset_type='canonical_mv' AND url IS NOT NULL LIMIT 1`, [workId]);
-    if (mk.rows[0]?.url) {                                                    // 幂等: 已渲染过, 回填 preview 即可
+    if (mk.rows[0]?.url && !_force) {                                          // 幂等: 已渲染过, 回填 preview 即可
       await pool.query(`UPDATE user_works SET preview_video_url=COALESCE(preview_video_url,$2) WHERE id=$1::uuid`, [workId, mk.rows[0].url]);
       return { ok: true, url: mk.rows[0].url, skipped: "exists" };
     }
@@ -29251,7 +29266,23 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       if (!u) continue;
       const p = path.join(dir, `canon-${tag}-${i}.img`); tmp.push(p);
       try {
-        const rr = await fetch(u);
+        /* CSSOS_WAVE_2528 20261215 — 母版优先。
+         *
+         * W2520 起落盘是两层: <base>.webp 是【播放版】(≤3836 宽), <base>.master.webp 是
+         * 【母版】(8K, 12244 宽)。成片既然要出到 4398 宽, 拿播放版就等于先降到 3836 再
+         * 升回 4398 —— 白糊一道。拿母版则是一路向下采样, 清晰度不丢。
+         *
+         * 必须能回落: 母版是 W2520 之后才有的, 更早的帧【没有 .master.webp】(实测
+         * cover-317f1e76-1797306153053-* 的母版是 404, 而同一首歌 1797323238568-* 的
+         * 母版是 3.5MB 的 200)。所以一首歌里两种帧混着存在是常态, 不能假设全有。 */
+        let rr: Response | null = null;
+        if (/\.webp$/i.test(u) && !/\.master\.webp$/i.test(u)) {
+          try {
+            const m = await fetch(u.replace(/\.webp$/i, ".master.webp"));
+            if (m.ok) rr = m;
+          } catch { /* 母版拿不到就当没有, 继续走播放版 */ }
+        }
+        if (!rr) rr = await fetch(u);
         if (!rr.ok) { if (i === 0) return { ok: false, error: "img_fetch_" + rr.status }; continue; }
         fs.writeFileSync(p, Buffer.from(await rr.arrayBuffer()));
         imgPaths.push(p);
@@ -29271,9 +29302,22 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       durSecs = Math.round(Number(probe) || 0);
     } catch { /* noop */ }
     const outPath = path.join(dir, `canon-${tag}.mp4`); tmp.push(outPath);
-    const OUT_W = 1470, OUT_H = 630, FPS = 25, ZOOM_MAX = 1.18;
-    // 源放大→裁 21:9→zoompan 缓慢推近(Ken Burns)→1470x630 yuv420p
-    const SRC_VF = "scale=2940:1260:force_original_aspect_ratio=increase,crop=2940:1260";
+    /* CSSOS_WAVE_2528 20261215 — 抬到视频铁律的分辨率。Jing:「请一起抬。」
+     *
+     * 旧值 1470x630 是 W2521 之前的遗留。分辨率铁律现在写的是【视频锁定 4398x1886】,
+     * 而这条 canon mp4 就是视频 —— 一个作品的幻灯版和真视频应该是同一个画幅同一个尺寸,
+     * 播放端才会一视同仁。
+     *
+     * 中间过采样取【1.5 倍 = 6597x2829】, 不是原来那种 2 倍:
+     *   · 1.5 > ZOOM_MAX(1.18), 所以推到最近时仍然不需要放大, 全程不糊;
+     *   · 6597x2829 是 4398x1886 的【精确 1.5 倍】, 宽高比一模一样 ——
+     *     zoompan 按输入宽高比裁、再缩到 s=, 比例对不上就会有一点点拉伸。
+     *     原来 2940:1260 对 1470:630 也正是精确 2 倍, 同一个道理, 别随手改成不成比例的数。
+     *   · 2 倍(8796x3772, 33MP)在 zoompan 里又慢又吃内存, 而 1.18 的推近根本用不到。 */
+    const OUT_W = 4398, OUT_H = 1886, FPS = 25, ZOOM_MAX = 1.18;
+    const OVER_W = 6597, OVER_H = 2829;          // = OUT × 1.5, 精确同比
+    // 源放大→裁 21:9→zoompan 缓慢推近(Ken Burns)→4398x1886 yuv420p
+    const SRC_VF = `scale=${OVER_W}:${OVER_H}:force_original_aspect_ratio=increase,crop=${OVER_W}:${OVER_H}`;
     const CODEC = ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p"];
     /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
      * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
@@ -29331,9 +29375,22 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
     const sha = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 24);
     const url = await uploadBufferToR2(buf, `artifacts/mv/canon-${workId.slice(0, 8)}-${sha}.mp4`, "video/mp4").catch(() => null);
     if (!url) return { ok: false, error: "r2" };
-    await pool.query(`UPDATE user_works SET preview_video_url=COALESCE(preview_video_url,$2),
+    /* CSSOS_WAVE_2528 — force 回灌时, 旧地址必须自己留一行。
+     *
+     * 旧【字节】本来就安全: 落盘是内容哈希, 新片内容不同 → 地址必然不同 → R2 里那条旧 mp4
+     * 一个比特都没动。但下面那个 upsert 会把 canonical_mv 行的 url 【改写】成新地址,
+     * 于是旧地址【没人记得了】—— W2061 那 17 首丢掉的, 正是这种"字节还在、没人指得到"。
+     * 所以先把旧地址抄进 canonical_mv_prev_w2528 一行。DO NOTHING: 万一跑第二遍,
+     * 留住的仍然是【最初】那一版, 不会被第一次回灌的产物顶掉。 */
+    if (_force && mk.rows[0]?.url && mk.rows[0].url !== url) {
+      await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta)
+         VALUES ($1::uuid,'canonical_mv_prev_w2528',$2,'{"why":"w2528-backfill"}'::jsonb)
+         ON CONFLICT (work_id, asset_type) WHERE asset_type <> 'slideshow_frame' DO NOTHING`,
+        [workId, mk.rows[0].url]).catch(() => {});
+    }
+    await pool.query(`UPDATE user_works SET preview_video_url=CASE WHEN $4::bool THEN $2 ELSE COALESCE(preview_video_url,$2) END,
         duration_secs=CASE WHEN (duration_secs IS NULL OR duration_secs=0) AND $3::int>0 THEN $3::int ELSE duration_secs END,
-        updated_at=now() WHERE id=$1::uuid`, [workId, url, durSecs || 0]);
+        updated_at=now() WHERE id=$1::uuid`, [workId, url, durSecs || 0, _force]);
     await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta) VALUES ($1::uuid,'canonical_mv',$2,'{}'::jsonb)
        ON CONFLICT (work_id, asset_type) WHERE asset_type <> 'slideshow_frame' DO UPDATE SET url=EXCLUDED.url`, [workId, url]).catch(() => {});
     console.log(`[canon] rendered work=${workId.slice(0, 8)} -> ${url}`);

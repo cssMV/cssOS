@@ -547,8 +547,36 @@ function assertNoAudioBurnIn(rawArgs: string[]): string[] {
 
 function spawnFfmpeg(rawArgs: string[]): Promise<{ code: number; stderr: string }> {
   const args = assertNoAudioBurnIn(rawArgs);
+  /* CSSOS_WAVE_2528 20261215 — 让渲染永远排在"播放"后面。
+   *
+   * 这台机器【同时】是 API、静态站和渲染工。W2528 把幻灯抬到 4398x1886 之后,
+   * 一次渲染实测跑满 4 核十几分钟(load 7.78), 而后台 canon-reconcile 还有约 1240 首
+   * 没渲过的作品要陆续过一遍 —— 等于生产机连着好几天满载。
+   *
+   * 两道闸, 都只动"抢多少", 不动"渲什么":
+   *   · nice 19  —— 只要有请求要处理, 内核就先给请求。ffmpeg 只吃剩下的。
+   *   · -threads (核数-1) —— 永远给 Node 的事件循环留一整个核。
+   *     不留的话, x264 把 4 核全占满时连健康检查都会排队。
+   *
+   * 为什么不用 cpulimit / cgroup: 那是按百分比硬砍, 机器空闲时也砍, 白白拖慢渲染。
+   * nice 是"有人要就让、没人要就全速", 正是这里想要的。
+   *
+   * 不改画质: nice 和 threads 都不影响输出的一个比特(x264 多线程是切片并行,
+   * 线程数会微幅影响码率分配, 但 -crf 不变 → 观感不变)。 */
+  let niced = args;
+  try {
+    const cores = Math.max(1, os.cpus().length);
+    if (cores > 1 && !args.includes("-threads")) {
+      const i = args.indexOf("-y");
+      const withThreads = i >= 0
+        ? [...args.slice(0, i + 1), "-threads", String(cores - 1), ...args.slice(i + 1)]
+        : ["-threads", String(cores - 1), ...args];
+      niced = withThreads;
+    }
+  } catch { /* 取不到核数就按原样跑 */ }
   return new Promise((resolve) => {
-    const ff = spawn("/usr/bin/ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
+    const ff = spawn("/usr/bin/nice", ["-n", "19", "/usr/bin/ffmpeg", ...niced],
+      { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     ff.stderr.on("data", (chunk) => { stderr += String(chunk).slice(0, 8000); });
     ff.on("error", (err) => {

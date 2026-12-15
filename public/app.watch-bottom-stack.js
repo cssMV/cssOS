@@ -74,8 +74,21 @@
   // CSSOS_WAVE_762 — Jing 拍板从下往上(每个一 div, 隐藏=0 高度):
   //   价格条 → 左下信息包 → 多语言/多声线 → CTA(播放结束前的作品卡片队列) → Want(创作引导卡)。
   // 注: CTA = #cssos-up-next-strip(队列卡片,「Tap to queue…」); Want = #cssos-create-cta(「Want an MV like this」)。
+  /* CSSOS_W2481 20261213 — Jing 同意:「字幕移出价格行、改成底部居中满宽」。
+   *
+   * 这是对 W845 的撤销。W845 当年把传统字幕并进价格行左列、左截断, 省下一行;
+   * 代价是字幕只分到 grid 的 minmax(72px,1fr) 左列、text-align:left ——
+   * 实测它贴在 left=8、宽度在 0/126/164 之间每 4 秒跳 8 次(格子按文字内容重算),
+   * 屏幕上就是「左下角一块东西在抖」。Jing 报的「传统字幕在左下角不断闪烁」正是它。
+   *
+   * 注意: 本文件【开头第 9 行】原本就写着「字幕居中、独立轨, 不进本列」——
+   * 注释和代码从 W845 起就是矛盾的。现在代码回到注释说的样子。
+   *
+   * 闪烁的直接原因不是样式而是【宽度归零】: 字幕清空时那一格塌成 0。
+   * 独立成行 + width:100% 之后, 行宽不再跟文字走, 清空也不塌 → 抖动消失。 */
   var ORDER = [
-    "#cssos-watch-priceline",                         // W845 — 传统字幕 + 价格条 + AI助理【同一行】(字幕左截断到 Tip)
+    "#cssos-watch-priceline",                         // 价格条 + 多语言 + AI助理(字幕已于 W2481 移出)
+    "#cssos-watch-subline",                           // W2481 — 传统字幕独占一行·满宽·居中
     // CSSOS_WAVE_906 — Jing「多语言飘太高」根因之一: 旧 .watch-commerce-actions 仍在列里占一大块空高度,
     //   把它上面的多语言顶到屏幕中段。它是 W837 早该并入的遗留行 → 移出 ORDER, 不再进底部列(价格已在 priceline)。
     // "#watch-panel .watch-commerce-actions" — 已移除
@@ -91,7 +104,7 @@
     "#cssos-create-cta"                               // Want — 创作引导卡(最上)
   ];
   // 铺满容器宽的成员(卡片条 + 价格行需全宽: 字幕 flex:1 占左, 价格条靠右)。
-  var FULLWIDTH = { "cssos-up-next-strip": 1, "cssos-watch-priceline": 1 };
+  var FULLWIDTH = { "cssos-up-next-strip": 1, "cssos-watch-priceline": 1, "cssos-watch-subline": 1 };
 
   function screenEl() { return document.querySelector("#watch-panel .watch-screen"); }
   // CSSOS_WAVE_927 20260617 — Jing「iPad Safari 语言条还跑中央」终极根因: bottomflow 原锚
@@ -172,6 +185,31 @@
     }
   }
 
+  /* CSSOS_W2481 20261213 — 传统字幕的独立行。满宽, 字幕在里面居中。
+   *
+   * 为什么要一个包裹行而不是把 #watch-subtitle 直接丢进 bottomflow:
+   * bottomflow 是 column-reverse 的 flex 列, 成员靠 align-self 定位。字幕自身被
+   * 一堆历史规则(W768/W908/W1126…)按「行内的一个格子」在管; 给它一个自己的行,
+   * 这些规则作用在行【内】, 行的宽度由容器决定 —— 文字再怎么变, 行宽恒为 100%。
+   * 这正是闪烁的根治点: 旧写法里宽度跟着文字走, 清空就塌成 0。 */
+  function ensureSubLine() {
+    var screen = screenEl();
+    if (!screen) return null;
+    var row = document.getElementById("cssos-watch-subline");
+    if (!row) {
+      row = document.createElement("div");
+      row.id = "cssos-watch-subline";
+      row.dataset.noFrameToggle = "1";
+      // 先落进 screen —— 否则 adopt 的 querySelector 取不到游离节点, 这一行永远进不了底部列
+      // (W847 在 priceline 上踩过同一个坑: 整行从不被收编 = 字幕直接消失)。
+      screen.appendChild(row);
+    }
+    var sub = document.getElementById("watch-subtitle");
+    if (sub && sub.parentNode !== row) row.appendChild(sub);
+    sct(row, "display:block;width:100%;min-width:0;box-sizing:border-box;text-align:center;");
+    return row;
+  }
+
   // CSSOS_WAVE_845 — Jing「取消传统字幕那一行, 整合到价格条; 传统/价格条/AI助理 同一行」:
   // 建一个横行 #cssos-watch-priceline = [传统字幕(左, flex:1, 单行截断到 Tip)] [价格条(右)],
   // 右侧留出 AI 助理 FAB 的位置。字幕不再单独占一行 → 底部少一行。
@@ -194,7 +232,7 @@
       try { globalThis.cssosRenderPriceStrip(); } catch (_e) {}
       price = document.getElementById("cssos-watch-price-strip");
     }
-    if (sub && sub.parentNode !== line) line.appendChild(sub);
+    // W2481 — 字幕不再进本行(改由 ensureSubLine 收编为独立满宽行)。
     if (price && price.parentNode !== line) line.appendChild(price);
     // CSSOS_WAVE_1122 — 桌面: 多语言并进本行(中列居中)。
     // CSSOS_WAVE_1260 — App: 多语言【独立成行·居左】(字幕上方), 不并进 priceline → 由 ORDER(adopt)
@@ -227,25 +265,26 @@
     // CSSOS_WAVE_1263 — Jing「字幕/多语言/AI 都要贴底」: 网格三列【底部对齐】end(原 center 让较矮的字幕显得偏上)。
     sct(line, "display:grid;grid-template-columns:minmax(72px,1fr) auto minmax(72px,1fr);align-items:end;column-gap:6px;width:100%;min-width:0;min-height:" + AI_FAB_H + ";box-sizing:border-box;");
     if (sub) {
+      /* W2481 — 字幕现在是 #cssos-watch-subline 的唯一子元素, 不再是 priceline 的 grid item。
+       * 清掉它当年作为 grid item 的全部定位属性, 否则留在元素上会继续生效。 */
+      ["grid-row", "grid-column", "justify-self"].forEach(function (pn) { rp(sub, pn); });
+      sp(sub, "position", "static", "important");
+      ["left", "right", "bottom", "top"].forEach(function (pp) { sp(sub, pp, "auto", "important"); });
+      sp(sub, "transform", "none", "important");
+      sp(sub, "opacity", "1", "important");
+      sp(sub, "width", "100%", "important");
+      sp(sub, "max-width", "100%", "important");
       sp(sub, "min-width", "0", "important");
+      sp(sub, "text-align", "center", "important");      // ← Jing 要的「底部居中」
+      /* 单行 + 省略号【保留】, 不是偷懒: W908 把这一行钉死 42px 是为了让
+       * alignAgentFab 测到的中心恒定(字幕时有时无 → AI 助理跳上跳下)。
+       * 允许折行 = 行高随文字变 = 那个毛病原样回来。满宽之后单行已经够长, 极少触发截断。 */
       sp(sub, "white-space", "nowrap", "important");
       sp(sub, "overflow", "hidden", "important");
       sp(sub, "text-overflow", "ellipsis", "important");
-      sp(sub, "text-align", "left", "important");
-      sp(sub, "position", "static", "important");
-      ["left", "right", "bottom", "top"].forEach(function (p) { sp(sub, p, "auto", "important"); });
-      sp(sub, "transform", "none", "important");
-      sp(sub, "opacity", "1", "important");
-      sp(sub, "justify-self", "start", "important");
-      sp(sub, "align-self", "end", "important");   // W1263 — 底部对齐, 与多语言/AI 贴底齐平
-      sp(sub, "grid-row", "1", "important");          // 上行
-      sp(sub, "grid-column", "1", "important");       // 左列(右列 52px 留给 AI FAB)
-      // CSSOS_WAVE_1126 — Jing 报「多语言整合后点不动」: 传统字幕是纯展示文字, 其左列的框(1fr)可能盖住
-      //   中列多语言、拦截点击。字幕设 pointer-events:none → 点击穿过字幕落到多语言上(字幕从不需点)。
+      // W1126 — 纯展示文字, 永不接点击; 满宽之后更要穿透, 否则整条横在底部会挡住下面的东西。
       sp(sub, "pointer-events", "none", "important");
-      sp(sub, "max-width", "100%", "important");
-      // CSSOS_WAVE_908 — Jing「字幕时有时无, AI 助理跳上跳下」根治: 把传统字幕这行【钉死固定高度 = AI FAB 42px】,
-      //   空内容也不塌、有字也不长高 → alignAgentFab 测到的中心恒定, AI 助理稳定不跳。
+      // W768 / W908 — 常驻一行高, 空内容也不塌、有字也不长高。
       sp(sub, "height", AI_FAB_H, "important");
       sp(sub, "min-height", AI_FAB_H, "important");
       sp(sub, "max-height", AI_FAB_H, "important");
@@ -326,13 +365,14 @@
     var f = ensureFlow();
     if (!f) return;
     try { ensurePriceLine(); } catch (_e) {}
+    try { ensureSubLine(); } catch (_e2) {}   // W2481 — 与 priceline 同批建行, 否则下面 querySelector 取不到
     // 收集当前存在的成员(按 ORDER)。
     // CSSOS_WAVE_1260 — Jing「App 端: 最底=传统字幕(居左), 上一行=多语言(居左, 不压右轨)」。
     //   App 把 #cssos-lang-fold 加入 ORDER(priceline 之上一行); 桌面维持 W1122(多语言并入 priceline 中列)。
     var _isAppOrd = false;
     try { _isAppOrd = document.documentElement.classList.contains("cssos-app") || (window.innerWidth || 9999) < 640; } catch (_e) {}
     var order = _isAppOrd
-      ? ["#cssos-watch-priceline", "#cssos-lang-fold", "#cssos-up-next-strip", "#cssos-create-cta"]
+      ? ["#cssos-watch-priceline", "#cssos-watch-subline", "#cssos-lang-fold", "#cssos-up-next-strip", "#cssos-create-cta"]
       : ORDER;
     var els = [];
     for (var i = 0; i < order.length; i++) {
@@ -419,11 +459,19 @@
     }
     // CSSOS_WAVE_1263 — Jing: AI 助理要和字幕/多语言【同一行】(左中右)。原来只 App 实测对齐, 桌面用 CSS
     //   默认 bottom → 飘在别处不贴那一行。改: App+桌面【都】实测字幕行竖直中心, 把 FAB 中心对齐过去 = 同一行。
-    var sub = document.getElementById("watch-subtitle");
-    if (!sub) { rp(fab, "bottom"); return; }
-    var sr = sub.getBoundingClientRect();
+    /* CSSOS_W2481 20261213 — 锚从 #watch-subtitle 换成 #cssos-watch-priceline。
+     *
+     * 必须一起改, 不是顺手: 字幕 W2481 移出价格行、上移了一行, 而 AI 助理是按
+     * 【字幕底边】定位的 —— 不换锚, AI 助理就跟着字幕一起往上跑, 正好把 W1735
+     * 「AI 助理跑到上面去了, 放回右下角高于 Dock」原样复现一遍。
+     * 价格行仍是底部那一行、仍有 min-height 42px, 锚它 = AI 助理一个像素都不动。
+     * 取不到价格行才回落字幕(冷启动极早期)。 */
+    var anchor = document.getElementById("cssos-watch-priceline")
+              || document.getElementById("watch-subtitle");
+    if (!anchor) { rp(fab, "bottom"); return; }
+    var sr = anchor.getBoundingClientRect();
     if (!sr || !sr.height) { rp(fab, "bottom"); return; }
-    // W1263 — 对齐字幕【底边】(而非中心), 让 AI 和字幕/多语言一起贴底齐平。
+    // W1263 — 对齐那一行的【底边】(而非中心), 让 AI 和价格条/多语言贴底齐平。
     var bottomPx = Math.max(8, Math.round(window.innerHeight - sr.bottom));
     sp(fab, "bottom", bottomPx + "px", "important");
   }

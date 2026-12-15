@@ -133,6 +133,30 @@ export async function optimizeAndUpload(
 }
 
 /** Fire-and-forget wrapper. Returns immediately; logs on completion. */
+/* CSSOS_WAVE_2529 20261215 — 只上传原始字节, 一道编码都不做。
+ *
+ * 给 8K 母版用。W2520 特意把母版写成 fs.writeFileSync(零 CPU、零画质损失),
+ * 然后下一行就调了 optimizeAndUploadAsync —— 而它的 legacy(.jpg/.png)分支会
+ * ① convertToWebp 全尺寸重编码(这台 4 核 VM 上一张 64MP 实测 57.7 秒)
+ * ② 再生一张用不到的 .master.thumb.webp
+ * 等于把 W2520 明说要避掉的那 58 秒又请了回来, 而且母版变成了【二次压缩】的 WebP,
+ * "一个像素不丢"那句注释因此是假的。(CLAUDE.md W1960 的教训: 写"与原版一致"之前先 diff。)
+ *
+ * 为什么不给 optimizeAndUpload 加个布尔参: 那个函数的三条分支都假设"要产出 webp+thumb 伴生文件",
+ * 加标志要在三处都判, 而这里只需要"上传这一个文件"这一件事。 */
+export function uploadOriginalOnlyAsync(localPath: string, keyPrefix: string = "artifacts"): void {
+  setImmediate(() => {
+    (async () => {
+      if (!fs.existsSync(localPath) || !r2Enabled()) return null;
+      return await uploadToR2(localPath, defaultKey(localPath, keyPrefix));
+    })()
+      .then((url) => {
+        if (url) console.log("[image-optimize] master uploaded (no re-encode)", path.basename(localPath));
+      })
+      .catch(() => {});
+  });
+}
+
 export function optimizeAndUploadAsync(localPath: string, keyPrefix: string = "artifacts"): void {
   setImmediate(() => {
     optimizeAndUpload(localPath, keyPrefix)

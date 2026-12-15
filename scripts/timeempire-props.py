@@ -193,9 +193,9 @@ emit("prop-1931-contact-sheet", base(1900,1300) + """
   document.getElementById('n').textContent = N + ' RECOVERED';
 </script>""" + TAIL)
 
-# ═══ 5 · prop-birth-ledger-1961 ════════════════════════════════════
+# ═══ 5 · prop-birth-ledger-1971 ════════════════════════════════════
 # 序章 §4 / 第一部 —— 南方那行伪造的出生。一支笔, 十五秒, 不解释。
-emit("prop-birth-ledger-1961", base(2000,1300) + """
+emit("prop-birth-ledger-1971", base(2000,1300) + """
 <style>
   .paper { left:100px; top:90px; width:1800px; height:1120px; padding:0;
            transform:rotate(0.3deg);
@@ -221,11 +221,11 @@ emit("prop-birth-ledger-1961", base(2000,1300) + """
     <tr><th style="width:9%">No.</th><th style="width:20%">DATE</th>
         <th style="width:34%">NAME</th><th style="width:14%">WEIGHT</th>
         <th style="width:23%">INFORMANT</th></tr>
-    <tr><td>0411</td><td>3 JUNE 1961</td><td class="ink">Mary Ellen Cobb</td><td>7 lb 2 oz</td><td>Mother</td></tr>
-    <tr><td>0412</td><td>3 JUNE 1961</td><td class="ink">Walter J. Ridley</td><td>6 lb 11 oz</td><td>Father</td></tr>
-    <tr class="hi"><td>0413</td><td>4 JUNE 1961</td><td class="ink">x&Egrave;th</td><td>7 lb 0 oz</td><td class="ink">Self</td></tr>
-    <tr><td>0414</td><td>4 JUNE 1961</td><td class="ink">Anne-Marie Fowles</td><td>5 lb 14 oz</td><td>Mother</td></tr>
-    <tr><td>0415</td><td>6 JUNE 1961</td><td class="ink">Thomas R. Baird</td><td>8 lb 3 oz</td><td>Father</td></tr>
+    <tr><td>0411</td><td>27 JUNE 1971</td><td class="ink">Mary Ellen Cobb</td><td>7 lb 2 oz</td><td>Mother</td></tr>
+    <tr><td>0412</td><td>27 JUNE 1971</td><td class="ink">Walter J. Ridley</td><td>6 lb 11 oz</td><td>Father</td></tr>
+    <tr class="hi"><td>0413</td><td>28 JUNE 1971</td><td class="ink">x&Egrave;th</td><td>7 lb 11 oz</td><td class="ink">Self</td></tr>
+    <tr><td>0414</td><td>28 JUNE 1971</td><td class="ink">Anne-Marie Fowles</td><td>5 lb 14 oz</td><td>Mother</td></tr>
+    <tr><td>0415</td><td>30 JUNE 1971</td><td class="ink">Thomas R. Baird</td><td>8 lb 3 oz</td><td>Father</td></tr>
   </table>
 </div>
 <div class="fan"></div>""" + TAIL)

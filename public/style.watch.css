@@ -2347,6 +2347,7 @@ body[data-theme="light"] .watch-style-menu-item.is-active {
 .watch-screen.is-playback-clean #cssos-watch-priceline *,
 .watch-screen.is-playback-clean #cssos-watch-price-strip,
 .watch-screen.is-playback-clean #cssos-watch-price-strip *,
+.watch-screen.is-playback-clean #cssos-watch-subline,
 .watch-screen.is-playback-clean #watch-subtitle {
   opacity: 1 !important;
   visibility: visible !important;

@@ -114,6 +114,12 @@ sync_public() {
   #   都把软链删掉 → 全站字体丢失, 这就是「字体反复消失」的真凶。
   #   assets/examples (2.69 GB 演示视频, app.watch-ui.js 的 DEMO_BASES 在用)
   #   此前连 exclude 都没有, 更暴露。
+  # CSSOS_W2480 20261213 — public/ops/crosstalk-*.json 是【服务器上生成】的监控数据
+  #   (串台看门狗每天 05:00 写一次, history 已累积 47KB), 仓库里【没有】这两个文件。
+  #   没有这条 exclude, 每次部署的 --delete 都会把监控历史清空 —— 而且不报错、
+  #   不影响冒烟, 要等下次查串台时才发现「历史怎么只有今天」。
+  #   同目录的 zh-probe-history.json 在仓库里, 照常同步, 不要一起排除。
+  #   新增任何「服务器写、仓库没有」的文件, 都必须同步加进这里。
   # 注意: 注释只能放在 rsync 调用【之外】——反斜杠续行中间插 '#' 会把后续参数
   #   连同源/目标路径一起吃掉 (实测 `echo A \ / --b \ / # c \ / --d` 只输出 "A --b")。
   # 验证: 加 --dry-run --itemize-changes, 输出里不应出现 '*deleting fonts' 之类。
@@ -131,6 +137,8 @@ sync_public() {
     --exclude 'fonts_cn2' \
     --exclude 'fonts_en' \
     --exclude 'assets/examples' \
+    --exclude 'ops/crosstalk-latest.json' \
+    --exclude 'ops/crosstalk-history.json' \
     "${REPO_ROOT}/public/" \
     "${TARGET}:${REMOTE_STATIC}/"
 

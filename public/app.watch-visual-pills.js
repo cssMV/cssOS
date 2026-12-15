@@ -4,6 +4,8 @@
  *      「胶囊轨道里必须标记画面的类型: 幻灯 / 混合视频 / 真视频三种。
  *        如果是幻灯, 还必须标记是多少张封面图做的幻灯(默认 3, 用户可自定义 1-8)。
  *        如果是真视频, 是否还可以标记视频的清晰度? 720P/1080P/4K/8K」
+ *        ↑ 这一句的实现(档位阶梯)已于 W2474 作废 —— Jing 2026-12-09:「直接标真实像素
+ *          1470×630, 把档位名去掉。」理由见下面 resLabel() 上方。**别照这行加回来。**
  *      「像多语言/多声线一样, 默认使用最新生成的, 但是只要用户手动选择过的, 下次就用用户选择过的。」
  *
  * ── 为什么这个胶囊是必需的, 而不是装饰 ─────────────────────────────────────
@@ -164,19 +166,32 @@
     } catch (_e) { return []; }
   }
 
-  /* 清晰度: 只信解码器。读不到 → 返回 "" → 不标。 */
+  /* 清晰度: 只信解码器。读不到 → 返回 "" → 不标。
+   *
+   * CSSOS_WAVE_2474 20261209 — Jing:「直接标真实像素 1470×630, 把档位名去掉。同意。」
+   * 原来这里是一条 8K/4K/1440P/1080P/720P/480P 的档位阶梯(照 W1880 Jing 最早那句
+   * 「是否还可以标记视频的清晰度? 720P/1080P/4K/8K」写的)。**那条阶梯已作废, 不要加回来。**
+   *
+   * 为什么必须废而不是调阈值:
+   *  1. 它按【短边】取档。短边规则本身是对的 —— 当初就是为了防止竖屏 1080×1920 被
+   *     误标成 4K。但画幅铁律(W2115)把全平台定成 21:9 之后, 横片的短边天生就矮:
+   *     1470×630 取短边 630 → 落进 480P 档。**于是每一部片子都被标低。**
+   *     一幅横向 1470 像素的画面标成 480P(640×480), 是实打实地贬低自己的片子。
+   *  2. 换成长边或别的阈值也救不了: 630 行确实低于 720, 标「720P」是往上贴金;
+   *     标「480P」是往下压。**任何档位名都在撒谎, 只是方向不同。**
+   *  3. 平台本来就在标真实像素 —— 版本格走 verSpec(), 显示的就是 "1470×630"。
+   *     只有这三个形态格换算成档位, 结果同一部片子胶囊上一格写 1470×630、
+   *     另一格写 480P。统一到像素是【消掉一个矛盾】, 不是新加一条规则。
+   *  4. 像素不会过期。档位阶梯是按 16:9 的行数设计的, 厂商换档位名、我们换画幅,
+   *     它就又对不上;真实像素永远是真实像素。
+   *
+   * 与 verSpec() 用的是同一种写法(w + "×" + h), 刻意一致 —— 两处显示同一件事,
+   * 就不该有两种格式。 */
   function resLabel() {
     try {
       var v = document.getElementById("watch-video");
       if (!v || !v.videoWidth || !v.videoHeight) return "";
-      var h = Math.min(v.videoWidth, v.videoHeight);   // 竖屏作品按短边算, 才不会把 1080x1920 误标成 4K
-      if (h >= 4320) return "8K";
-      if (h >= 2160) return "4K";
-      if (h >= 1440) return "1440P";
-      if (h >= 1080) return "1080P";
-      if (h >= 720) return "720P";
-      if (h >= 480) return "480P";
-      return h + "P";
+      return v.videoWidth + "\u00d7" + v.videoHeight;
     } catch (_e) { return ""; }
   }
   /* 形态格(真视频 / 混合视频)的规格位也带上时长 —— 只有一版画面时不会展开
@@ -187,7 +202,7 @@
       var v = document.getElementById("watch-video");
       if (v && isFinite(v.duration) && v.duration > 0) d = fmtDur(v.duration);
     } catch (_e) {}
-    if (r && d) return r + " \u00b7 " + d;
+    if (r && d) return r + " \u2022 " + d;
     return r || d;
   }
 
@@ -198,6 +213,11 @@
    * 全是我们自己用封面拼出来的幻灯片视频, 一个真视频都没有。按"有 mp4 = 真视频"来标,
    * 屏幕上就是在撒谎。后端没给 visual_kind 时一律按【幻灯】处理 —— 宁可少标, 绝不错标。
    * 等用户以后真的加了视频, 后端把 kind 升成 video/hybrid, 这里自然长出三颗。 */
+  /* CSSOS_WAVE_2473 20261209 — Jing:「圆点就是一个间隔符号…不然 ♪N 的数字会和时长/
+   * 其他内容混在一起(之前发生过)。」于是【全部胶囊轨统一】用实心圆点 \u2022,
+   * 原来的中间圆点 \u00b7 太细, 在小字号下几乎看不见, 起不到隔开两个数字的作用。
+   * 我第一版只改了 ♪ 那一轨、把画面这轨留着 —— 那是过度自我限制, Jing 当场纠正:
+   * 这不是"他只说了 ♪", 而是"分隔符"这件事本来就该全平台一个样。 */
   /* ── W2469 · 版本格 ───────────────────────────────────────────────────
    * 胶囊原来只管【形态】(真视频/混合/幻灯), 不管【版本】: 它读的是
    * preview_video_url 这一个单值, 所以一个作品永远只能摆出一格画面。
@@ -210,6 +230,28 @@
     } catch (_e) { return []; }
   }
   function verKey(v) { return "ver:" + String(v.key || (String(v.lang || "") + "|" + v.version)); }
+  /* CSSOS_WAVE_2474c — 哪一条版本行是【幻灯渲染版】。
+   * 两个判据都认, 因为两者各自会漏:
+   *  · lang === "canon-slideshow" 是 W2474 入库时打的显式标记 —— 最可靠, 但只有新行有;
+   *  · 文件名 canon- 是平台给"幻灯渲染 MV"的既有命名(对照 epic-/film-/vid-),
+   *    存量行只有这个线索。
+   * 判不出来就返回 "" —— 宁可不切, 也不要切到一条不知道是什么的片子上。 */
+  function slideshowRenderUrl(w) {
+    try {
+      var vers = versionList(w);
+      for (var i = 0; i < vers.length; i++) {
+        var v = vers[i];
+        var lang = String(v.lang || "").toLowerCase();
+        var base = String(v.url || "").split("?")[0].split("/").pop().toLowerCase();
+        if (lang === "canon-slideshow" || base.indexOf("canon-") === 0) return String(v.url || "");
+      }
+    } catch (_e) {}
+    return "";
+  }
+  function isRealVideoWork(w) {
+    try { return (w && w.is_real_video_mv === true) || String((w && w.visual_kind) || "").toLowerCase() === "video"; }
+    catch (_e) { return false; }
+  }
   /* 版本的规格文字: 库里存了分辨率就显示分辨率(Jing 要的"不同的分辨率版本"),
    * 没存就退回时长。各版时长本来就不同(342 / 348 …), 足以区分。 */
   var _metaCache = {};    // url(路径) → { res: "1470\u00d7630", dur: 342 }
@@ -266,7 +308,7 @@
     var m = probeMeta(u);
     var res = (m && m.res) || "";
     var dur = fmtDur((v && v.duration_secs) || (m && m.dur) || 0);
-    if (res && dur) return res + " \u00b7 " + dur;
+    if (res && dur) return res + " \u2022 " + dur;
     return res || dur;
   }
   /* 库里的标签也要【当成翻译键】送进 tr() —— 这是 W2470 语言宪法第四节:
@@ -296,7 +338,13 @@
     var vers = versionList(w), hit = null;
     for (var i = 0; i < vers.length; i++) if (verKey(vers[i]) === key) { hit = vers[i]; break; }
     if (!hit) return;
-    var want = String(hit.url || "").trim();
+    switchToUrl(hit.url);
+  }
+  /* CSSOS_WAVE_2474c 20261209 — 原来这段换 src 的逻辑只长在 switchVersion 里。
+   * 形态格(幻灯/混合/真视频)也要换片源了(见下面 applyForm), 抽出来【复用同一份】,
+   * 而不是在 applyForm 里再写一遍 —— 上面那三条硬规矩抄一遍就等于埋三个坑。 */
+  function switchToUrl(url) {
+    var want = String(url || "").trim();
     if (!want) return;
     var v = document.getElementById("watch-video");
     if (!v) return;
@@ -371,10 +419,27 @@
 
   /* 选中哪一种: 用户选过的优先; 否则按【作品本来的形态】落位(真视频 > 混合 > 幻灯),
    * 而不是列表第一格 —— 三格恒列之后, 第一格永远是幻灯, 照旧写法会把真视频作品
-   * 默认显示成幻灯。 */
+   * 默认显示成幻灯。
+   *
+   * CSSOS_WAVE_2474 20261209 — Jing:「默认优先播放真视频, 如果同时有幻灯片/
+   * 混合视频/真视频的时候。」优先级本来就在下面那行 order 里, 真正拦住它的是上面
+   * 这一句【认偏好时没查这一形态在本作品可不可用】:
+   *
+   *   · cssos.visual.mode 是【全局】键, 不是按作品存的。用户在某个只有幻灯的作品上
+   *     点过一次"幻灯", 之后每一个作品都落在幻灯 —— 哪怕那个作品有真视频。
+   *     Jing 要的"默认优先真视频"于是永远轮不到。
+   *   · 反过来更糟: 偏好是 "video" 而这个作品没有真视频时, 这里照样返回 "video",
+   *     applyForm 走 else 分支把幻灯回落层撤掉 → 屏幕全黑。点击那条路有 `if (!ok) return`
+   *     守着, 偏偏【默认落位】这条路没有, 所以是静默黑屏, 不是点出来的。
+   *
+   * 改成只在【本作品真有这一形态】时才认偏好。用户的主动选择仍然最高优先
+   * (导演铁律: 用户干预 > 系统默认), 只是不再把一个作品的选择强加到另一个
+   * 装不下它的作品上。 */
   function chosen(list) {
     var p = pref();
-    for (var i = 0; i < list.length; i++) if (list[i].key === p) return p;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === p && list[i].avail !== false) return p;
+    }
     var byKey = {};
     list.forEach(function (f) { byKey[f.key] = f; });
     var order = ["video", "hybrid", "slides"];
@@ -394,23 +459,49 @@
       if (key === "slides") {
         /* ⚠ 幻灯若【已渲染成 mp4】(今天绝大多数作品), 那条 mp4 本身就是幻灯 ——
          * 此时挂 audio-fallback 会把 video 压到 opacity:0.1, 等于把幻灯本体关掉,
-         * 屏幕反而变空。只有没有渲染视频、需要实时放封面时才挂。 */
-        var renderedSlideshow = !!videoUrl(w);
-        if (ws) {
-          if (renderedSlideshow) ws.classList.remove("watch-screen-audio-fallback");
-          else ws.classList.add("watch-screen-audio-fallback");
+         * 屏幕反而变空。只有没有渲染视频、需要实时放封面时才挂。
+         *
+         * CSSOS_WAVE_2474c 20261209 — Jing:「选幻灯时切到那条 canon-*。」
+         * 上面那句注释的前提是【preview_video_url 就是幻灯渲染版】—— 在今天以前成立,
+         * 因为绝大多数作品只有那一条 mp4。可一旦作品挂上真视频, videoUrl(w) 返回的
+         * 就是真视频了, 于是"有 mp4"为真 → 撤掉回落层 → 真视频以全不透明盖在上面,
+         * 幻灯层在它背后看不见。【选幻灯, 放出来的是真视频】, 三格变成两格半。
+         * 《白鹤报恩》是第一个同时有三形态的作品, 这个毛病从它起看得见。
+         *
+         * 改法分三种情形, 一种都不能漏:
+         *  a) 库里有幻灯渲染版(canon-*)→ 切过去。这是 Jing 要的那条。
+         *  b) 没有渲染版, 但作品的主片源【是真视频】→ 不能拿真视频冒充幻灯,
+         *     挂回落层 + 放封面图。这正是 W789 给"浏览器拦视频"做的那条图片路径,
+         *     也是纯音频场景真正顶上去的东西(canon 同样是视频, 拦视频时一样被拦)。
+         *  c) 没有渲染版, 主片源本来就是幻灯 mp4 → 原样不动(今天绝大多数作品)。 */
+        var canonUrl = slideshowRenderUrl(w);
+        if (canonUrl) {
+          switchToUrl(canonUrl);                                   // (a)
+          if (ws) ws.classList.remove("watch-screen-audio-fallback");
+        } else if (isRealVideoWork(w)) {
+          if (ws) ws.classList.add("watch-screen-audio-fallback");  // (b)
+        } else {
+          var renderedSlideshow = !!videoUrl(w);                    // (c)
+          if (ws) {
+            if (renderedSlideshow) ws.classList.remove("watch-screen-audio-fallback");
+            else ws.classList.add("watch-screen-audio-fallback");
+          }
         }
         if (typeof globalThis.cssmvSetCoverSlides === "function") {
           globalThis.cssmvSetCoverSlides(slides.slice(0, Math.min(slides.length, coverCount())));
         }
       } else if (key === "hybrid") {
-        /* 混合: 视频照放, 幻灯层留着垫底 —— 视频有空档/放不出时画面不会塌成黑屏。 */
+        /* 混合: 视频照放, 幻灯层留着垫底 —— 视频有空档/放不出时画面不会塌成黑屏。
+         * W2474c: 必须【切回主片源】。幻灯格现在会把 src 换成 canon-*,
+         * 不切回来的话, 从幻灯点回混合/真视频, 放的还是那条幻灯渲染版。 */
+        switchToUrl(videoUrl(w));
         if (ws) ws.classList.remove("watch-screen-audio-fallback");
         if (typeof globalThis.cssmvSetCoverSlides === "function") {
           globalThis.cssmvSetCoverSlides(slides.slice(0, Math.min(slides.length, coverCount())));
         }
       } else {
-        /* 真视频: 撤掉幻灯回落层, 画面完全交给视频。 */
+        /* 真视频: 撤掉幻灯回落层, 画面完全交给视频。(W2474c: 同上, 切回主片源。) */
+        switchToUrl(videoUrl(w));
         if (ws) ws.classList.remove("watch-screen-audio-fallback");
       }
     } catch (_e) {}
@@ -442,9 +533,9 @@
       var g = document.createElement("span"); g.className = "lang-flag"; g.textContent = f.glyph;
       var n = document.createElement("span"); n.className = "lang-name"; n.textContent = f.label;
       b.appendChild(g); b.appendChild(n);
-      if (f.spec) { var sp = document.createElement("span"); sp.className = "cssos-vspec"; sp.textContent = "· " + f.spec; b.appendChild(sp); }
-      b.title = f.label + (f.spec ? " \u00b7 " + f.spec : "")
-        + (ok ? "" : " \u00b7 " + T("not available for this work"));
+      if (f.spec) { var sp = document.createElement("span"); sp.className = "cssos-vspec"; sp.textContent = "\u2022 " + f.spec; b.appendChild(sp); }
+      b.title = f.label + (f.spec ? " \u2022 " + f.spec : "")
+        + (ok ? "" : " \u2022 " + T("not available for this work"));
       b.addEventListener("click", function (e) {
         e.stopPropagation();
         /* 不可用的形态: 照列(让用户知道有这回事), 但点了【什么都不做】——

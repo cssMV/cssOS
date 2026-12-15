@@ -31,7 +31,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { getDatabaseUrl, getPool, withClient, waitForDatabase, isDbConnectivityError } from "./db";
 import { runMigrations } from "./db/migrate";
 import { rateLimitCheck, rateLimitCleanup } from "./lib/rate-limit";
-import { optimizeAndUploadAsync } from "./storage/image-optimize";
+import { optimizeAndUploadAsync, uploadOriginalOnlyAsync } from "./storage/image-optimize";
 import { uploadToR2Async, uploadToR2, r2Enabled, uploadBufferToR2, downloadJsonFromR2, r2PublicUrl, isR2Url } from "./storage/r2";
 /* CSSOS_WAVE_2447 — 封面怎么挑(三层: 规则 / 模型挑 / 存量体检)。判据与理由都在那个文件头。 */
 import {
@@ -547,8 +547,36 @@ function assertNoAudioBurnIn(rawArgs: string[]): string[] {
 
 function spawnFfmpeg(rawArgs: string[]): Promise<{ code: number; stderr: string }> {
   const args = assertNoAudioBurnIn(rawArgs);
+  /* CSSOS_WAVE_2528 20261215 — 让渲染永远排在"播放"后面。
+   *
+   * 这台机器【同时】是 API、静态站和渲染工。W2528 把幻灯抬到 4398x1886 之后,
+   * 一次渲染实测跑满 4 核十几分钟(load 7.78), 而后台 canon-reconcile 还有约 1240 首
+   * 没渲过的作品要陆续过一遍 —— 等于生产机连着好几天满载。
+   *
+   * 两道闸, 都只动"抢多少", 不动"渲什么":
+   *   · nice 19  —— 只要有请求要处理, 内核就先给请求。ffmpeg 只吃剩下的。
+   *   · -threads (核数-1) —— 永远给 Node 的事件循环留一整个核。
+   *     不留的话, x264 把 4 核全占满时连健康检查都会排队。
+   *
+   * 为什么不用 cpulimit / cgroup: 那是按百分比硬砍, 机器空闲时也砍, 白白拖慢渲染。
+   * nice 是"有人要就让、没人要就全速", 正是这里想要的。
+   *
+   * 不改画质: nice 和 threads 都不影响输出的一个比特(x264 多线程是切片并行,
+   * 线程数会微幅影响码率分配, 但 -crf 不变 → 观感不变)。 */
+  let niced = args;
+  try {
+    const cores = Math.max(1, os.cpus().length);
+    if (cores > 1 && !args.includes("-threads")) {
+      const i = args.indexOf("-y");
+      const withThreads = i >= 0
+        ? [...args.slice(0, i + 1), "-threads", String(cores - 1), ...args.slice(i + 1)]
+        : ["-threads", String(cores - 1), ...args];
+      niced = withThreads;
+    }
+  } catch { /* 取不到核数就按原样跑 */ }
   return new Promise((resolve) => {
-    const ff = spawn("/usr/bin/ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
+    const ff = spawn("/usr/bin/nice", ["-n", "19", "/usr/bin/ffmpeg", ...niced],
+      { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     ff.stderr.on("data", (chunk) => { stderr += String(chunk).slice(0, 8000); });
     ff.on("error", (err) => {
@@ -712,16 +740,32 @@ const RUST_MV_HOST = (process.env.RUST_MV_HOST || "127.0.0.1").trim();
  * All image/video/ffmpeg generation paths use these constants. */
 const CINEMA_LANDSCAPE = Object.freeze({
   key:     "21:9",
-  w:       2520,
-  h:       1080,              // 2520/1080 = 2.3333 = 21/9 精确; 厂商原生上限, 无需外扩
-  size:    "2520x1080",       // passed to callImageGen
-  ffmpeg:  "2520:1080",       // used in scale/pad ffmpeg filters
+  /* CSSOS_WAVE_2519 20261215 — Jing 锁定:「图片, 锁定: gpt-image-2 3136×1344, 21:9」。
+   *
+   * 为什么从 2520×1080 变 3136×1344: **这两个数以前谁也没见过**。
+   * KIE 分支只送 `prompt` + `aspect_ratio`, 从不送尺寸 —— 所以 `size` 这个字段
+   * 只喂给几乎不走的 fal 兜底, 引擎实际给的是它自己的默认值 1916×821(1.6MP)。
+   * 换句话说: 不是提高了上限, 是**我们一直没开口要**。
+   *
+   * 【W2519 第一版在这里写过 3136×1344, 那是错的】: 当时送的是 `image_size`(gpt-image-2 不认,
+   * 静默忽略), 量到的 3136×1344 只是引擎自己的随机波动 —— 同样入参复测回到 1916×821。
+   * 真参数名是 `resolution`, 见 W2519b。
+   *
+   * 现在这个数是【播放版】尺寸, 不是出图尺寸: 出图走 chain 的 `hiRes`(母版 8K),
+   * 落盘时 sharp 派生出 ≤3836 宽的播放版(见 W2520 persistBase64Cover)。
+   * 3836×1644 = 数学精确 21/9, 宽度约等于 4K, 正好喂饱 cssTV 与 Vision Pro。 */
+  w:       3836,
+  h:       1644,              // 3836/1644 = 2.333333 = 21/9 数学精确(1644 × 7/3 = 3836)
+  size:    "3836x1644",       // fal 兜底的真实出图尺寸 / 占位 SVG 画布 / ASPECT_SIZE_MAP
+  ffmpeg:  "3836:1644",       // (当前无调用方, 保留以备 scale/pad)
   framing: "widescreen 21:9 cinematic composition, subject framed for panoramic cinema scope, " +
-           "environment visible on both sides, horizontal letterbox bars absent, " +
+           "environment visible on both sides, the scene filling the whole 21:9 rectangle edge to edge, " +
            "cinemascope widescreen aspect ratio, " +
            // CSSOS 20260701 — Jing「堵源头」: 人脸感知构图在源头就做,而非事后裁切。
            "if a person is the subject, keep the full head and face inside the frame with " +
-           "comfortable headroom above the head, never crop the top of the head or half the face, " +
+           "comfortable headroom above the head, the crown of the head and the complete face — both eyes, " +
+           "both cheeks and the chin — all held well inside the picture with scene visible all around them, " +
+           "the head turned toward the camera or in three-quarter view, " +
            "position the face along the upper-third of the frame, " +
            /* CSSOS_WAVE_1964 20260825 — Jing:「不再允许输出半个头, 必须好好构图, 要有点艺术风格。」
             * 前一句「never crop … half the face」2026-07 就写了, 之所以没生效, 是因为画幅本身
@@ -729,7 +773,14 @@ const CINEMA_LANDSCAPE = Object.freeze({
             * 模型收到的是方图任务, 一张方构图硬塞进 32:9 的框里, 必然只剩中间那块脸。
             * 画幅那两处已在本波修好; 这里补的是【构图与美学】的正面要求, 不再只写"不要什么"。 */
            "COMPOSITION: full-body or wide medium shot with generous negative space, " +
-           "never a tight face close-up, never a cropped or partial head, " +
+           "the head reading small inside a wide scene, the figure whole from head to foot where the shot allows, " +
+           /* CSSOS_WAVE_2518 20261215 — Jing:「不再允许这些"特写到半边脸", 甚至特写到一个嘴唇/
+            * 一个鼻子的镜头/封面图/幻灯图片。」正面写【最小景别】, 不写"不要特写"——
+            * 真凶是种子词表里那几句 "intimate close-up"(本波已改成 medium shot):
+            * 同一条提示词里一边说"别特写"一边点名"close-up", 模型照着后者画。 */
+           "the tightest shot used anywhere is a medium shot that still contains the whole head and " +
+           "both shoulders with room around them, and a face is always rendered as a complete face " +
+           "inside a complete scene rather than as a single feature filling the frame, " +
            "subject occupies at most one third of the frame width and is placed off-center " +
            "on a rule-of-thirds line, the remaining two thirds carry meaningful environment, " +
            "clear foreground / midground / background depth layers. " +
@@ -819,13 +870,18 @@ const ASPECT_SIZE_MAP: Record<string, string> = {
   "superwide": CINEMA_LANDSCAPE.size,
   "2.39:1": CINEMA_LANDSCAPE.size,
   "anamorphic": CINEMA_LANDSCAPE.size,
-  "9:19.5": PHONE_FULLSCREEN.size,
-  "device-fit": PHONE_FULLSCREEN.size,
+  /* W2517 20261215 — Jing:「全平台, 从系统改成只出 21:9……所有 MV/电影, 哪怕是数字演员市场
+   * 的人物视频, 也必须 21:9, 只是人物照片可以例外。」
+   * 竖版/方图键【照 32:9 的办法处理: 保留键, 重映射到 21:9】, 不删 —— 库里和老端上还在用它们,
+   * 删了会拿到不受支持的尺寸。竖屏贴合由播放端旋转负责(W1902), 不再在生成侧另出竖版。
+   * 数字演员【头像】不读这张表(896x1152 + SINGLE_PORTRAIT_POSITIVE), 故例外自动成立。 */
+  "9:19.5": CINEMA_LANDSCAPE.size,
+  "device-fit": CINEMA_LANDSCAPE.size,
   // Legacy keys — remap to compliant sizes rather than 16:9/9:16 pixels
   "16:9":  CINEMA_LANDSCAPE.size,   // desktop legacy → cinema
-  "9:16":  PHONE_FULLSCREEN.size,   // mobile legacy → device-fit
-  "1:1":   "1080x1080",
-  "4:5":   "1080x1350",
+  "9:16":  CINEMA_LANDSCAPE.size,   // W2517: mobile legacy → 21:9(播放端旋转)
+  "1:1":   CINEMA_LANDSCAPE.size,   // W2517
+  "4:5":   CINEMA_LANDSCAPE.size,   // W2517
 };
 const RUST_MV_PORT = Number(process.env.RUST_MV_PORT || 8081);
 // Runway video can take a while; give the pipeline plenty of headroom.
@@ -3585,7 +3641,17 @@ app.post("/api/works/:id/ensure-canonical", async (req, res) => {
   const id = String(req.params.id || "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: "invalid_work_id" });
   try {
-    const r = await ensureCanonicalMV(id);
+    /* CSSOS_WAVE_2528 — ?force=1 重渲(回灌用), 必须持 admin 令牌。
+     * 本端点本身是【无鉴权】的懒回填入口(任何端播放前都会调), 所以 force 不能跟着一起开放 ——
+     * 那等于给任何人一个"让服务器跑十分钟 ffmpeg"的按钮。 */
+    let force = false;
+    if (String(req.query.force || "") === "1" || (req.body && (req.body as any).force)) {
+      const expected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+      const provided = String(req.headers["x-admin-token"] || req.query.token || "").trim();
+      if (!expected || provided !== expected) return res.status(401).json({ ok: false, code: "ADMIN_ONLY" });
+      force = true;
+    }
+    const r = await ensureCanonicalMV(id, { force });
     return res.json(r);
   } catch (e) {
     return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) });
@@ -6040,6 +6106,7 @@ function persistBase64Cover(b64: string, userId: unknown): string {
   const baseName = `cover-${userHash}-${Date.now()}-${rand}`;
   const webpFilename = `${baseName}.webp`;
   const thumbFilename = `${baseName}.thumb.webp`;
+  const masterPathNoExt = path.join(MV_FALLBACK_ARTIFACTS_DIR, `${baseName}.master`); // W2520 — 母版(扩展名按真实格式)
   const webpPath = path.join(MV_FALLBACK_ARTIFACTS_DIR, webpFilename);
   const thumbPath = path.join(MV_FALLBACK_ARTIFACTS_DIR, thumbFilename);
   const absUrl = `${publicArtifactsBase()}/artifacts/mv-fallback/${webpFilename}`;
@@ -6050,11 +6117,56 @@ function persistBase64Cover(b64: string, userId: unknown): string {
      * the result is byte-identical to the previous Wave 97 webp
      * sibling. Synchronous wait is intentional: callers expect a
      * URL pointing at a real file on return. */
-    const sharpInst = sharp(buf, { failOn: "none" });
-    void sharpInst.webp({ quality: 80 }).toFile(webpPath).then(() => {
+    /* CSSOS_WAVE_2520 20261215 — 母版 / 播放版分层。Jing:「母版就存 8K。」
+     *
+     * 为什么必须分层: 浏览器解码一张图吃的内存【只看原图像素, 与显示多大无关】。
+     * 8K(12244×5248 = 64.3MP)一张解码 ~257MB, 一个 6 帧幻灯 1.5GB —— Safari 当场就死,
+     * 正是平台长期在打的那场内存仗。而我们的 CDN 【没有开按需缩图】(实测
+     * /cdn-cgi/image/ 返回 404, ?width= 被忽略), 所以存什么尺寸就发什么尺寸, 没有中间层。
+     *
+     * 分层方式刻意选了【不改任何调用方】的那一种:
+     *   <base>.webp         ← 原来就是它, 继续是所有人拿到的那个 URL, 现在是【播放版】
+     *   <base>.master.webp  ← 新增的【母版】, 全分辨率, 一个像素不丢
+     *   <base>.thumb.webp   ← 原有 400px 缩略图, 不动
+     * 17 个调用方、库里所有旧 URL 全部照常工作; 母版地址可由播放版地址推出
+     * (`.webp` → `.master.webp`), 不需要加库字段。
+     *
+     * 播放版 3840 宽 = 真 4K 宽度, 正好喂饱 cssTV(4K)与 Vision Pro;
+     * 21:9 下是 3840×1646 ≈ 6.3MP ≈ 25MB 解码, 远在危险线以下。
+     * `withoutEnlargement` 保证【小图不会被放大】—— 低于 3840 的图原样通过, 行为与改动前一致。 */
+    const DISPLAY_MAX_W = CINEMA_LANDSCAPE.w;   // 3836 — 精确 21/9, 约 4K 宽
+    void sharp(buf, { failOn: "none" })
+      .resize({ width: DISPLAY_MAX_W, withoutEnlargement: true })
+      .webp({ quality: 80 }).toFile(webpPath).then(() => {
       try { fs.chmodSync(webpPath, 0o644); } catch {}
     }).catch((e) => {
       console.warn("[mv-cover-fallback] webp encode failed:", (e as Error)?.message);
+    });
+    /* 母版 = 【原始字节, 原样落盘】, 不重新编码。
+     *
+     * W2520 第一版把母版写成 `sharp(buf).webp({quality:82})` —— 三样毛病全占:
+     *   ① 二次压缩: 引擎给的已经是 JPEG, 再转 WebP 是在压过的图上再压一次, 母版的意义就没了;
+     *   ② 慢: 实测这台 4 核 VM 上, 一张 64MP(12244×5248)转 WebP 要 **57.7 秒**;
+     *   ③ 抢 CPU: 这台 VM 当时负载已是 7.08(4 核), 再给每张图加 58 秒满载编码不划算;
+     *      同一个函数里还有播放版和缩略图两个 sharp 任务并发, 三路互抢。
+     *      (第一版曾被我判成"卡死在 0 字节" —— **那是误判**: 我在它写到一半时去看, 又把
+     *      "才过一分钟"当成"过了十分钟"。它 58 秒后正常写出 4.3MB。改它的理由是 CPU 成本,
+     *      不是它坏了。**单次观察 + 没核对时间 = 必然误判, 这一晚栽了三次。**)
+     * 原样落盘是 `fs.writeFile`: 零 CPU、零画质损失, 而且它才是字面意义上的"母版"。
+     * 扩展名按真实格式写(引擎目前回 JPEG), 由 sharp 的 metadata 判, 不靠猜。 */
+    void sharp(buf, { failOn: "none" }).metadata().then((meta) => {
+      if (!meta.width || meta.width <= DISPLAY_MAX_W) return;   // 本来就不大, 不必存两份
+      const ext = String(meta.format || "jpg").replace("jpeg", "jpg");
+      const mPath = masterPathNoExt + "." + ext;
+      fs.writeFileSync(mPath, buf);
+      try { fs.chmodSync(mPath, 0o644); } catch {}
+      /* CSSOS_WAVE_2529 — 必须走 uploadOriginalOnlyAsync, 不是 optimizeAndUploadAsync。
+       * 后者的 legacy(.jpg/.png)分支会把这张 64MP 全尺寸转一遍 WebP(实测 57.7 秒)
+       * 再生一张用不到的 thumb —— 正是上面这段注释说要避掉的那 58 秒。
+       * 用它的话, 母版还会变成【二次压缩】的 WebP, "一个像素不丢"就成了假话。 */
+      uploadOriginalOnlyAsync(mPath, "artifacts/mv-fallback");
+    }).catch((e) => {
+      console.warn("[mv-cover-fallback] master save failed:", (e as Error)?.message);
     });
     /* Thumb is always 400px wide, q=75 — matches generateThumbnail. */
     void sharp(buf, { failOn: "none" })
@@ -6196,14 +6308,9 @@ app.post("/api/mv/cover", express.json({ limit: "16kb" }), async (req, res) => {
   const coverSizeForRatio = (r: string): string => {
     const s = r.trim().toLowerCase();
     // 明确的竖屏/手机 → device-fit 竖构图
-    if (/(9:1[69]|9:19\.5|portrait|device-fit|1170)/.test(s)) return PHONE_FULLSCREEN.size;
-    const m = s.match(/^(\d+)\s*[:x]\s*(\d+)$/);
-    if (m) {
-      const w = Number(m[1]), h = Number(m[2]);
-      // 竖图(高>宽)→ 设备贴合; 其余一切(含正方/16:9/超宽)→ 2.39 电影
-      if (h > w * 1.05) return PHONE_FULLSCREEN.size;
-    }
-    return CINEMA_LANDSCAPE.size; // 铁律默认: 21:9 宽银幕电影
+    // W2517 — Jing: MV/电影一律 21:9, 竖屏靠播放端旋转。竖版请求不再另出竖图。
+    void s;
+    return CINEMA_LANDSCAPE.size; // 铁律: 21:9 宽银幕电影, 唯一出口
   };
   const fallbackSize = coverSizeForRatio(ratio);
   const isPortraitCover = fallbackSize === PHONE_FULLSCREEN.size;
@@ -6227,8 +6334,11 @@ app.post("/api/mv/cover", express.json({ limit: "16kb" }), async (req, res) => {
         `SELECT name_en FROM digital_actors WHERE actor_id = ANY($1) AND is_premium = true`, [__extraCast.map((m) => m.actor_id)]));
       bigNames = er.rows.map((r) => r.name_en).filter(Boolean).slice(0, 2);
     } catch {}
-    __extrasClause = ` Background extras / passersby (路人甲) populate the scene naturally but WITHOUT close-ups or dialogue.` +
-      (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure doing a cameo — may get one fleeting background close-up.` : "");
+    /* W2518 — Jing:「种子词表里直接写着 close-up。删掉 close-up。」这一句本来【明确授权】
+     * 给客串名人一个背景特写, 比种子词表那几句更直接。连带把否定句里的那个词也去掉 ——
+     * 否定句里带着它, 等于还是把它喂进去了(W1800 / W2391 的结论)。 */
+    __extrasClause = ` Background extras / passersby (路人甲) populate the scene naturally, staying in the background and silent.` +
+      (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure doing a cameo — may appear briefly among them, still at background scale.` : "");
   }
   // 组合 face_prompt 后缀(具名成员, 让文本也点出每个人)。
   const actorSuffix = (await Promise.all(allCastIds.map((id) => buildActorPromptSuffix(id).catch(() => "")))).filter(Boolean).join(" ");
@@ -12051,9 +12161,10 @@ async function runAgentTool(
       // 放大(=用户看到的"竖屏拉伸")。现在按创作者传入的 aspect(creationState.aspectRatio,
       // 本就视口感知: 横屏→2.39:1, 竖屏→9:19.5)选【横向超宽】或【竖屏全幅】出图。
       const _aspectIn = String((inp as any).aspect || "").trim();
-      const _isPortraitCover =
-        _aspectIn === "9:19.5" || _aspectIn === "9:16" || _aspectIn === "device-fit" ||
-        _aspectIn === "4:5" || _aspectIn === "portrait";
+      // W2517 — Jing: 所有 MV/电影一律 21:9(画幅铁律第 4 条), 竖屏靠播放端旋转贴合。
+      //   W998 当年按视口出竖版封面是【旋转方案之前】的权宜, 现已被铁律取代。
+      void _aspectIn;
+      const _isPortraitCover = false;
       const coverSpec = _isPortraitCover ? PHONE_FULLSCREEN : CINEMA_LANDSCAPE;
       const coverPosterHint = _isPortraitCover
         ? "cinematic vertical full-frame poster, dramatic lighting"
@@ -19552,8 +19663,9 @@ app.post("/api/mv/video", express.json({ limit: "64kb" }), async (req, res) => {
           `SELECT name_en FROM digital_actors WHERE actor_id = ANY($1) AND is_premium = true`, [vc.map((m) => m.actor_id)]));
         bigNames = er.rows.map((r) => r.name_en).filter(Boolean).slice(0, 2);
       } catch {}
-      __vidExtras = ` Background extras / passersby (路人甲) fill the frame naturally but get no close-ups and no lines.` +
-        (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure — may get one brief cameo close-up or a single throwaway line.` : "");
+      /* W2518 — 同 __extrasClause: 删掉 close-up, 连否定句里的也删。 */
+      __vidExtras = ` Background extras / passersby (路人甲) fill the frame naturally, staying in the background and silent.` +
+        (bigNames.length ? ` Exception: ${bigNames.join(" and ")} — a notable figure — may appear briefly among them at background scale, or get a single throwaway line.` : "");
     }
   }
   const prompt = (String((body as any).prompt || "").trim() + __actorVidSuffix + __vidStoryClause + __vidExtras).trim();
@@ -24043,7 +24155,7 @@ const CSSMV_CREATIVE_FAMILIES = [
     languageStyleMix:
       "plain conversational slang fused with sharp poetic fragments",
     visualGrammar:
-      "chromatic blur, handheld closeups, sodium reflections, CRT bloom, rain streaks",
+      "chromatic blur, handheld medium shots of whole figures, sodium reflections, CRT bloom, rain streaks",
     soundPressure:
       "alt-pop pulse, synth bass, glassy pads, intimate verse whispers, explosive choruses",
     imageryAnchors: [
@@ -24931,7 +25043,7 @@ function detectCssmvCanonProfile(input: {
       languageStyleMix:
         "precise Chinese lyric writing with clinical imagery, mechanical nouns, restrained operatic diction, and no slogan language",
       visualGrammar:
-        "black void, white host bodies, chrome machinery, sterile corridor symmetry, piano mechanics, ocular close-ups, slow dolly movement",
+        "black void, white host bodies, chrome machinery, sterile corridor symmetry, piano mechanics, slow dolly movement",
       soundPressure:
         "player piano motif, low strings, surgical percussion, synthetic choir, restrained operatic lift, awakening crescendo",
       imageryAnchors: [
@@ -28349,7 +28461,13 @@ async function persistRemoteImageToStable(url: string): Promise<string> {
       const r = await fetch(u, { signal: ctrl.signal, redirect: "follow" });
       if (r.ok) buf = Buffer.from(await r.arrayBuffer());
     } finally { clearTimeout(to); }
-    if (buf && buf.byteLength > 0 && buf.byteLength < 40 * 1024 * 1024) {
+    /* CSSOS_WAVE_2520 20261215 — 上限 40MB → 96MB。Jing 锁定「母版就存 8K」,
+     * 而 nano-banana-3 的 8K(12244×5248)单张就是 ~45MB —— 卡在旧闸外面。
+     * 【这个闸失败的方式是静默的】: 超限不报错, 直接 `return u` 把 KIE 的临时图床地址
+     * 原样存进库, 那个地址 24h 后 404。于是「第二天所有新画面集体变黑, 日志里一句错都没有」,
+     * 而且违反「生成的一切必须落我们自己的 R2」那条铁律。
+     * 96MB 留足余量(8K 母版 45MB, webp 重编码后更小), 同时仍挡得住异常的巨型响应。 */
+    if (buf && buf.byteLength > 0 && buf.byteLength < 96 * 1024 * 1024) {
       const stable = persistBase64Cover(buf.toString("base64"), "system");
       if (stable) return stable;
     }
@@ -28710,12 +28828,15 @@ async function enqueueSlideshowPoolGeneration(workId: string, cap?: number): Pro
     // Combined with the Wave 126 `object-fit: cover !important` guard,
     // the figure is correctly proportioned with minimal edge crop —
     // never the old square-then-stretch squash.
-    const ORIENT = (idx: number): { size: string; orientation: string; framing: string } =>
-      idx % 2 === 0
-        ? { size: CINEMA_LANDSCAPE.size, orientation: "landscape",
-            framing: CINEMA_LANDSCAPE.framing }
-        : { size: PHONE_FULLSCREEN.size, orientation: "portrait",
-            framing: PHONE_FULLSCREEN.framing };
+    /* CSSOS_WAVE_2517 20261215 — Jing:「全平台, 从系统改成只出 21:9。除非是数字演员市场的人物,
+         * 可以不用 21:9。所有 MV/电影, 哪怕是数字演员市场的人物视频, 也必须 21:9,
+         * 只是人物照片可以例外。」
+         * 这一条本来就是画幅铁律第 4 条写着的(「生成侧不再另出竖版: 一次生成 21:9, 两端各自贴合」),
+         * 只是代码半年没跟上 —— 竖屏早就靠播放端旋转解决(W1902), 这里还在按奇偶出 9:16。
+         * 数字演员【头像】不走这条路(896x1152 + SINGLE_PORTRAIT_POSITIVE), 故例外自动成立。 */
+    const ORIENT = (_idx: number): { size: string; orientation: string; framing: string } =>
+      ({ size: CINEMA_LANDSCAPE.size, orientation: "landscape",
+         framing: CINEMA_LANDSCAPE.framing });
     const BATCH = 4;
     const INTER_BATCH_SLEEP_MS = 1200;
     for (let i = 0; i < need; i += BATCH) {
@@ -29116,8 +29237,37 @@ async function ffprobeDurationSecs(filePath: string): Promise<number> {
 }
 
 const _canonInflight = new Set<string>();
-async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: string; skipped?: string; error?: string }> {
+
+/* CSSOS_WAVE_2531 20261215 — 全平台同一时刻只渲一条幻灯。
+ *
+ * `_canonInflight` 只挡【同一首歌】重复渲, 挡不住【两首歌同时渲】。实测代价:
+ *   单独跑        21 分 47 秒
+ *   和后台调和器撞一起 72 分钟      ← 同一首歌, 3.3 倍
+ * 因为两条各 3 线程挤 4 核, 一边抢一边切上下文, 两条都慢, 总吞吐反而更差。
+ * 回灌(串行)和 canon-reconcile(每轮 3 首)是两条独立入口, 必然会撞上。
+ *
+ * 排队而不是拒绝: 拒绝的话, reconcile 的退避是【按错误指纹】的, 连续收到同一个
+ * "busy" 会被当成确定性错误, 间隔一路翻倍到 1 小时 —— 等于把它饿死。
+ *
+ * 两小时的保险丝: 万一某条 ffmpeg 真的卡住, 不至于把整条链永久锁死。
+ * 保险丝只放行后面的人, 不杀前面那条 —— 杀了会留下半截文件。 */
+let _canonRenderChain: Promise<void> = Promise.resolve();
+const CANON_SLOT_FUSE_MS = 2 * 60 * 60 * 1000;
+function withCanonRenderSlot<T>(fn: () => Promise<T>): Promise<T> {
+  const mine = _canonRenderChain.then(fn, fn);
+  _canonRenderChain = new Promise<void>((resolve) => {
+    const fuse = setTimeout(resolve, CANON_SLOT_FUSE_MS);
+    void mine.then(() => { clearTimeout(fuse); resolve(); },
+                   () => { clearTimeout(fuse); resolve(); });
+  });
+  return mine;
+}
+async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Promise<{ ok: boolean; url?: string; skipped?: string; error?: string }> {
   if (!workId || _canonInflight.has(workId)) return { ok: false, skipped: "inflight" };
+  /* CSSOS_WAVE_2528 20261215 — force: 重渲一条已经存在的 canon mp4。
+   * 只给 W2528 的回灌用(把 LIMIT 1 时代的单图片成片换成真幻灯 + 抬到 4398x1886)。
+   * 落盘是内容哈希, 新片必然是新地址, 旧字节一个比特都不动 —— 符合版本铁律。
+   * 绝不对外开放: 调用方必须自带 CSSOS_ADMIN_TOKEN(见 /api/works/:id/ensure-canonical)。 */
   _canonInflight.add(workId);
   const tmp: string[] = [];
   try {
@@ -29126,27 +29276,89 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       `SELECT preview_audio_url AS audio, preview_video_url AS video, cover_image AS cover FROM user_works WHERE id=$1::uuid`, [workId]);
     const w = wr.rows[0];
     if (!w) return { ok: false, error: "not_found" };
-    if (w.video) return { ok: true, url: w.video, skipped: "has_video" };   // 已有真视频 → 不动
+    const _force = !!opts?.force;
+    if (w.video && !_force) return { ok: true, url: w.video, skipped: "has_video" };   // 已有真视频 → 不动
     if (!w.audio) return { ok: false, skipped: "no_audio" };                 // 无音频(纯叙事)→ 不归这条
     const mk = await pool.query<{ url: string }>(
       `SELECT url FROM work_assets WHERE work_id=$1::uuid AND asset_type='canonical_mv' AND url IS NOT NULL LIMIT 1`, [workId]);
-    if (mk.rows[0]?.url) {                                                    // 幂等: 已渲染过, 回填 preview 即可
+    if (mk.rows[0]?.url && !_force) {                                          // 幂等: 已渲染过, 回填 preview 即可
       await pool.query(`UPDATE user_works SET preview_video_url=COALESCE(preview_video_url,$2) WHERE id=$1::uuid`, [workId, mk.rows[0].url]);
       return { ok: true, url: mk.rows[0].url, skipped: "exists" };
     }
+    /* CSSOS_WAVE_2527 20261215 — 幻灯片终于真的是【幻灯片】了。
+     *
+     * Jing:「画面胶囊里显示 幻灯片, 8img…可是整首歌始终只显示一张图,
+     *        不应该是 8 张图做的幻灯吗? 就算不做幻灯, 8 张图切换一下也好呀。」
+     *
+     * 他是对的, 而且这不是显示 bug —— 原来这一行写的是 **LIMIT 1**:
+     * 渲染器从库里取【第一张】帧, 然后 `-loop 1` 把它铺满整首歌, 只加一点 Ken Burns。
+     * 胶囊上那个 "8 img" 数的是【库里的帧数】, 两个数各说各话, 所以从界面上看
+     * 像是幻灯没翻页, 其实那条 mp4 里本来就只有一张图。
+     *
+     * 实测证据(Act I Scene 3, 294s, 库里 8 帧):
+     *   ffmpeg 场景检测 scene>0.08 → **0 个切点**;
+     *   t=40/90/150/210/270s 五帧抽出来比对 → **sha 完全相同**。
+     *
+     * 改成取全部帧(上限 MAX_FRAMES), 均分时长, 相邻之间 xfade 交叉淡入。
+     * 只有一张时走回原来那条单图路径, 一个像素不变 —— 纯音乐/只有封面的作品不受影响。 */
     const fr = await pool.query<{ url: string }>(
       `SELECT url FROM work_assets WHERE work_id=$1::uuid AND asset_type='slideshow_frame' AND url IS NOT NULL
-         ORDER BY (meta->>'seq')::int NULLS LAST, created_at LIMIT 1`, [workId]).catch(() => ({ rows: [] as { url: string }[] }));
+         ORDER BY (meta->>'seq')::int NULLS LAST, created_at`, [workId]).catch(() => ({ rows: [] as { url: string }[] }));
+    const MAX_FRAMES = 12;          // 封顶: 一首歌再多帧也不让 ffmpeg 的 xfade 链无限长
     /* W2359 — 同上: 这里下一步就是 fetch(imgUrl), 相对路径会抛 Failed to parse URL。 */
-    const imgUrl = absolutizeSiteUrl(fr.rows[0]?.url || w.cover);
-    if (!imgUrl) return { ok: false, skipped: "no_image" };
+    const imgUrls = fr.rows.slice(0, MAX_FRAMES)
+      .map((r) => absolutizeSiteUrl(r.url)).filter((u): u is string => !!u);
+    if (!imgUrls.length) { const c = absolutizeSiteUrl(w.cover); if (c) imgUrls.push(c); }
+    if (!imgUrls.length) return { ok: false, skipped: "no_image" };
+    const imgUrl = imgUrls[0];
     const dir = os.tmpdir(); const tag = crypto.randomBytes(5).toString("hex");
     const aPath = path.join(dir, `canon-${tag}.aud`); tmp.push(aPath);
     { const r = await fetch(w.audio); if (!r.ok) return { ok: false, error: "audio_fetch_" + r.status };
       fs.writeFileSync(aPath, Buffer.from(await r.arrayBuffer())); }
-    const imgPath = path.join(dir, `canon-${tag}.img`); tmp.push(imgPath);
-    { const r = await fetch(imgUrl); if (!r.ok) return { ok: false, error: "img_fetch_" + r.status };
-      fs.writeFileSync(imgPath, Buffer.from(await r.arrayBuffer())); }
+    /* W2527 — 逐张下载。任何一张取不到就跳过它(不让一张 404 毁掉整首歌的幻灯),
+     * 但第一张必须成功 —— 一张都没有就没法渲染。 */
+    const imgPaths: string[] = [];
+    for (let i = 0; i < imgUrls.length; i++) {
+      const u = imgUrls[i];
+      if (!u) continue;
+      const p = path.join(dir, `canon-${tag}-${i}.img`); tmp.push(p);
+      try {
+        /* CSSOS_WAVE_2528 20261215 — 母版优先。
+         *
+         * W2520 起落盘是两层: <base>.webp 是【播放版】(≤3836 宽), <base>.master.webp 是
+         * 【母版】(8K, 12244 宽)。成片既然要出到 4398 宽, 拿播放版就等于先降到 3836 再
+         * 升回 4398 —— 白糊一道。拿母版则是一路向下采样, 清晰度不丢。
+         *
+         * 必须能回落: 母版是 W2520 之后才有的, 更早的帧【没有 .master.webp】(实测
+         * cover-317f1e76-1797306153053-* 的母版是 404, 而同一首歌 1797323238568-* 的
+         * 母版是 3.5MB 的 200)。所以一首歌里两种帧混着存在是常态, 不能假设全有。 */
+        let rr: Response | null = null;
+        if (/\.webp$/i.test(u) && !/\.master\./i.test(u)) {
+          /* CSSOS_WAVE_2529 — 母版有【两种扩展名】, 必须都试。
+           *   .master.jpg / .png —— 【原始字节】, 引擎给什么就是什么;
+           *   .master.webp     —— W2520 第一版顺手转出来的有损重编码。
+           *
+           * 顺序必须是【原始在前】。实测同一张 64MP 封面:
+           *     .master.jpg  = 35.7 MB   ← 原始
+           *     .master.webp =  3.56 MB  ← 同一张图, 10 倍压缩(0.055 bit/px)
+           * 把 .webp 放前面就等于永远拿那张压烂的 —— 它再被缩到 6597 宽, 压缩痕迹还在。
+           * 代价只是存量作品多一次 404, 换 10 倍的像素信息, 划算。
+           * 三种都拿不到就走播放版 —— 回落是强制的, 见下面那段。 */
+          for (const ext of [".master.jpg", ".master.png", ".master.webp"]) {
+            try {
+              const m = await fetch(u.replace(/\.webp$/i, ext));
+              if (m.ok) { rr = m; break; }
+            } catch { /* 这一种没有, 试下一种 */ }
+          }
+        }
+        if (!rr) rr = await fetch(u);
+        if (!rr.ok) { if (i === 0) return { ok: false, error: "img_fetch_" + rr.status }; continue; }
+        fs.writeFileSync(p, Buffer.from(await rr.arrayBuffer()));
+        imgPaths.push(p);
+      } catch { if (i === 0) return { ok: false, error: "img_fetch_throw" }; }
+    }
+    const imgPath = imgPaths[0];
+    if (!imgPath) return { ok: false, skipped: "no_image" };
     // CSSOS_WAVE_1473c — 顺手 ffprobe 音频时长, 回填 duration_secs(铁律: 每张卡都显时长)。
     let durSecs = 0;
     try {
@@ -29159,26 +29371,116 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       durSecs = Math.round(Number(probe) || 0);
     } catch { /* noop */ }
     const outPath = path.join(dir, `canon-${tag}.mp4`); tmp.push(outPath);
-    // 源放大→裁 2.39→zoompan 缓慢推近(Ken Burns)→1470x630 yuv420p; -shortest 自动对齐音频时长。
-    const vf = "scale=2940:1260:force_original_aspect_ratio=increase,crop=2940:1260," +
-      "zoompan=z='min(1.0+0.00018*on,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1470x630:fps=25,format=yuv420p";
-    const r = await spawnFfmpeg(["-y", "-loglevel", "error",
-      "-loop", "1", "-framerate", "25", "-i", imgPath, "-i", aPath,
-      /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
-       * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
-       * 改用上面 ffprobe 得到的 durSecs 显式定长, 成片时长不变。 */
-      "-vf", vf, "-map", "0:v", "-an",
-      "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p",
-      ...(durSecs > 0 ? ["-t", String(durSecs)] : []),
-      "-movflags", "+faststart", outPath]);
+    /* CSSOS_WAVE_2528 20261215 — 抬到视频铁律的分辨率。Jing:「请一起抬。」
+     *
+     * 旧值 1470x630 是 W2521 之前的遗留。分辨率铁律现在写的是【视频锁定 4398x1886】,
+     * 而这条 canon mp4 就是视频 —— 一个作品的幻灯版和真视频应该是同一个画幅同一个尺寸,
+     * 播放端才会一视同仁。
+     *
+     * 中间过采样取【1.5 倍 = 6597x2829】, 不是原来那种 2 倍:
+     *   · 1.5 > ZOOM_MAX(1.18), 所以推到最近时仍然不需要放大, 全程不糊;
+     *   · 6597x2829 是 4398x1886 的【精确 1.5 倍】, 宽高比一模一样 ——
+     *     zoompan 按输入宽高比裁、再缩到 s=, 比例对不上就会有一点点拉伸。
+     *     原来 2940:1260 对 1470:630 也正是精确 2 倍, 同一个道理, 别随手改成不成比例的数。
+     *   · 2 倍(8796x3772, 33MP)在 zoompan 里又慢又吃内存, 而 1.18 的推近根本用不到。 */
+    const OUT_W = 4398, OUT_H = 1886, FPS = 25, ZOOM_MAX = 1.18;
+    const OVER_W = 6597, OVER_H = 2829;          // = OUT × 1.5, 精确同比
+    // 源放大→裁 21:9→zoompan 缓慢推近(Ken Burns)→4398x1886 yuv420p
+    const SRC_VF = `scale=${OVER_W}:${OVER_H}:force_original_aspect_ratio=increase,crop=${OVER_W}:${OVER_H}`;
+    /* CSSOS_WAVE_2530 20261215 — 显式 CRF 26。Jing:「压一档…体积降三到四成。」
+     *
+     * ⚠ 改之前必须知道: 原来【没写 -crf】不等于"没压缩" —— ffmpeg 的 -crf 默认是 -1
+     * (= 不设), 于是由 libx264 自己的默认值 **23** 接管。所以"压一档到 22"会让文件
+     * 【变大】, 方向正好反了。要降三到四成, 得往【大】的方向走。
+     *
+     * 实测阶梯(同一段近无损中间片, 4398x1886, 本段真帧):
+     *     crf 23 = 18.31 MB  ← 现状(默认值)
+     *     crf 25 = 13.42 MB  ← 降 30%
+     *     crf 26 = 11.58 MB  ← 降 40%   ← 选它
+     *     crf 27 = 10.11 MB  ← 降 50%
+     *     crf 28 =  8.83 MB  ← 降 60%
+     *
+     * 「肉眼基本看不出」不靠感觉, 靠 SSIM(对同一段近无损源):
+     *     crf 23 → 0.981210
+     *     crf 26 → 0.974816   ← 差 0.0064, 在视觉无损区间内
+     *     crf 27 → 0.972029
+     * 这是缓推的静帧, 没有运动复杂度, 所以同一个 CRF 比在真实拍摄素材上更干净。
+     *
+     * 改这个值要先拿 Jing 的 yes —— 它直接决定画质。 */
+    const CODEC = ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high",
+                   "-pix_fmt", "yuv420p", "-crf", "26"];
+    /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
+     * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
+     * 改用上面 ffprobe 得到的 durSecs 显式定长, 成片时长不变。 */
+    let ffArgs: string[];
+    if (imgPaths.length < 2 || durSecs <= 0) {
+      // 单图(纯音乐 / 只有封面 / 量不到时长)—— 原路径, 一个像素不变
+      const vf = SRC_VF + `,zoompan=z='min(1.0+0.00018*on,${ZOOM_MAX})':x='iw/2-(iw/zoom/2)':` +
+        `y='ih/2-(ih/zoom/2)':d=1:s=${OUT_W}x${OUT_H}:fps=${FPS},format=yuv420p`;
+      ffArgs = ["-y", "-loglevel", "error",
+        "-loop", "1", "-framerate", String(FPS), "-i", imgPath, "-i", aPath,
+        "-vf", vf, "-map", "0:v", "-an", ...CODEC,
+        ...(durSecs > 0 ? ["-t", String(durSecs)] : []),
+        "-movflags", "+faststart", outPath];
+    } else {
+      /* W2527 多图幻灯。
+       *
+       * 时长怎么分: N 段各 seg 秒, 相邻重叠 cf 秒做交叉淡入, 拼完总长
+       *     N*seg - (N-1)*cf = durSecs   →   seg = (durSecs + (N-1)*cf) / N
+       * 所以成片时长仍然精确等于音频时长, 和单图那条一致(播放端四轨分离, 对不齐就露馅)。
+       *
+       * xfade 的 offset 是【到目前为止拼出来的长度减去一个 cf】。拼了 k+1 段时长度
+       * L_k = (k+1)*seg - k*cf, 于是第 k 次 xfade 的 offset = L_(k-1) - cf = k*(seg-cf)。
+       * 这个闭式是为了【不要在循环里累加浮点】—— 累加会漂, 最后一段会对不上音频尾巴。
+       *
+       * Ken Burns 的速率按【每一段自己的长度】算(0.18 / 段内总帧数), 这样不论一首歌
+       * 切成 2 段还是 12 段, 每张图都是从 1.00 稳稳推到 1.18, 不会短段几乎不动、
+       * 长段早早推到头就僵住。 */
+      const N = imgPaths.length;
+      const cf = Math.max(0.3, Math.min(1.2, durSecs / N / 6));   // 段越短, 淡入越短
+      const seg = (durSecs + (N - 1) * cf) / N;
+      const rate = (ZOOM_MAX - 1) / Math.max(1, Math.round(seg * FPS));
+      const inputs: string[] = [];
+      const parts: string[] = [];
+      for (let i = 0; i < N; i++) {
+        inputs.push("-loop", "1", "-framerate", String(FPS), "-t", seg.toFixed(3), "-i", String(imgPaths[i]));
+        parts.push(`[${i}:v]${SRC_VF},zoompan=z='min(1.0+${rate.toFixed(8)}*on,${ZOOM_MAX})':` +
+          `x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${OUT_W}x${OUT_H}:fps=${FPS},` +
+          `setsar=1,format=yuv420p,setpts=PTS-STARTPTS[v${i}]`);
+      }
+      let prev = "v0";
+      for (let k = 1; k < N; k++) {
+        const out = k === N - 1 ? "vout" : `x${k}`;
+        parts.push(`[${prev}][v${k}]xfade=transition=fade:duration=${cf.toFixed(3)}:` +
+          `offset=${(k * (seg - cf)).toFixed(3)}[${out}]`);
+        prev = out;
+      }
+      ffArgs = ["-y", "-loglevel", "error", ...inputs,
+        "-filter_complex", parts.join(";"), "-map", "[vout]", "-an", ...CODEC,
+        "-t", String(durSecs), "-movflags", "+faststart", outPath];
+    }
+    const r = await withCanonRenderSlot(() => spawnFfmpeg(ffArgs));   // W2531 — 全平台一次只渲一条
     if (r.code !== 0 || !fs.existsSync(outPath)) { console.warn("[canon] ffmpeg failed:", r.stderr.slice(0, 300)); return { ok: false, error: "ffmpeg" }; }
     const buf = fs.readFileSync(outPath);
     const sha = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 24);
     const url = await uploadBufferToR2(buf, `artifacts/mv/canon-${workId.slice(0, 8)}-${sha}.mp4`, "video/mp4").catch(() => null);
     if (!url) return { ok: false, error: "r2" };
-    await pool.query(`UPDATE user_works SET preview_video_url=COALESCE(preview_video_url,$2),
+    /* CSSOS_WAVE_2528 — force 回灌时, 旧地址必须自己留一行。
+     *
+     * 旧【字节】本来就安全: 落盘是内容哈希, 新片内容不同 → 地址必然不同 → R2 里那条旧 mp4
+     * 一个比特都没动。但下面那个 upsert 会把 canonical_mv 行的 url 【改写】成新地址,
+     * 于是旧地址【没人记得了】—— W2061 那 17 首丢掉的, 正是这种"字节还在、没人指得到"。
+     * 所以先把旧地址抄进 canonical_mv_prev_w2528 一行。DO NOTHING: 万一跑第二遍,
+     * 留住的仍然是【最初】那一版, 不会被第一次回灌的产物顶掉。 */
+    if (_force && mk.rows[0]?.url && mk.rows[0].url !== url) {
+      await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta)
+         VALUES ($1::uuid,'canonical_mv_prev_w2528',$2,'{"why":"w2528-backfill"}'::jsonb)
+         ON CONFLICT (work_id, asset_type) WHERE asset_type <> 'slideshow_frame' DO NOTHING`,
+        [workId, mk.rows[0].url]).catch(() => {});
+    }
+    await pool.query(`UPDATE user_works SET preview_video_url=CASE WHEN $4::bool THEN $2 ELSE COALESCE(preview_video_url,$2) END,
         duration_secs=CASE WHEN (duration_secs IS NULL OR duration_secs=0) AND $3::int>0 THEN $3::int ELSE duration_secs END,
-        updated_at=now() WHERE id=$1::uuid`, [workId, url, durSecs || 0]);
+        updated_at=now() WHERE id=$1::uuid`, [workId, url, durSecs || 0, _force]);
     await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta) VALUES ($1::uuid,'canonical_mv',$2,'{}'::jsonb)
        ON CONFLICT (work_id, asset_type) WHERE asset_type <> 'slideshow_frame' DO UPDATE SET url=EXCLUDED.url`, [workId, url]).catch(() => {});
     console.log(`[canon] rendered work=${workId.slice(0, 8)} -> ${url}`);
@@ -29576,16 +29878,16 @@ async function generateThemedFramePool(workId: string, addCount: number): Promis
     if (!work) return { ok: false, added: 0 };
     const theme = [work.title, work.style, String(work.lyrics_preview || "").slice(0, 160)].filter(Boolean).join(" — ");
     const angles = [
-      "wide cinematic establishing shot, warm key light", "intimate detail close-up, shallow depth of field, cool rim light",
+      "wide cinematic establishing shot, warm key light", "intimate medium shot of the whole figure, shallow depth of field, cool rim light",
       "high-angle dramatic composition, golden hour", "moody low-key chiaroscuro, single source light",
       "vibrant saturated graphic poster style", "soft pastel dreamlike haze, bloom",
       "stark high-contrast monochrome with one accent color", "epic god-rays through architecture",
       "night scene with sacred glow and starlight", "aerial sweeping panorama at dawn",
       "weathered ancient stone texture, reverent stillness", "storm-light drama over the skyline",
     ];
-    const ORIENT = (i: number) => i % 2 === 0
-      ? { size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing }
-      : { size: PHONE_FULLSCREEN.size, orientation: "portrait", framing: PHONE_FULLSCREEN.framing };
+    // W2517 — 只出 21:9(见 enqueueSlideshowPoolGeneration 的同款注释)。
+    const ORIENT = (_i: number) =>
+      ({ size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing });
     const BATCH = 4;
     for (let i = 0; i < addCount; i += BATCH) {
       const slice: Promise<void>[] = [];
@@ -32594,38 +32896,38 @@ const IMAGE_PROVIDERS = ["fal", "huggingface", "pollinations", "fireworks", "dee
  * widest: 该模型实测能接受的最宽档。要电影画幅时送这个值, 而不是统一值。
  * 只有 gpt-image-2 实测吃 21:9(产出 1915×821 = 2.333); 其余先按 16:9(通用安全值),
  * 等各家逐个验过再往上抬 —— 宁可稳出 16:9, 不要再跌回方图。 */
-const KIE_IMAGE_GEN_MODELS: { model: string; aspect: boolean; widest?: string }[] = [
-  /* CSSOS_WAVE_2391b 20261126 — 踢掉【两个文字渲染型模型】。Jing:「①立刻止血。」
+const KIE_IMAGE_GEN_MODELS: { model: string; aspect: boolean; widest?: string; hiRes?: string }[] = [
+  /* CSSOS_WAVE_2521 20261215 — Jing:「升级出图链到最新版。」整条链换代, 三家全部实测过。
    *
-   * 实测(同一条带标题+歌词的提示词, 三家各跑一张):
-   *   ideogram/v3        → 把歌词写成书法画在水面上(「桜の宴に 杯を回す」「殿上人の袖月に濡れて」)
-   *   google/imagen4-fast → 把歌词写成竖排日文画在右侧
-   *   grok-imagine        → 干净, 而且是三张里最好的宴会场景
+   * 选型判据按优先级: ①画幅必须是【精确 2.3333】 ②带 CJK 提示词时【不写字】 ③分辨率 ④价格。
    *
-   * 这是【选型反了】: 我们要的是画面里绝不出现文字, 链里却放着两个以文字渲染见长的模型 ——
-   * 代码原注释自己都写着 ideogram「文字渲染强」。再怎么改提示词也压不住一个专门写字的模型。
+   * 实测全表(2026-12-15, 同一条提示词; 画幅用 aspect_ratio:"21:9", 档位用 `resolution`):
+   *   型号                      输出            比例     偏差      像素     价    文字
+   *   nano-banana-3 8K         12244×5248     2.33308  -0.011%  64.3MP  $0.09   干净
+   *   nano-banana-3 4K          6122×2624     2.33308  -0.011%  16.1MP  $0.045  干净
+   *   seedream/5-5              3136×1344     2.33333  ±0      ✅ 4.2MP $0.018  干净
+   *   gpt-image-2-6/flare       3840×1648     2.33010  -0.139%   6.3MP          干净
+   *   minimax-h3                6272×2688     2.33333  ±0       16.9MP $0.0275  ❌ 整条提示词排版成海报
+   *   flux-3/klein              4096×1760     2.32730  -0.26%
+   *   grok-imagine-image-2-0    【拒绝 21:9】
+   *   gpt-image-2(旧主力)       3840×1648     2.33010  -0.139%
+   *   nano-banana-2-1(旧末档)   1584×672      2.35714  +1.02%  ← 旧末档偏差是新链首的 90 倍
    *
-   * 这两家是 W2391 那批「画面里印出 Act I Scene 1 / 京の灰 / 雨乞い」的直接产出方。
-   * 【将来要加回来, 必须先证明它在带 CJK 文本的提示词下不写字 —— 不是凭它别的本事好。】 */
-  { model: "gpt-image-2-text-to-image",   aspect: true,  widest: "21:9" },  // OpenAI, 实测吃 21:9
-  { model: "grok-imagine/text-to-image",  aspect: true,  widest: "16:9" },  // 实测拒 21:9; 实测不写字
-  /* CSSOS_WAVE_2391 20261125 — 末档换代。Jing:「只把末档换成 2-1。」
+   * 只有 seedream 与 minimax 是【数学上精确】的 21/9; nano-banana-3 差 0.011%
+   * (12244 宽上差 1.3 像素, 肉眼与贴合都无意义), gpt-image-2-6 差 0.139%(3840 宽上差 5 像素)。
+   * 排序仍按【偏差大小】, 不按"是不是整除"——旧末档 +1.02% 才是真正会露边的那种。
    *
-   * 原末档是 `google/nano-banana`, `aspect: false` —— 它【根本不接受画幅参数】,
-   * 一旦链条回落到它, 产出必然是方图, **结构上必然违反画幅铁律**。
-   * 换句话说这个兜底"兜住"的是一张铁定不合格的图。
+   * 【minimax-h3 是这一轮最大的坑】: 它又大又便宜(16.9MP / $0.0275, 比 nano-banana-3 的 4K
+   * 还划算), 纯英文风景提示词下表现完美 —— 但换成真实提示词(日文标题+幕场+歌词+曲风),
+   * 它把【整条提示词排版成一张海报】印在画面上。这正是 W2391b 踢掉 ideogram / imagen4 的同一个病。
+   * **它是按 W2391b 那条规矩("要加回来必须先证明它在带 CJK 的提示词下不写字")测出来的 ——
+   * 不测就会直接进链, 然后把每一幕的标题和歌词印满屏幕。新增任何型号都必须过这一关。**
    *
-   * `nano-banana-2-1` 是 KIE 上 nano-banana 家族的最新代, 且更便宜
-   * (2K 6 积分 $0.030, 而 nano-banana-2 的 2K 要 12 积分 $0.060)。
-   * 实测(2026-11-25): 吃 `aspect_ratio:"21:9"` → 产出 1584×672 = 2.357、1493×640 = 2.333,
-   * 正中铁律。**注意它不吃 `image_size`** —— 传 image_size 会被静默忽略并退回 1024×1024 方图,
-   * 这一点是真金白银试出来的, 校验接口不会报错。
-   *
-   * 链首仍是 gpt-image-2(超宽请求从它开始), 本次【没有动】首选引擎。
-   *
-   * 查型号存亡只能靠 createTask 探测, 目录里的 modelDescription 不是调用用的 id:
-   * 实测 `google/nano-banana-2-1` 不被支持, 正确 id 是不带前缀的 `nano-banana-2-1`。 */
-  { model: "nano-banana-2-1",             aspect: true,  widest: "21:9" },  // 末档: 最新代, 实测吃 21:9
+   * 旧链三家全部退出: grok-imagine-image-2-0 拒绝 21:9; nano-banana-2-1 给 2.357 不精确;
+   * gpt-image-2 被同门更新的 2-6/flare 取代。**换完之后连末档都是干净的, 前两档还是精确 2.3333。** */
+  { model: "nano-banana-3",                 aspect: true,  widest: "21:9", hiRes: "8K" },  // Google 最新代; 8K 母版
+  { model: "seedream/5-5-text-to-image",    aspect: true,  widest: "21:9", hiRes: "4K" },  // ByteDance; 精确 21:9, 最便宜
+  { model: "gpt-image-2-6/flare-text-to-image", aspect: true, widest: "21:9", hiRes: "4K" },  // OpenAI 最新代; 兜底
 ];
 let __kieImageRotor = 0;
 function kieAspectRatio(w: number, h: number): string {
@@ -32798,6 +33100,14 @@ export async function callImageGen(req: ImageGenRequest): Promise<ImageGenRespon
           const input: Record<string, unknown> = { prompt: String(req.prompt || "").slice(0, 5000) };
           // W1964c — 送【这一家自己吃得下】的最宽档, 而不是统一值(各家允许集不同)。
           if (spec.aspect) input.aspect_ratio = (wantsWide && spec.widest) ? spec.widest : ar;
+          /* W2519b 20261215 — 参数名是 `resolution`, **不是 `image_size`**。
+           * 第一版送的是 image_size, 实测它在 gpt-image-2 / nano-banana-3 两家都是
+           * **被静默接受然后忽略**(HTTP 200, 照常计费, 给默认尺寸)。
+           * 我因此量到一次 3136×1344 就当成"参数生效了", 复测才发现那只是引擎自己的随机波动
+           * —— 同样的入参再跑一次回到 1916×821。**静默忽略 + 随机波动 = 一次测量根本不算数。**
+           * 判参数生效的唯一办法: 用非法值探一次(真参数会报
+           * "x is not within the range of allowed options"), 再同参数复测一次。 */
+          if (spec.hiRes) input.resolution = spec.hiRes;
           const r = await callKieJob(spec.model, input, { timeoutMs: 300_000 });
           if (r.ok && r.urls && r.urls.length) {
             return { ok: true, status: 200, provider: "nanobanana", model: spec.model, image_url: String(r.urls[0]), raw: r };
@@ -47515,7 +47825,7 @@ async function generateCoverPoolForWork(
   ].filter(Boolean).join(", ");
   const angles = [
     "wide cinematic establishing shot, warm key light",
-    "intimate close-up, shallow depth of field, cool rim light",
+    "intimate medium shot of the whole figure, shallow depth of field, cool rim light",
     "high-angle dramatic composition, golden hour",
     "abstract textured backdrop, bold complementary palette",
     "moody low-key chiaroscuro, single source light",
@@ -47529,9 +47839,8 @@ async function generateCoverPoolForWork(
     // CSSOS_WAVE_631 — Jing 铁律: 桌面/横屏 2.39:1 · 手机/竖屏 device-fit, 禁方图/16:9/9:16(否则变形)。
     // 旧版 size:"1024x1024" 方图 → 宽屏 cover 显示时大量裁切/比例不符。改为交替输出两种朝向,
     // 让桌面与手机各有贴合的帧; 朝向写进 meta 供 /slideshow 按设备筛选。
-    const orient = (i % 2 === 0)
-      ? { size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing }
-      : { size: PHONE_FULLSCREEN.size, orientation: "portrait", framing: PHONE_FULLSCREEN.framing };
+    // W2517 — 只出 21:9(见 enqueueSlideshowPoolGeneration 的同款注释)。
+    const orient = { size: CINEMA_LANDSCAPE.size, orientation: "landscape", framing: CINEMA_LANDSCAPE.framing };
     try {
       const img = await callImageGen({
         /* W2436 — 末尾那句 `album cover art, no text, no warped or distorted faces.` 已删。
@@ -55434,6 +55743,27 @@ async function readSse(r: Response, onEvent: (ev: any) => void): Promise<void> {
   }
 }
 
+/* CSSOS_WAVE_2491 20261213 — 爬虫判据抽成一处, 供 /ask 与 /say 共用。
+ *
+ * 为什么非抽不可: W2486 只给 /ask 装了闸, 而**花钱的不止 /ask**。
+ * 2026-12-13 线上实测 —— Googlebot 执行完页面 JS 之后接着打了 /say:
+ *     17:26:59  POST /api/actors/act-legend-jezebel/say      499
+ *     19:57:08  POST /api/actors/act-legend-messalina/say    499
+ * 两次都对上余额哨兵的下跌(17:28 −1.30 / 20:02 −1.17), 后端日志同一秒
+ * `[KIE-SPEND] model=google/gemini-3-1-flash-tts caller=ifilmSpeakTimed`。
+ * **499 = 爬虫自己先断开了, 但那次 TTS 我们已经付过。**
+ *
+ * 判据【只认已自报家门的爬虫 UA】, 与 W2486 逐字同一条 —— 不用"没有 Referer",
+ * 那会误伤隐私浏览器和部分 App WebView 里的真人。
+ *
+ * 教训记在这里: 给一个端点装闸之前, 先问「同一个入口还会把谁一起带着花钱」。
+ * 问道面板打开一次是【两次】付费调用: /ask 出词, /say 出声。只堵一半等于没堵。 */
+const KNOWN_CRAWLER_UA_RE =
+  /(googlebot|bingbot|applebot|yandexbot|baiduspider|duckduckbot|slurp|petalbot|ia_archiver|semrushbot|ahrefsbot|mj12bot|dotbot|gptbot|ccbot|claudebot|perplexitybot|amazonbot|bytespider|facebookexternalhit|twitterbot|linkedinbot|telegrambot|whatsapp|discordbot|slackbot|crawler|spider|crawling)/i;
+function knownCrawlerToken(ua: string): string {
+  return (String(ua || "").match(KNOWN_CRAWLER_UA_RE)?.[1] || "").toLowerCase();
+}
+
 app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res) => {
   noStore(res);
   try {
@@ -55442,6 +55772,27 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
     if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+
+    /* CSSOS_WAVE_2486 20261213 (Jing)「/ask 判 bot → 回一句静态开场白, 不调 LLM」
+     *
+     * 为什么这条必须有: 这个端点【零鉴权】—— 从 req.params.id 直奔查库→调 LLM,
+     * 没有会话检查、没有余额闸、没有限流。而 robots.txt 是 `Allow: /` 且一条
+     * Disallow 都没有, 等于明确邀请爬虫来点。前端 app.actor-gallery.js 又在
+     * 问道面板没有历史时自动 `ask("")` —— 爬虫会执行 JS, **渲染一次演员页就等于
+     * 替我们付一次钱**。
+     *
+     * 实测 2026-12-13: 当天 4 次 ask, 2 次来自搜索引擎爬虫(同一个 Google 段地址)、
+     * 1 次来自某大厂机房段、1 次未知 —— 只有一次可能是真人。
+     * 金额当时极小($0.03/天), 但**没有任何上限**: 爬虫频率一涨就线性涨, 收入为零。
+     *
+     * 判据【只认已知爬虫的 UA】, 不用"没有 Referer"那一条 —— 隐私浏览器、
+     * 部分 App WebView 都会剥掉 Referer, 拿它判人会误伤真实用户。
+     * 宁可漏掉几个没自报家门的爬虫, 也不能把一个真人挡在门外。
+     *
+     * 爬虫拿到的不是错误, 是一句【事实开场白】: 从 digital_actors 现成字段拼,
+     * 零 LLM、零积分, 而且对 SEO 更好 —— 爬虫索引到的是这位演员真实的身份描述,
+     * 而不是一段每次都不同的随机生成文本。 */
+    const askCrawlerToken = knownCrawlerToken(String(req.get("user-agent") || ""));
 
     const body = req.body || {};
     const mode = String(body.mode || "native").toLowerCase() === "modern" ? "modern" : "native";
@@ -55463,13 +55814,29 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
      * 这种「问了但没答上」永远不会进统计, 而它恰恰是最该修的。
      * 全程 fire-and-forget: 记录失败绝不能连累回答, 读者等的是妲己, 不是我们的日志。 */
     const askedQuestion = [...history].reverse().find((m) => m.role === "user")?.content?.trim() || "";
-    if (askedQuestion) {
+    /* CSSOS_WAVE_2486 20261213 (Jing)「空问题也记进 actor_ask_log」——
+     * 原来这里是 `if (askedQuestion)`: 没有用户消息就什么都不记。可【开场问候】
+     * (history 为空, 用户一个字都没打)恰恰是唯一不经计费闸、且量最大的那条路,
+     * 于是它在我们自己的统计里【完全不存在】。
+     *
+     * 实测对照(2026-12-13): 全表 133 条、近 7 天 0 条 —— 而当天 nginx 实打实有 4 次
+     * POST /api/actors/:id/ask, 每次烧掉约 1.4 KIE 积分。差额全是开场白。
+     * 「查了半年没发现」不是因为藏得深, 是因为**我们记的是问题, 不是调用**。
+     *
+     * 现在一律落库, 开场白记成 `(opening)`、爬虫记成 `(opening · crawler: <token>)`,
+     * 这样 `SELECT count(*)` 就直接等于 LLM 调用次数, 不必再去翻 nginx。
+     * 刻意不加新列: 现有三个 source_* 字段语义都不是"谁发起的", 而加列要迁移;
+     * 写进 question 里一眼可见、可 grep、零迁移, 够用。 */
+    {
       const src = askSourceFromReferer(String(req.get("referer") || ""));
+      const _logQ = askedQuestion
+        ? askedQuestion.slice(0, 2000)
+        : (askCrawlerToken ? `(opening · crawler: ${askCrawlerToken})` : "(opening)");
       ensureActorAskLog()
         .then(() => withClient((c) => c.query(
           `INSERT INTO actor_ask_log (actor_id, question, source_path, source_slug, source_ads)
            VALUES ($1,$2,$3,$4,$5)`,
-          [id, askedQuestion.slice(0, 2000), src.path, src.slug, src.ads])))
+          [id, _logQ, src.path, src.slug, src.ads])))
         .catch((e) => { try { console.warn("[ask-log] insert failed", String(e)); } catch { /* noop */ } });
     }
 
@@ -55562,6 +55929,32 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     // W1636 — 问(LLM)软额度: 开场问候(history 为空)永久免费(发现钩子); 从第一个真问题起计。
     //   staff 免; 匿名 → 演员口吻提醒登录(不烧 LLM, 提醒本身即回复); 登录 → 问额度→钱包→柔性提醒。
     const isIntro = history.length === 0;
+    /* W2486 — 爬虫到此为止。位置刻意选在【落库之后、计费闸与 LLM 之前】:
+     *   · 落库在前 → 第 ④ 条仍然看得见这次访问(记成 "(opening · crawler: …)"),
+     *     我们要的是"知道它来过", 不是"假装它没来过";
+     *   · 计费闸在后 → 爬虫连闸都不碰, 不占任何人的免费额度、不动钱包。
+     * 回复用与 _emitNudgeReply 完全相同的 SSE 形状(delta + done), 前端一字不用改。 */
+    if (askCrawlerToken) {
+      const _civLine = actor.origin_type === "civilization"
+        ? `a historical figure of ${actor.civilization || "their civilization"}`
+        : "an original digital actor";
+      const _crawlLine =
+        `${name} — ${_civLine}. ` +
+        String(actor.persona || actor.style_descriptor || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      (res as any).flushHeaders?.();
+      try { res.write("data: " + JSON.stringify({ delta: _crawlLine }) + "\n\n"); } catch { /* client gone */ }
+      try {
+        res.write("data: " + JSON.stringify({
+          done: true, full: _crawlLine, emotion: "tender",
+          lang: mode === "modern" ? uiLocale : civLang, name,
+          billing: { mode: "none", nudge: null },
+        }) + "\n\n");
+      } catch { /* client gone */ }
+      return res.end();
+    }
     const askEmail = String((req.session as any)?.email || "").toLowerCase();
     const askUserId = String((req.session as any)?.user_id || "").trim();
     const askExempt = !!(askEmail && isCssosAdminEmail(askEmail));
@@ -55911,6 +56304,16 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
     if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    /* CSSOS_WAVE_2491 20261213 — 爬虫到此为止, **不合成语音**。
+     * 位置选在计费闸之前: 爬虫连「匿名尝鲜 1 句」那个名额都不该占。
+     * 回的是与下面「无权发声」逐字相同的形状(ok:true + 空 voice), 前端一字不用改 ——
+     * 爬虫本来也不会放声音, 它只是执行了页面 JS。
+     * 实测依据见 knownCrawlerToken 上方注释(Googlebot 两次, 均 499 但钱已花出去)。 */
+    const sayCrawlerToken = knownCrawlerToken(String(req.get("user-agent") || ""));
+    if (sayCrawlerToken) {
+      return res.json({ ok: true, data: { voice_url: "", tokens: [],
+        billing: { mode: "none", free_remaining: 0, charged_cents: 0, nudge: null } } });
+    }
     // W1634 — 柔性额度(Jing 设计, 取代硬 402): 自我介绍免费(缓存, 不走这里); 问答语音
     //   每演员每月免费额度(按档 free3/starter20/pro60/studio200)→ 用完走钱包按句扣 →
     //   钱包空 → 无声(文字永远免费)+ 柔性提醒。staff 无限。匿名每演员每会话尝鲜 1 句。
@@ -66797,7 +67200,10 @@ function buildOgMeta(work: ShareCoverWorkRow, requestUrl: string): string {
     ? `${title} — ${styleHead} · CSS Studio`
     : `${title} — CSS Studio`;
   // W1002 — 永不黑框: 解析不到可抓取封面时退到品牌兜底图(而非完全不输出 og:image)。
-  const cover = pickRandomCover(work) || SHARE_OG_FALLBACK_IMAGE;
+  // W2473 — 必须过 _ogSafeImageUrl: pickRandomCover 只做绝对化, 会把 .webp 原样喂给爬虫,
+  // 而 Facebook/Threads 不渲染 WebP 的 og:image(见本文件 _ogSafeImageUrl 上方注释) →
+  // 分享卡片是空的/色块。全库 2083 个作品封面是 .webp, 少这一层等于对 Meta 系全盘失效。
+  const cover = _ogSafeImageUrl(pickRandomCover(work)) || SHARE_OG_FALLBACK_IMAGE;
   const lines: string[] = [];
   lines.push(`<meta property="og:type" content="video.other" />`);
   lines.push(`<meta property="og:title" content="${escapeHtmlAttr(title)}" />`);

@@ -31,7 +31,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { getDatabaseUrl, getPool, withClient, waitForDatabase, isDbConnectivityError } from "./db";
 import { runMigrations } from "./db/migrate";
 import { rateLimitCheck, rateLimitCleanup } from "./lib/rate-limit";
-import { optimizeAndUploadAsync } from "./storage/image-optimize";
+import { optimizeAndUploadAsync, uploadOriginalOnlyAsync } from "./storage/image-optimize";
 import { uploadToR2Async, uploadToR2, r2Enabled, uploadBufferToR2, downloadJsonFromR2, r2PublicUrl, isR2Url } from "./storage/r2";
 /* CSSOS_WAVE_2447 — 封面怎么挑(三层: 规则 / 模型挑 / 存量体检)。判据与理由都在那个文件头。 */
 import {
@@ -6160,7 +6160,11 @@ function persistBase64Cover(b64: string, userId: unknown): string {
       const mPath = masterPathNoExt + "." + ext;
       fs.writeFileSync(mPath, buf);
       try { fs.chmodSync(mPath, 0o644); } catch {}
-      setTimeout(() => { optimizeAndUploadAsync(mPath, "artifacts/mv-fallback"); }, 250);
+      /* CSSOS_WAVE_2529 — 必须走 uploadOriginalOnlyAsync, 不是 optimizeAndUploadAsync。
+       * 后者的 legacy(.jpg/.png)分支会把这张 64MP 全尺寸转一遍 WebP(实测 57.7 秒)
+       * 再生一张用不到的 thumb —— 正是上面这段注释说要避掉的那 58 秒。
+       * 用它的话, 母版还会变成【二次压缩】的 WebP, "一个像素不丢"就成了假话。 */
+      uploadOriginalOnlyAsync(mPath, "artifacts/mv-fallback");
     }).catch((e) => {
       console.warn("[mv-cover-fallback] master save failed:", (e as Error)?.message);
     });
@@ -29304,11 +29308,23 @@ async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Pr
          * cover-317f1e76-1797306153053-* 的母版是 404, 而同一首歌 1797323238568-* 的
          * 母版是 3.5MB 的 200)。所以一首歌里两种帧混着存在是常态, 不能假设全有。 */
         let rr: Response | null = null;
-        if (/\.webp$/i.test(u) && !/\.master\.webp$/i.test(u)) {
-          try {
-            const m = await fetch(u.replace(/\.webp$/i, ".master.webp"));
-            if (m.ok) rr = m;
-          } catch { /* 母版拿不到就当没有, 继续走播放版 */ }
+        if (/\.webp$/i.test(u) && !/\.master\./i.test(u)) {
+          /* CSSOS_WAVE_2529 — 母版有【两种扩展名】, 必须都试。
+           *   .master.jpg / .png —— 【原始字节】, 引擎给什么就是什么;
+           *   .master.webp     —— W2520 第一版顺手转出来的有损重编码。
+           *
+           * 顺序必须是【原始在前】。实测同一张 64MP 封面:
+           *     .master.jpg  = 35.7 MB   ← 原始
+           *     .master.webp =  3.56 MB  ← 同一张图, 10 倍压缩(0.055 bit/px)
+           * 把 .webp 放前面就等于永远拿那张压烂的 —— 它再被缩到 6597 宽, 压缩痕迹还在。
+           * 代价只是存量作品多一次 404, 换 10 倍的像素信息, 划算。
+           * 三种都拿不到就走播放版 —— 回落是强制的, 见下面那段。 */
+          for (const ext of [".master.jpg", ".master.png", ".master.webp"]) {
+            try {
+              const m = await fetch(u.replace(/\.webp$/i, ext));
+              if (m.ok) { rr = m; break; }
+            } catch { /* 这一种没有, 试下一种 */ }
+          }
         }
         if (!rr) rr = await fetch(u);
         if (!rr.ok) { if (i === 0) return { ok: false, error: "img_fetch_" + rr.status }; continue; }

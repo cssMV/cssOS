@@ -154,9 +154,24 @@
         el.style.setProperty("max-height", "none", "important");
         el.style.setProperty("transform", "translate(-50%,-50%) rotate(90deg)", "important");
       } else {
-        /* 浮动态 = 绕自身中心转 90°, **尺寸一个字不改** ——
-         * 420×600 的面板转过来就是视觉上的 600×420, 本来就是横的。
-         * 这里只做第 2 条的夹持(视觉盒不得出视口), 位置仍然是用户拖到哪就是哪。 */
+        /* 浮动态 = 绕自身中心转 90°, 位置仍然是用户拖到哪就是哪。
+         *
+         * CSSOS_WAVE_2529 20261215 — 但【光夹位置夹不住第 2 条】。
+         *
+         * 转 90° 之后视觉宽 = 元素高。面板宽是 min(70vw,720px) 而高由内容撑
+         * (6 个阶段条 + 输入 + 日志, 轻松 500~700px), 所以在 375 宽的手机上
+         * 元素高 > 视口宽是常态。那时 clampRotated 里的 `vw - h` 是负数,
+         * Math.max(0, 负) 把它贴到 0, 右边照样露在视口外面。
+         *
+         * 致命的是【露在外面的正好是拖拽把手】: rotate(90deg) 把元素的上边
+         * (标题栏)转到了视觉盒的右边。而拖拽走的是同一个 clampRotated,
+         * 所以用户再也拖不回来 —— 面板卡死在那里。
+         *
+         * 所以先封尺寸、再夹位置。封的是 max-*(不是 width/height), 两个都已经在
+         * PROPS 里 → snapshot/restore 自动还原, 转回竖屏时面板原样恢复。
+         * `.panel-body` 本来就是 overflow-y:auto, 封高只会让它滚, 不丢内容。 */
+        el.style.setProperty("max-height", Lh + "px", "important");   // 视觉宽 = 元素高 ≤ 视口宽
+        el.style.setProperty("max-width",  Lw + "px", "important");   // 视觉高 = 元素宽 ≤ 视口高
         var c = clampRotated(el, layoutBox(el).left, layoutBox(el).top);
         el.style.setProperty("left", Math.round(c.left) + "px", "important");
         el.style.setProperty("top",  Math.round(c.top)  + "px", "important");

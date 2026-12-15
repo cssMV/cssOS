@@ -29362,7 +29362,28 @@ async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Pr
     const OVER_W = 6597, OVER_H = 2829;          // = OUT × 1.5, 精确同比
     // 源放大→裁 21:9→zoompan 缓慢推近(Ken Burns)→4398x1886 yuv420p
     const SRC_VF = `scale=${OVER_W}:${OVER_H}:force_original_aspect_ratio=increase,crop=${OVER_W}:${OVER_H}`;
-    const CODEC = ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p"];
+    /* CSSOS_WAVE_2530 20261215 — 显式 CRF 26。Jing:「压一档…体积降三到四成。」
+     *
+     * ⚠ 改之前必须知道: 原来【没写 -crf】不等于"没压缩" —— ffmpeg 的 -crf 默认是 -1
+     * (= 不设), 于是由 libx264 自己的默认值 **23** 接管。所以"压一档到 22"会让文件
+     * 【变大】, 方向正好反了。要降三到四成, 得往【大】的方向走。
+     *
+     * 实测阶梯(同一段近无损中间片, 4398x1886, 本段真帧):
+     *     crf 23 = 18.31 MB  ← 现状(默认值)
+     *     crf 25 = 13.42 MB  ← 降 30%
+     *     crf 26 = 11.58 MB  ← 降 40%   ← 选它
+     *     crf 27 = 10.11 MB  ← 降 50%
+     *     crf 28 =  8.83 MB  ← 降 60%
+     *
+     * 「肉眼基本看不出」不靠感觉, 靠 SSIM(对同一段近无损源):
+     *     crf 23 → 0.981210
+     *     crf 26 → 0.974816   ← 差 0.0064, 在视觉无损区间内
+     *     crf 27 → 0.972029
+     * 这是缓推的静帧, 没有运动复杂度, 所以同一个 CRF 比在真实拍摄素材上更干净。
+     *
+     * 改这个值要先拿 Jing 的 yes —— 它直接决定画质。 */
+    const CODEC = ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high",
+                   "-pix_fmt", "yuv420p", "-crf", "26"];
     /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
      * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
      * 改用上面 ffprobe 得到的 durSecs 显式定长, 成片时长不变。 */

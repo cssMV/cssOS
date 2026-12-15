@@ -29213,19 +29213,52 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       await pool.query(`UPDATE user_works SET preview_video_url=COALESCE(preview_video_url,$2) WHERE id=$1::uuid`, [workId, mk.rows[0].url]);
       return { ok: true, url: mk.rows[0].url, skipped: "exists" };
     }
+    /* CSSOS_WAVE_2527 20261215 — 幻灯片终于真的是【幻灯片】了。
+     *
+     * Jing:「画面胶囊里显示 幻灯片, 8img…可是整首歌始终只显示一张图,
+     *        不应该是 8 张图做的幻灯吗? 就算不做幻灯, 8 张图切换一下也好呀。」
+     *
+     * 他是对的, 而且这不是显示 bug —— 原来这一行写的是 **LIMIT 1**:
+     * 渲染器从库里取【第一张】帧, 然后 `-loop 1` 把它铺满整首歌, 只加一点 Ken Burns。
+     * 胶囊上那个 "8 img" 数的是【库里的帧数】, 两个数各说各话, 所以从界面上看
+     * 像是幻灯没翻页, 其实那条 mp4 里本来就只有一张图。
+     *
+     * 实测证据(Act I Scene 3, 294s, 库里 8 帧):
+     *   ffmpeg 场景检测 scene>0.08 → **0 个切点**;
+     *   t=40/90/150/210/270s 五帧抽出来比对 → **sha 完全相同**。
+     *
+     * 改成取全部帧(上限 MAX_FRAMES), 均分时长, 相邻之间 xfade 交叉淡入。
+     * 只有一张时走回原来那条单图路径, 一个像素不变 —— 纯音乐/只有封面的作品不受影响。 */
     const fr = await pool.query<{ url: string }>(
       `SELECT url FROM work_assets WHERE work_id=$1::uuid AND asset_type='slideshow_frame' AND url IS NOT NULL
-         ORDER BY (meta->>'seq')::int NULLS LAST, created_at LIMIT 1`, [workId]).catch(() => ({ rows: [] as { url: string }[] }));
+         ORDER BY (meta->>'seq')::int NULLS LAST, created_at`, [workId]).catch(() => ({ rows: [] as { url: string }[] }));
+    const MAX_FRAMES = 12;          // 封顶: 一首歌再多帧也不让 ffmpeg 的 xfade 链无限长
     /* W2359 — 同上: 这里下一步就是 fetch(imgUrl), 相对路径会抛 Failed to parse URL。 */
-    const imgUrl = absolutizeSiteUrl(fr.rows[0]?.url || w.cover);
-    if (!imgUrl) return { ok: false, skipped: "no_image" };
+    const imgUrls = fr.rows.slice(0, MAX_FRAMES)
+      .map((r) => absolutizeSiteUrl(r.url)).filter((u): u is string => !!u);
+    if (!imgUrls.length) { const c = absolutizeSiteUrl(w.cover); if (c) imgUrls.push(c); }
+    if (!imgUrls.length) return { ok: false, skipped: "no_image" };
+    const imgUrl = imgUrls[0];
     const dir = os.tmpdir(); const tag = crypto.randomBytes(5).toString("hex");
     const aPath = path.join(dir, `canon-${tag}.aud`); tmp.push(aPath);
     { const r = await fetch(w.audio); if (!r.ok) return { ok: false, error: "audio_fetch_" + r.status };
       fs.writeFileSync(aPath, Buffer.from(await r.arrayBuffer())); }
-    const imgPath = path.join(dir, `canon-${tag}.img`); tmp.push(imgPath);
-    { const r = await fetch(imgUrl); if (!r.ok) return { ok: false, error: "img_fetch_" + r.status };
-      fs.writeFileSync(imgPath, Buffer.from(await r.arrayBuffer())); }
+    /* W2527 — 逐张下载。任何一张取不到就跳过它(不让一张 404 毁掉整首歌的幻灯),
+     * 但第一张必须成功 —— 一张都没有就没法渲染。 */
+    const imgPaths: string[] = [];
+    for (let i = 0; i < imgUrls.length; i++) {
+      const u = imgUrls[i];
+      if (!u) continue;
+      const p = path.join(dir, `canon-${tag}-${i}.img`); tmp.push(p);
+      try {
+        const rr = await fetch(u);
+        if (!rr.ok) { if (i === 0) return { ok: false, error: "img_fetch_" + rr.status }; continue; }
+        fs.writeFileSync(p, Buffer.from(await rr.arrayBuffer()));
+        imgPaths.push(p);
+      } catch { if (i === 0) return { ok: false, error: "img_fetch_throw" }; }
+    }
+    const imgPath = imgPaths[0];
+    if (!imgPath) return { ok: false, skipped: "no_image" };
     // CSSOS_WAVE_1473c — 顺手 ffprobe 音频时长, 回填 duration_secs(铁律: 每张卡都显时长)。
     let durSecs = 0;
     try {
@@ -29238,18 +29271,61 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       durSecs = Math.round(Number(probe) || 0);
     } catch { /* noop */ }
     const outPath = path.join(dir, `canon-${tag}.mp4`); tmp.push(outPath);
-    // 源放大→裁 2.39→zoompan 缓慢推近(Ken Burns)→1470x630 yuv420p; -shortest 自动对齐音频时长。
-    const vf = "scale=2940:1260:force_original_aspect_ratio=increase,crop=2940:1260," +
-      "zoompan=z='min(1.0+0.00018*on,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1470x630:fps=25,format=yuv420p";
-    const r = await spawnFfmpeg(["-y", "-loglevel", "error",
-      "-loop", "1", "-framerate", "25", "-i", imgPath, "-i", aPath,
-      /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
-       * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
-       * 改用上面 ffprobe 得到的 durSecs 显式定长, 成片时长不变。 */
-      "-vf", vf, "-map", "0:v", "-an",
-      "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p",
-      ...(durSecs > 0 ? ["-t", String(durSecs)] : []),
-      "-movflags", "+faststart", outPath]);
+    const OUT_W = 1470, OUT_H = 630, FPS = 25, ZOOM_MAX = 1.18;
+    // 源放大→裁 21:9→zoompan 缓慢推近(Ken Burns)→1470x630 yuv420p
+    const SRC_VF = "scale=2940:1260:force_original_aspect_ratio=increase,crop=2940:1260";
+    const CODEC = ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p"];
+    /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
+     * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
+     * 改用上面 ffprobe 得到的 durSecs 显式定长, 成片时长不变。 */
+    let ffArgs: string[];
+    if (imgPaths.length < 2 || durSecs <= 0) {
+      // 单图(纯音乐 / 只有封面 / 量不到时长)—— 原路径, 一个像素不变
+      const vf = SRC_VF + `,zoompan=z='min(1.0+0.00018*on,${ZOOM_MAX})':x='iw/2-(iw/zoom/2)':` +
+        `y='ih/2-(ih/zoom/2)':d=1:s=${OUT_W}x${OUT_H}:fps=${FPS},format=yuv420p`;
+      ffArgs = ["-y", "-loglevel", "error",
+        "-loop", "1", "-framerate", String(FPS), "-i", imgPath, "-i", aPath,
+        "-vf", vf, "-map", "0:v", "-an", ...CODEC,
+        ...(durSecs > 0 ? ["-t", String(durSecs)] : []),
+        "-movflags", "+faststart", outPath];
+    } else {
+      /* W2527 多图幻灯。
+       *
+       * 时长怎么分: N 段各 seg 秒, 相邻重叠 cf 秒做交叉淡入, 拼完总长
+       *     N*seg - (N-1)*cf = durSecs   →   seg = (durSecs + (N-1)*cf) / N
+       * 所以成片时长仍然精确等于音频时长, 和单图那条一致(播放端四轨分离, 对不齐就露馅)。
+       *
+       * xfade 的 offset 是【到目前为止拼出来的长度减去一个 cf】。拼了 k+1 段时长度
+       * L_k = (k+1)*seg - k*cf, 于是第 k 次 xfade 的 offset = L_(k-1) - cf = k*(seg-cf)。
+       * 这个闭式是为了【不要在循环里累加浮点】—— 累加会漂, 最后一段会对不上音频尾巴。
+       *
+       * Ken Burns 的速率按【每一段自己的长度】算(0.18 / 段内总帧数), 这样不论一首歌
+       * 切成 2 段还是 12 段, 每张图都是从 1.00 稳稳推到 1.18, 不会短段几乎不动、
+       * 长段早早推到头就僵住。 */
+      const N = imgPaths.length;
+      const cf = Math.max(0.3, Math.min(1.2, durSecs / N / 6));   // 段越短, 淡入越短
+      const seg = (durSecs + (N - 1) * cf) / N;
+      const rate = (ZOOM_MAX - 1) / Math.max(1, Math.round(seg * FPS));
+      const inputs: string[] = [];
+      const parts: string[] = [];
+      for (let i = 0; i < N; i++) {
+        inputs.push("-loop", "1", "-framerate", String(FPS), "-t", seg.toFixed(3), "-i", String(imgPaths[i]));
+        parts.push(`[${i}:v]${SRC_VF},zoompan=z='min(1.0+${rate.toFixed(8)}*on,${ZOOM_MAX})':` +
+          `x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${OUT_W}x${OUT_H}:fps=${FPS},` +
+          `setsar=1,format=yuv420p,setpts=PTS-STARTPTS[v${i}]`);
+      }
+      let prev = "v0";
+      for (let k = 1; k < N; k++) {
+        const out = k === N - 1 ? "vout" : `x${k}`;
+        parts.push(`[${prev}][v${k}]xfade=transition=fade:duration=${cf.toFixed(3)}:` +
+          `offset=${(k * (seg - cf)).toFixed(3)}[${out}]`);
+        prev = out;
+      }
+      ffArgs = ["-y", "-loglevel", "error", ...inputs,
+        "-filter_complex", parts.join(";"), "-map", "[vout]", "-an", ...CODEC,
+        "-t", String(durSecs), "-movflags", "+faststart", outPath];
+    }
+    const r = await spawnFfmpeg(ffArgs);
     if (r.code !== 0 || !fs.existsSync(outPath)) { console.warn("[canon] ffmpeg failed:", r.stderr.slice(0, 300)); return { ok: false, error: "ffmpeg" }; }
     const buf = fs.readFileSync(outPath);
     const sha = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 24);

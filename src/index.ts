@@ -29237,6 +29237,31 @@ async function ffprobeDurationSecs(filePath: string): Promise<number> {
 }
 
 const _canonInflight = new Set<string>();
+
+/* CSSOS_WAVE_2531 20261215 — 全平台同一时刻只渲一条幻灯。
+ *
+ * `_canonInflight` 只挡【同一首歌】重复渲, 挡不住【两首歌同时渲】。实测代价:
+ *   单独跑        21 分 47 秒
+ *   和后台调和器撞一起 72 分钟      ← 同一首歌, 3.3 倍
+ * 因为两条各 3 线程挤 4 核, 一边抢一边切上下文, 两条都慢, 总吞吐反而更差。
+ * 回灌(串行)和 canon-reconcile(每轮 3 首)是两条独立入口, 必然会撞上。
+ *
+ * 排队而不是拒绝: 拒绝的话, reconcile 的退避是【按错误指纹】的, 连续收到同一个
+ * "busy" 会被当成确定性错误, 间隔一路翻倍到 1 小时 —— 等于把它饿死。
+ *
+ * 两小时的保险丝: 万一某条 ffmpeg 真的卡住, 不至于把整条链永久锁死。
+ * 保险丝只放行后面的人, 不杀前面那条 —— 杀了会留下半截文件。 */
+let _canonRenderChain: Promise<void> = Promise.resolve();
+const CANON_SLOT_FUSE_MS = 2 * 60 * 60 * 1000;
+function withCanonRenderSlot<T>(fn: () => Promise<T>): Promise<T> {
+  const mine = _canonRenderChain.then(fn, fn);
+  _canonRenderChain = new Promise<void>((resolve) => {
+    const fuse = setTimeout(resolve, CANON_SLOT_FUSE_MS);
+    void mine.then(() => { clearTimeout(fuse); resolve(); },
+                   () => { clearTimeout(fuse); resolve(); });
+  });
+  return mine;
+}
 async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Promise<{ ok: boolean; url?: string; skipped?: string; error?: string }> {
   if (!workId || _canonInflight.has(workId)) return { ok: false, skipped: "inflight" };
   /* CSSOS_WAVE_2528 20261215 — force: 重渲一条已经存在的 canon mp4。
@@ -29434,7 +29459,7 @@ async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Pr
         "-filter_complex", parts.join(";"), "-map", "[vout]", "-an", ...CODEC,
         "-t", String(durSecs), "-movflags", "+faststart", outPath];
     }
-    const r = await spawnFfmpeg(ffArgs);
+    const r = await withCanonRenderSlot(() => spawnFfmpeg(ffArgs));   // W2531 — 全平台一次只渲一条
     if (r.code !== 0 || !fs.existsSync(outPath)) { console.warn("[canon] ffmpeg failed:", r.stderr.slice(0, 300)); return { ok: false, error: "ffmpeg" }; }
     const buf = fs.readFileSync(outPath);
     const sha = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 24);

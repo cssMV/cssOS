@@ -561,6 +561,22 @@ function spawnFfmpeg(rawArgs: string[]): Promise<{ code: number; stderr: string 
    * 为什么不用 cpulimit / cgroup: 那是按百分比硬砍, 机器空闲时也砍, 白白拖慢渲染。
    * nice 是"有人要就让、没人要就全速", 正是这里想要的。
    *
+   * CSSOS_WAVE_2537 20261216 — 【上面那两道闸只挡住了 CPU, 磁盘没挡, 整站 504 了】。
+   *
+   * 事故: 两条 4398x1886 的渲染同时在跑时, 全站对外 504, 连 sshd 都连不进去。
+   * 现场读数把"CPU 不够"这个假设直接否掉了:
+   *     Node 进程  %CPU = 1.3    STAT = Dsl   ← D = 不可中断的磁盘 I/O 等待
+   *     两个 ffmpeg %CPU = 63 / 32, NI = 19   ← nice 确实生效了, CPU 让得干干净净
+   *     load 4.41 / 4 核, 内存还剩 3.9G, 磁盘 74% 没满
+   * 也就是说: CPU 我让到位了, Node 闲着, 但它卡在等磁盘 —— 一个请求都回不了。
+   *
+   * 【nice 管 CPU, 完全不管块设备 I/O】。这是上一波我漏掉的那一半:
+   * 4K 视频编码是 I/O 猛兽(读母版 + 写中间过采样 + 写成片), 把队列占满之后,
+   * Node 读一个静态文件都要排在它后面。所以必须再加 ionice:
+   *   -c 3 (idle)  = 只在块设备队列空闲时才给 I/O, 跟 nice 对 CPU 的意思一一对应。
+   * ionice 在 CFQ/BFQ 下生效; 若内核用的调度器不支持 idle 类, 它会被忽略 ——
+   * 【不报错、也不致命】, 所以 ionice 不在就直接退回只有 nice 的旧行为(见下面的 fallback)。
+   *
    * 不改画质: nice 和 threads 都不影响输出的一个比特(x264 多线程是切片并行,
    * 线程数会微幅影响码率分配, 但 -crf 不变 → 观感不变)。 */
   let niced = args;
@@ -575,8 +591,14 @@ function spawnFfmpeg(rawArgs: string[]): Promise<{ code: number; stderr: string 
     }
   } catch { /* 取不到核数就按原样跑 */ }
   return new Promise((resolve) => {
-    const ff = spawn("/usr/bin/nice", ["-n", "19", "/usr/bin/ffmpeg", ...niced],
-      { stdio: ["ignore", "ignore", "pipe"] });
+    /* CSSOS_WAVE_2537 — ionice -c 3 (idle I/O) 套在 nice 外面。
+     * 顺序是 ionice → nice → ffmpeg: ionice 把 I/O 类传给它 exec 出来的整条后代链。
+     * ionice 不存在时退回原来的 nice-only 写法, 绝不因为少一个工具就不渲染。 */
+    const ff = fs.existsSync("/usr/bin/ionice")
+      ? spawn("/usr/bin/ionice", ["-c", "3", "/usr/bin/nice", "-n", "19", "/usr/bin/ffmpeg", ...niced],
+          { stdio: ["ignore", "ignore", "pipe"] })
+      : spawn("/usr/bin/nice", ["-n", "19", "/usr/bin/ffmpeg", ...niced],
+          { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     ff.stderr.on("data", (chunk) => { stderr += String(chunk).slice(0, 8000); });
     ff.on("error", (err) => {

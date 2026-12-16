@@ -3499,14 +3499,20 @@ async function backfillSeedLyrics(): Promise<number> {
   _seedLyricsRunning = true;
   let done = 0;
   try {
+    /* CSSOS_WAVE_2532 20261215 — 判据从【开头】改成【包含】(本函数的 SQL, 以及
+     * 进度角标 is_seed / 音乐点火的两处排除, 共四处同病)。
+     * 写入端(W611)给每个叶子都包上一行小节标题 "[Scene N — 标题]" 再接正文,
+     * 所以占位标记 [seed] 永远落在【第二行】—— LIKE '[seed]%' 一个都匹配不到,
+     * 这个 worker 从上线起就是空转。实测 20261216: 一部 20 场歌剧有 14 个种子叶子,
+     * 原判据数出来 0 个; 而音乐点火那处判错的代价是【拿 129 字梗概去喂 Suno】。 */
     // 取一小批种子叶子(每轮最多 8 个候选, 过权益门槛后实际跑前几个)。
     const rows = await withClient((c) => c.query<{
       id: string; user_id: string; title: string | null; style: string | null;
-      civilization: string | null; lyrics_preview: string | null;
+      civilization: string | null; lyrics_preview: string | null; language: string | null;
     }>(
-      `SELECT id, user_id, title, style, civilization, lyrics_preview
+      `SELECT id, user_id, title, style, civilization, lyrics_preview, language
          FROM user_works
-        WHERE lyrics_preview LIKE '[seed]%'
+        WHERE lyrics_preview LIKE '%[seed]%'
           AND status <> 'deleted'
         ORDER BY created_at ASC
         LIMIT 8`,
@@ -3538,10 +3544,32 @@ async function backfillSeedLyrics(): Promise<number> {
     if (!eligible.length) return 0;
     await mapWithConcurrency(eligible, 2, async (w) => {
       try {
-        const focus = String(w.lyrics_preview || "").replace(/^\[seed\]\s*/, "").trim();
+        // CSSOS_WAVE_2532 20261215 — [seed] 不在开头(写入端先包了一行小节标题),
+        // 所以原来那条剥 [seed] 前缀的正则一个字都剥不掉, 整块标题行会混进焦点描述里。
+        const focus = String(w.lyrics_preview || "")
+          .replace(/^\s*\[[^\]\n]*\]\s*/, "")      // 去掉首行 "[Scene N — 标题]"
+          .replace(/^\[seed\]\s*/, "").trim();
         const civ = String(w.civilization || "");
-        const probe = focus + " " + String(w.title || "");
-        const lang = /[一-鿿]/.test(probe) ? "zh" : /[぀-ヿ]/.test(probe) ? "ja" : "en";
+        /* CSSOS_WAVE_2532 — 【语言不许猜, 作品行里就写着】。
+         *
+         * 原来这里只猜不读, 而且猜的顺序是【汉字优先】(先测汉字区, 再测假名区),
+         * 日文正文里满是汉字(「徳川家康——奪い急ぐ乱世に、待つことを選ぶ」),
+         * 于是【任何日文都会被判成中文】—— 汉字是中日共用的, 假名才是日文独有的,
+         * 判据必须先看假名。实测 20261216: 一部 language='ja' 的歌剧, 后台补的 14 场
+         * 全部写成了中文(假名占比 4.6~9.3%, 只剩每节末尾的仪式行是日语), 而同一部里
+         * create_work 同步出的 6 场是真日文(28~43%)。分界线精确落在两条代码路径上。
+         *
+         * 这同时是【文明智能联动】在后台这条路上的破口: 作品的 language 字段是
+         * 文明联动算出来并落库的结论, 后台却把它丢掉重猜。先读, 读不到才猜。 */
+        /* CSSOS_WAVE_2533 20261216 — 【闸一 · 源头不许猜】。Jing:「改源头, 不要再这样猜着。」
+         * W2532 只把猜法改准了(假名优先), 猜本身还在。现在彻底去掉: 作品的 language 是真源,
+         * 空了就由 civilization 经文明智能联动推, 再空就【停下报警, 不生成】——
+         * 替用户发明一种语言, 比不生成糟得多: 它会一路畅通地唱完并付钱。 */
+        const lang = declaredWorkLanguage(w.language, civ);
+        if (!lang) {
+          console.warn("[seed-lyrics][W2533] %s 既没有 language 也推不出文明语言 → 不生成(不猜)", w.title);
+          return;
+        }
         const sys = buildJingdianSystemPrompt(lang, "single", "", civ);
         const user = buildJingdianUserPrompt(lang, String(w.style || ""), focus || String(w.title || ""), "single", "", civ);
         const r = await callLlm({
@@ -3552,6 +3580,15 @@ async function backfillSeedLyrics(): Promise<number> {
         });
         const text = (r && r.ok && r.content) ? r.content.trim() : "";
         if (text && text.length > 400) {
+          /* CSSOS_WAVE_2533 — 【闸二 · 写错语言的歌词不许入库】。
+           * 这一关的成本是零(纯本地占比统计), 而漏过去的代价是整场唱错语言、付完钱、
+           * 两周后由 Jing 逐首人肉发现。写不进库 → 这一叶还是 [seed] → 下一轮自然重试,
+           * 不需要另造重试机制。连错多轮会在日志里连续告警, 那是该有人看的信号。 */
+          const _bad = lyricsScriptMismatch(text, lang);
+          if (_bad) {
+            console.warn("[seed-lyrics][W2533] 拒绝入库 · %s · 要 %s · %s", w.title, lang, _bad);
+            return;
+          }
           await withClient((c) => c.query(
             `UPDATE user_works SET lyrics_preview = $2, updated_at = now() WHERE id = $1::uuid`,
             [w.id, text],
@@ -3587,9 +3624,12 @@ app.get("/api/works/:id/generation-progress", async (req, res) => {
       // 下 take1(role≠take2)先于 take2, 保证播放顺序 part1·take1 → part1·take2 → part2…
       // CSSOS_WAVE_1453 — 带出 gen_failed(引擎对永久失败的部打的终态标), 让 pending 不再永真。
       `SELECT w.id::text, w.title, w.sequence_index, w.structure_role,
-              (w.lyrics_preview LIKE '[seed]%') AS is_seed,
+              (w.lyrics_preview LIKE '%[seed]%') AS is_seed,   /* W2532 — 同上, [seed] 在第二行 */
               w.preview_audio_url, w.preview_video_url, w.cover_image,
-              COALESCE((SELECT (a.meta->>'failed')::boolean FROM work_assets a
+              /* W2533 — 被语言闸拦下的叶子也算"不 pending": 它不会自己好转(要先改词),
+               * 留在 pending 里会让影院永远卡在"下一部创作中…"(这正是 gen_failed 当年要修的病)。 */
+              COALESCE((SELECT ((a.meta->>'failed')::boolean OR (a.meta->>'lang_blocked') IS NOT NULL)
+                          FROM work_assets a
                           WHERE a.work_id = w.id AND a.asset_type = 'gen_lock' LIMIT 1), false) AS gen_failed
          FROM user_works w
         WHERE (w.root_work_id = $1::uuid OR w.id = $1::uuid)
@@ -6794,6 +6834,87 @@ function civToLanguageServer(civilization: string): string {
   return "";
 }
 
+/* CSSOS_WAVE_2533 20261216 — 【歌词语言闸】。Jing:「改源头, 不要再这样猜着, 一定要明确生成的是
+ * 什么语言的歌词。为什么不拦截?日文歌剧, 为什么要生成中文歌词?这个关口在哪里?必须修好源头,
+ * 不能每次都浪费十几美元"试一下"。」
+ *
+ * 事故: 一部 language='ja' 的 20 场歌剧, 后台补词的 14 场【全部写成了中文】, 而且一路畅通地
+ * 送进 Suno 唱完、付完钱, 没有任何一处拦下来。Suno 没有错 —— 我们递过去的就是中文。
+ *
+ * 为什么【占比】是唯一可靠的判据, 而不是"检测语言":
+ *   日文正文里满是汉字, 中文里一个假名都不会有。所以分界线不在"有没有汉字"(中日共用),
+ *   而在【假名的占比】。靠 LLM 去"判断语言"反而不稳, 而且每判一次都要花钱。
+ *
+ * 【ja 的 22% 是实测标定的, 不是拍的】—— 事故那部 20 场, 两组各自的假名占比:
+ *     被误写成中文的 14 条: 8.8 10.2 10.3 10.4 10.8 10.8 10.9 11.1 11.2 11.3 11.5 11.8 13.3 15.6
+ *     修好后的日文 20 条  : 49.4 50.1 50.8 51.6 … 59.5 60.1 65.3
+ *   中间是 33.8 个百分点的空隙。22% 离上面那组最高值还有 6 个点, 离下面那组最低值有 27 个点。
+ *   我第一版写 12%, 在真数据上【漏放了 2 条】(13.3% 和 15.6%)—— 先在已知答案上跑一遍
+ *   才发现的。阈值不许凭感觉写, 必须拿两组真数据量出空隙再放中间。
+ *
+ * 【只有 ja 有实测数据, 其余语言的阈值是推测的】—— 这是本判据自己的漏, 写在这里而不是
+ * 藏着: 误拦的代价(内容生成不出来)比漏放更直接伤用户, 所以没数据的语言一律取保守(宽松)值,
+ * 等哪一种语言真出了事故、手里有了两组数据, 再照 ja 这个办法把它收紧。
+ *
+ * 为什么要先剥方括号: 结构标签 [Verse 1] / [Title: …] / [Scene 2 — …] 恒为英文或标题,
+ * 会把正文的占比稀释下去 —— 不剥就会把真日文判成不合格。
+ *
+ * 正文太短(<120 字)【不判】: 宁可放过, 不可误杀。真正的半成品由 [seed] 那条判据拦。 */
+function lyricsScriptMismatch(lyrics: string, lang: string): string | null {
+  const want = String(lang || "").trim().toLowerCase().split(/[-_]/)[0] || "";
+  if (!want) return null;
+  const body = String(lyrics || "").replace(/\[[^\]]*\]/g, " ");
+  const chars = body.replace(/[\s\p{P}\p{S}\d]/gu, "");
+  const n = chars.length;
+  if (n < 120) return null;
+  const frac = (re: RegExp) => ((chars.match(re) || []).length / n);
+  const kana   = frac(/[぀-ゟ゠-ヿ]/g);
+  const hangul = frac(/[가-힯]/g);
+  const han    = frac(/[一-鿿]/g);
+  const latin  = frac(/[A-Za-zÀ-ɏ]/g);
+  const cyr    = frac(/[Ѐ-ӿ]/g);
+  const arab   = frac(/[؀-ۿ]/g);
+  const deva   = frac(/[ऀ-ॿ]/g);
+  const thai   = frac(/[฀-๿]/g);
+  const greek  = frac(/[Ͱ-Ͽ]/g);
+  const hebr   = frac(/[֐-׿]/g);
+  const pct = (x: number) => (x * 100).toFixed(1) + "%";
+  switch (want) {
+    case "ja":
+      return kana >= 0.22 ? null
+        : `声明日文, 但假名只占 ${pct(kana)}(需 ≥22%), 汉字 ${pct(han)} —— 多半写成了中文`;
+    case "ko":
+      return hangul >= 0.15 ? null : `声明韩文, 但谚文只占 ${pct(hangul)}(需 ≥15%)`;
+    case "zh":
+      return (han >= 0.30 && kana < 0.03) ? null
+        : `声明中文, 但汉字 ${pct(han)}(需 ≥30%)、假名 ${pct(kana)}(需 <3%)`;
+    case "ru": case "uk": case "bg": case "sr": case "mk": case "mn":
+      return cyr >= 0.40 ? null : `声明 ${want}, 但西里尔字母只占 ${pct(cyr)}`;
+    case "ar": case "fa": case "ur":
+      return arab >= 0.30 ? null : `声明 ${want}, 但阿拉伯字母只占 ${pct(arab)}`;
+    case "hi": case "mr": case "ne": case "sa":
+      return deva >= 0.30 ? null : `声明 ${want}, 但天城文只占 ${pct(deva)}`;
+    case "th": return thai >= 0.30 ? null : `声明泰文, 但泰文字母只占 ${pct(thai)}`;
+    case "el": return greek >= 0.30 ? null : `声明希腊文, 但希腊字母只占 ${pct(greek)}`;
+    case "he": case "yi": return hebr >= 0.30 ? null : `声明 ${want}, 但希伯来字母只占 ${pct(hebr)}`;
+    default:
+      /* 拉丁字母语族(en/fr/de/es/it/pt/vi/tr/id/tl/ms…): 只拦【整篇写成了 CJK】这种硬错,
+       * 不去辨别具体是哪一种拉丁语 —— 那需要词典, 判错的代价比放过大。 */
+      return (latin >= 0.50 || (han + kana + hangul) < 0.10) ? null
+        : `声明 ${want}(拉丁字母书写), 但拉丁字母只占 ${pct(latin)}, CJK 占 ${pct(han + kana + hangul)}`;
+  }
+}
+
+/* CSSOS_WAVE_2533 — 一个作品【该用什么语言】的唯一答案, 不猜。
+ * 顺序就是宪法「文明智能联动」的顺序: 作品自己声明的 language 最大, 其次由 civilization 推,
+ * 两者都没有就【返回空】—— 调用方必须停下并报警, 不许回退到"看看正文像哪种语言"。
+ * 原来那段猜法(先测汉字再测假名)正是事故的源头: 日文必含汉字 → 任何日文恒判中文。 */
+function declaredWorkLanguage(language: string | null, civilization: string | null): string {
+  const declared = String(language || "").trim().toLowerCase().split(/[-_]/)[0] || "";
+  if (declared && declared !== "auto" && declared !== "orig") return declared;
+  return civToLanguageServer(String(civilization || "")) || "";
+}
+
 /* CSSOS_WAVE_1805 (Jing) — 语言【名字】, 不是 BCP47 裸代码。
  * 实测(13 位 × 2 轮)只给 `BCP47 "el"` 时, 潘多拉两轮都说英语, 耶洗别/麦瑟琳娜/布伦希尔德整段说中文 ——
  * 26 次里语言正确的只有 5 次。裸代码对模型的约束力太弱, 写成 "Greek" 才咬得住。
@@ -9755,7 +9876,17 @@ function parsePastedMultiPart(
 // VERBATIM — no LLM in the loop to "improve" them. 手写词绝不让 AI 改。
 app.post("/api/works/create-multipart", express.json({ limit: "1mb" }), async (req, res) => {
   noStore(res);
-  const userId = (req.session as any)?.user_id;
+  /* CSSOS_WAVE_2532 20261215 — admin token 可替代会话, 【逐字照 /api/agent/chat 的既有惯例】
+   * (那条自己写着「照既有惯例, 不另造」, 它的先例又是 /api/works/:id/voice-tracks)。
+   * 为什么需要: 运维侧要把一部已有的三部曲扩成 5 幕 20 场, 而这条端点是唯一能把
+   * outer_count / inner_count【说死】的入口 —— 走 AI 助理就得赌 LLM 肯不肯把数字传下来。
+   * 身份落到 SYSTEM_ADMIN_USER_ID, 与平台「新作品默认归属」一致, 不会多出来历不明的作者。
+   * 不是提权: CSSOS_ADMIN_TOKEN 本来就是全权凭据, 持有它的人本来就能调所有花钱的路。 */
+  const _mpAdminExpected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+  const _mpIsAdminToken = !!_mpAdminExpected
+    && String(req.headers["x-admin-token"] || "").trim() === _mpAdminExpected;
+  const _mpSystemAdminUserId = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+  const userId = (req.session as any)?.user_id || (_mpIsAdminToken ? _mpSystemAdminUserId : null);
   if (!userId) return res.status(401).json({ ok: false, error: "sign_in_required" });
   const b: any = req.body || {};
   // CSSOS_WAVE_992 — accept ONE pasted blob and auto-split it into parts.
@@ -9789,6 +9920,14 @@ app.post("/api/works/create-multipart", express.json({ limit: "1mb" }), async (r
         language: b.language,
         theme: b.theme,
         work_type: derivedWorkType,
+        /* CSSOS_WAVE_2532 20261215 — 透传【用户说死的幕数 / 每幕场数】。
+         * 这个端点自称是 create_work 引擎的 direct entry, 但 W2327 加进引擎的
+         * outer_count / inner_count 一直没开给它 —— 于是从这里进来的歌剧只能
+         * 拿到 LLM 自己规划的幕数场数, 用户说的「5 幕每幕 4 场」在门口就丢了。
+         * W2327 的原话: 丢掉一次 = 21 场 = 整部做不出来。别名一并认, 与引擎同款。 */
+        outer_count: b.outer_count, inner_count: b.inner_count,
+        acts: b.acts, scenes_per_act: b.scenes_per_act,
+        seasons: b.seasons, chapters: b.chapters, episodes: b.episodes,
         required_hooks: b.required_hooks,
         lyrics: b.lyrics,               // single BYO (verbatim)
         parts_lyrics: derivedParts,     // multi BYO, in order (verbatim)
@@ -11633,11 +11772,40 @@ async function runAgentTool(
               max_tokens: 6000, // CSSOS_WAVE_633 — 列上百幕(幕标题+每幕场数, 紧凑)留足空间
               temperature: 0.6,
             });
-            const mm = (pr && pr.ok ? String(pr.content || "") : "").match(/\[[\s\S]*\]/);
+            const _planRaw = (pr && pr.ok ? String(pr.content || "") : "");
+            const mm = _planRaw.match(/\[[\s\S]*\]/);
             if (mm) outerPlan = JSON.parse(mm[0]);
-          } catch (_planErr) { /* best-effort */ }
+            if (!mm || !Array.isArray(outerPlan) || !outerPlan.length) {
+              /* CSSOS_WAVE_2532 — 规划这步【失败是静默的】, 所以必须留痕: 不打印就只能看到
+               * 「要了 5 幕 20 场, 回来 1 首单曲」而查不出是哪一步丢的。 */
+              console.warn("[create_work][W2532] 规划未解析出结构 (ok=%s len=%d): %s",
+                String(!!(pr && pr.ok)), _planRaw.length, _planRaw.slice(0, 200).replace(/\s+/g, " "));
+            }
+          } catch (_planErr) {
+            console.warn("[create_work][W2532] 规划抛错: %s", (_planErr as Error)?.message);
+          }
           if (wt === "triptych" && (!Array.isArray(outerPlan) || outerPlan.length < 3)) {
             outerPlan = Array.from({ length: 3 }, (_v, i) => ({ title: String(i + 1), focus: theme || title }));
+          }
+          /* CSSOS_WAVE_2532 20261215 — 【用户说死了数, 规划失败也必须按那个数建】。
+           *
+           * W2327 立的规矩是「用户说死的结构不看 LLM 给了几个」, 但它的确定性归一只在
+           * outerPlan 【非空】时才跑 —— 规划 LLM 超时 / 没吐出 JSON 时 outerPlan 是空数组,
+           * 于是整棵树被跳过, 一部 5 幕 20 场的歌剧【静默退化成一首单曲】, 而且不报错。
+           * 实测 20261216: 要了 Act=5 Scene=4, 日志打了「用户说死的结构」, 回来 count=1。
+           *
+           * triptych 早就有这个兜底(上面三行), opera / series / film 一直没有 —— 它们恰恰是
+           * 幕场最多、最经不起"重来一次"的类型。这里补齐: 用户说死了 outer, 就本地合成骨架,
+           * 标题留给下游 backfill 细化(与分段规划里"按 sceneCount 本地展开"同一套做法)。
+           * 用户【没】说死时不兜底 —— 那种情况 LLM 规划失败就该退回单曲, 不替用户发明结构。 */
+          if (_reqOuter && (!Array.isArray(outerPlan) || !outerPlan.length)) {
+            outerPlan = Array.from({ length: _reqOuter }, (_v, i) => ({
+              title: roman(i),
+              focus: theme || title,
+              ...(nested && _reqInner ? { sceneCount: _reqInner } : {}),
+            }));
+            console.warn("[create_work][W2532] 规划落空, 按用户说死的数本地建骨架: %d %s × %s %s",
+              _reqOuter, _hw.outer, _reqInner || "auto", _hw.inner || "-");
           }
           /* CSSOS_WAVE_2327 — 【确定性归一】: 用户说死了数, 就按那个数裁/补, 不看 LLM 给了几个。
            * 规则只有一份, 在顶层的 cssosNormalizeStructurePlan() 里(那样回归能真跑它)。 */
@@ -29568,10 +29736,11 @@ async function enqueueMultipartPartsGeneration(rootId: string, _userId: string):
     const partsR = await pool.query<{
       id: string; title: string; style: string | null; work_type: string | null; structure_role: string | null;
       lyrics_preview: string | null; preview_audio_url: string | null; preview_video_url: string | null;
+      language: string | null; civilization: string | null;   /* W2533 — 点火前的语言闸要用 */
       gen_lock: { started_at?: number; attempts?: number; failed?: boolean } | null;
     }>(
       `SELECT w.id::text, w.title, w.style, w.work_type, w.structure_role, w.lyrics_preview,
-              w.preview_audio_url, w.preview_video_url,
+              w.preview_audio_url, w.preview_video_url, w.language, w.civilization,
               (SELECT meta FROM work_assets a WHERE a.work_id = w.id AND a.asset_type = 'gen_lock' LIMIT 1) AS gen_lock
          FROM user_works w
         WHERE (w.root_work_id = $1::uuid OR w.id = $1::uuid)
@@ -29606,7 +29775,25 @@ async function enqueueMultipartPartsGeneration(rootId: string, _userId: string):
         && ["episode", "scene", "chapter"].includes(_role);
       if (_isNarrativeVideo ? part.preview_video_url : part.preview_audio_url) continue; // 幂等: 已生成
       const lyr = String(part.lyrics_preview || "");
-      if (lyr.startsWith("[seed]")) continue; // 歌词未补全, 等下一轮(W612 先补词)
+      /* CSSOS_WAVE_2532 — 这一条【判错了就要花钱】: [seed] 在第二行, startsWith 恒为 false,
+       * 于是只有 129 字梗概的叶子会被当成"歌词已就绪"直接喂给 Suno。改成 includes。 */
+      if (lyr.includes("[seed]")) continue; // 歌词未补全, 等下一轮(W612 先补词)
+      /* CSSOS_WAVE_2533 20261216 — 【闸三 · 守钱的那一道】。Jing:「为什么不拦截?日文歌剧,
+       * 为什么要生成中文歌词?这个关口在哪里?不能每次都浪费十几美元"试一下"。」
+       *
+       * 这是【钱真正烧掉的那一行】的前一行 —— 下面就是认领 + 调 Suno。前两道闸管"别写错",
+       * 这一道管"写错了也别付钱"。两者缺一不可: 歌词可能由别的路径写进来(转译、人工改、
+       * 旧数据), 只守生成端是守不住的。判据纯本地, 零成本, 零网络。
+       *
+       * 不设 failed, 因为语言不符【是可修复的】: 词改对了下一轮自然就放行。但要写
+       * lang_blocked 让它在进度里算作"不 pending", 否则影院会永远卡在"下一部创作中…"。 */
+      const _langWant = declaredWorkLanguage(part.language, part.civilization);
+      const _langBad = _langWant ? lyricsScriptMismatch(lyr, _langWant) : null;
+      if (_langBad) {
+        await writeGenLock(part.id, { ...(part.gen_lock || {}), lang_blocked: _langBad });
+        console.warn("[multipart-gen][W2533] 不点火(省钱) · %s · %s", part.title, _langBad);
+        continue;
+      }
       // H3/H4: 读持久认领状态。
       const lock = part.gen_lock || {};
       if (lock.failed) continue; // 终态: 判定失败, 不再重试(progress 也不算它 pending → 不卡死)
@@ -57589,7 +57776,20 @@ app.get("/api/works/market", async (req, res) => {
            --   以后换默认曲目【只改置顶时间, 不动代码】。
            (CASE WHEN w.admin_pinned_at IS NOT NULL THEN 0 ELSE 1 END) ASC,
            w.admin_pinned_at DESC NULLS LAST,
-           (CASE WHEN w.is_real_video_mv THEN 0 ELSE 1 END) ASC,
+           /* CSSOS_WAVE_2534 20261216 — 【新作品新鲜期】。Jing 今天先说「除《白鹤报恩》外全部取消
+            * 置顶, 其他按新到旧」, 清掉那 10 个置顶之后才发现: W1970 的真视频优先【立刻接管了前 10】,
+            * 库里十几部真视频把刚生成的两部五幕歌剧压到 #15 之后 —— 等于"按新到旧"没有生效。
+            * 两条都是 Jing 定的, 他拍板的解法是【让新作品与真视频并列同档】, 档内仍按后面那几条
+            * (活媒体 → created_at DESC)排, 所以最新的自然冒到最前。
+            *
+            * W1970 没有作废: 30 天之外, 真视频照旧压过非真视频, 一个字没改。改的只是
+            * 【新作品在头 30 天里不被真视频压住】—— 它和 W601 给新作的 3 天媒体宽限是同一个思路,
+            * 只是那条宽限装在"活媒体"那一档, 对这一档不起作用(这正是这次没生效的原因)。
+            *
+            * 为什么是 30 天而不是 3 天: W601 的 3 天是等"媒体渲染出来"的工期; 这里要的是
+            * 【让新作有一段时间被人看见】, 按我们的产出节奏一个月一部大作, 30 天刚好一轮。 */
+           (CASE WHEN w.is_real_video_mv
+                   OR w.created_at > now() - interval '30 days' THEN 0 ELSE 1 END) ASC,
            -- CSSOS_WAVE_1287 — Jing「唐伯虎三部曲等新作不进 For You」根因: 这些作品媒体存在
            --   w.preview_audio_url / preview_video_url 列上(非 work_assets 表), 旧 CASE 只查 fm/a1/a2
            --   资产 → 误判'死媒体'降到底档 → 超 3 天宽限被埋出 feed 限额。音频本可播(serializer 兜底
@@ -70489,7 +70689,7 @@ async function start() {
                    WHERE p.root_work_id = root.id
                      AND p.structure_role IN ('part','scene','episode', 'theme_song', 'interlude', 'ending_song')
                      AND p.preview_audio_url IS NULL
-                     AND p.lyrics_preview NOT LIKE '[seed]%')`,
+                     AND p.lyrics_preview NOT LIKE '%[seed]%')`,   /* W2532 — 同上 */
           );
           const roots = r.rows || [];
           if (roots.length) {
@@ -72595,6 +72795,108 @@ app.post("/api/admin/engine-health/probe", async (req, res) => {
       code: "ENGINE_HEALTH_PROBE_FAILED",
       message: String((err as Error)?.message || err),
     });
+  }
+});
+
+/* CSSOS_WAVE_2535 20261216 — 【只换坏的那一张幻灯帧】。
+ *
+ * Jing:「Act5 Scene4 有两张封面图, 逻辑不对, 犯了尝试错误, 三只手, 单只手(另一只手里是
+ * 空袖子, 本应该有手的)…请再检查一下整部歌剧的所有封面图, 还有没有这种常识错误?重出这些封面图。」
+ *
+ * 【为什么不能用已有的 generateCoverPoolForWork】: 它是【整池连坐】的 —— 池子里 N 张,
+ * 只要一张要换, 另外 N-1 张干净的全部跟着退役重画。W2436 自己的注释就写着
+ * 「W2391d 正是因为这一行不敢调这个端点」。实测这部歌剧 269 张帧里只有 ~8 张有问题(3%),
+ * 用整池端点等于为了 3% 重画 100%, 既烧钱又可能把本来好的画坏。
+ *
+ * 【复用而不是另造】: 提示词一字不差走 deriveVisualBrief → basePrompt → framing 这条
+ * 原链(平台已有的风格绝不另造), 只在末尾追加调用方给的 extra_direction。
+ * 落盘、命名、退役写法也全部照平台既有的来。
+ *
+ * 【extra_direction 为什么由调用方传, 不写死在这里】: 「把手拢进袖子里」只对和服/汉服这类
+ * 宽袖题材成立, 写死进常量就会污染所有文明的画面 —— 这正是「不要推广 Jing 的具体要求」。
+ *
+ * 【旧帧只退役不删】: 照 W2390 / W2391b / W2436 已经用过三次的写法, 只改 asset_type,
+ * url 与字节原样不动, meta 里留 restore_sql 一条就能恢复。 */
+app.post("/api/admin/slides/reframe", express.json({ limit: "8kb" }), async (req, res) => {
+  noStore(res);
+  const adminExpected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+  const byToken = !!adminExpected && String(req.headers["x-admin-token"] || "").trim() === adminExpected;
+  if (!byToken) {
+    const user = await getSessionUser(req).catch(() => null);
+    if (!user || roleForEmail(user.email) !== "admin") {
+      return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    }
+  }
+  const b = (req.body || {}) as Record<string, unknown>;
+  const workId = String(b.work_id || "").trim();
+  const oldUrl = String(b.url || "").trim();
+  const extra = String(b.extra_direction || "").trim().slice(0, 600);
+  const dryRun = !!b.dry_run;
+  if (!/^[0-9a-f-]{36}$/i.test(workId)) return res.status(400).json({ ok: false, code: "INVALID_WORK_ID" });
+  if (!oldUrl) return res.status(400).json({ ok: false, code: "URL_REQUIRED" });
+  try {
+    const found = await withClient((c) => c.query<{
+      id: string; meta: { seed?: string; pool_index?: number; orientation?: string } | null;
+      title: string | null; style: string | null; civilization: string | null; lyrics_preview: string | null;
+    }>(
+      `SELECT wa.id::text, wa.meta, w.title, w.style, w.civilization, w.lyrics_preview
+         FROM work_assets wa JOIN user_works w ON w.id = wa.work_id
+        WHERE wa.work_id = $1::uuid AND wa.url = $2 AND wa.asset_type = 'slideshow_frame'
+        LIMIT 1`, [workId, oldUrl]));
+    const row = found.rows[0];
+    if (!row) return res.status(404).json({ ok: false, code: "FRAME_NOT_FOUND" });
+
+    // 提示词: 与 enqueueSlideshowPoolGeneration 同一条链, 一字不差 —— 只多追加 extra。
+    const sceneLines = String(row.lyrics_preview || "")
+      .split("\n").map((l) => l.trim())
+      .filter((l) => l && !/^[[【]/.test(l) && !l.startsWith("[seed]"))
+      .slice(0, 6).join(" / ").slice(0, 260);
+    const visualBrief = await deriveVisualBrief(row.title, row.style, row.civilization, sceneLines);
+    const seed = String(row.meta?.seed || "");
+    const prompt = [
+      visualBrief || "Cinematic scene",
+      NATURAL_FACE_POSITIVE,
+      CLEAN_FRAME_POSITIVE,
+      extra,                      // ← 构图回避(例如「双手拢在宽袖里, 袖口合拢」)
+      seed,
+      CINEMA_LANDSCAPE.framing,
+    ].filter(Boolean).join(", ");
+    if (dryRun) return res.json({ ok: true, dry_run: true, prompt, asset_id: row.id });
+
+    const img = await callImageGen({
+      prompt, size: CINEMA_LANDSCAPE.size,
+      prefer: ["nanobanana", "fal", "huggingface", "pollinations", "deepinfra", "replicate"],
+    });
+    if (!img.ok) return res.status(502).json({ ok: false, code: "IMAGE_GEN_FAILED", detail: String(img.error || "") });
+    const newUrl = img.image_url
+      ? await persistRemoteImageToStable(img.image_url)
+      : (img.image_b64 ? persistBase64Cover(img.image_b64, "system") : "");
+    if (!newUrl) return res.status(502).json({ ok: false, code: "PERSIST_FAILED" });
+
+    await withClient(async (c) => {
+      await c.query(
+        `UPDATE work_assets
+            SET asset_type = 'retired_slideshow_frame_w2535_' || substr(md5(id::text), 1, 10),
+                meta = COALESCE(meta,'{}'::jsonb) || jsonb_build_object(
+                  'retired_at', now()::text,
+                  'retired_from', 'slideshow_frame',
+                  'retired_w2535', true,
+                  'retired_reason', 'anatomy error found by the W2533 frame check; replaced one frame only',
+                  'replaced_by', $2::text,
+                  'restore_sql', 'UPDATE work_assets SET asset_type=''slideshow_frame'' WHERE id=''' || id::text || ''';')
+          WHERE id = $1::uuid`, [row.id, newUrl]);
+      await c.query(
+        `INSERT INTO work_assets (work_id, asset_type, url, meta)
+           VALUES ($1::uuid, 'slideshow_frame', $2, $3::jsonb) ON CONFLICT DO NOTHING`,
+        [workId, newUrl, JSON.stringify({
+          pool_index: row.meta?.pool_index ?? null, seed, auto: true,
+          provider: img.provider || "unknown", model: img.model || "unknown",
+          orientation: "landscape", reframed_w2535: true, replaces: oldUrl,
+        })]);
+    });
+    return res.json({ ok: true, work_id: workId, old_url: oldUrl, new_url: newUrl, model: img.model || "" });
+  } catch (err) {
+    return res.status(500).json({ ok: false, code: "REFRAME_FAILED", message: String((err as Error)?.message || err) });
   }
 });
 

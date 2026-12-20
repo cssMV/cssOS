@@ -55468,7 +55468,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
   try {
     // W2472 — 成本闸(照 /say 的 W1587 写法): 每 IP 每小时 ASK_CAP_PER_HOUR 次, 超出 → 429。
     // 开场白(messages 为空)不走额度、匿名计数又存在 session 里, 不带 cookie 就能无限调 LLM —— 这道闸兜住两条路。
-    const rk = String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const rk = rateLimitClientIp(req);
     const nowMs = Date.now();
     const rec = _askRate.get(rk);
     if (!rec || nowMs - rec.t > 3600000) _askRate.set(rk, { n: 1, t: nowMs });
@@ -55840,6 +55840,15 @@ const SAY_CAP_PER_HOUR = 40;
 // W2472 — /ask 的同款成本闸(每 IP 每小时上限)。
 const _askRate = new Map<string, { n: number; t: number }>();
 const ASK_CAP_PER_HOUR = 40;
+/* W2473 — 限流用的客户端 IP: 取 X-Forwarded-For 的【最后一段】, 不是第一段。
+ * nginx 是边缘(DNS 直指 api-vm, 前面没有 Cloudflare), 用 $proxy_add_x_forwarded_for
+ * 把真实对端 IP【追加】在客户端自带的头后面 —— 第一段是客户端随便写的,
+ * 脚本每次换一个假值就能无限绕过限流; 最后一段才是 nginx 亲眼看到的 $remote_addr。
+ * 将来若在 nginx 前面加 CDN, 最后一段会变成 CDN 节点 IP, 这里要跟着改。 */
+function rateLimitClientIp(req: any): string {
+  const parts = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return parts[parts.length - 1] || String(req.socket?.remoteAddress || req.ip || "anon");
+}
 const ANON_VOICE_TASTE = 1;   // W1634 — 匿名访客每演员每会话免费语音尝鲜句数(之后提示登录)
 const ANON_ASK_TASTE = 3;     // W1804 — 匿名访客每演员每会话免费【问】句数(开场白之外; 1→3, 见 /ask)
 
@@ -55938,7 +55947,7 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
     // 继续查 ELEVENLABS_API_KEY 会在那把 key 被清掉后, 把一个能用的功能 503 掉。
     if (!(process.env.KIE_API_KEY || "").trim()) return res.status(503).json({ ok: false, code: "TTS_UNAVAILABLE" });
     // 成本闸: 每 IP 每小时 SAY_CAP_PER_HOUR 次, 超出 → 429(前端转手动 + 提示)。
-    const rk = String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const rk = rateLimitClientIp(req);   // W2473 — 原取第一段, 客户端可伪造
     const nowMs = Date.now();
     const rec = _sayRate.get(rk);
     if (!rec || nowMs - rec.t > 3600000) _sayRate.set(rk, { n: 1, t: nowMs });

@@ -19,6 +19,8 @@ export type OpsMetrics = {
   web_vitals: Array<{ metric: string; p75: number; samples: number }>;
   storage: { db_row_estimate: number; artifact_dir_bytes: number | null };
   health_probes: Array<{ probe_kind: string; total: number; ok: number; pass_rate: number }>;
+  // W2486 — 最新官方样片的日期与天数(单列一行; 不再算进 db_query 探针)
+  official_sample: { newest_at: string | null; age_days: number | null };
 };
 
 function esc(s: string): string {
@@ -220,11 +222,30 @@ async function loadHealthProbes(): Promise<OpsMetrics["health_probes"]> {
   );
 }
 
+async function loadOfficialSample(): Promise<OpsMetrics["official_sample"]> {
+  return safe(
+    withClient(async (c) => {
+      const r = await c.query<{ newest_at: string | null; age_days: number | null }>(
+        `SELECT to_char(max(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS newest_at,
+                FLOOR(EXTRACT(EPOCH FROM (now() - max(created_at))) / 86400)::int AS age_days
+           FROM person_mvs
+          WHERE is_official_sample = true`,
+      );
+      const row = r.rows[0];
+      return {
+        newest_at: row?.newest_at ?? null,
+        age_days: row?.age_days == null ? null : Number(row.age_days),
+      };
+    }),
+    { newest_at: null, age_days: null },
+  );
+}
+
 export async function gatherOpsMetrics(): Promise<OpsMetrics> {
-  const [dau, signups, mvs, topErrors, eu, eb, wv, st, hp] = await Promise.all([
+  const [dau, signups, mvs, topErrors, eu, eb, wv, st, hp, os] = await Promise.all([
     loadDau(), loadNewSignups(), loadNewMvs(), loadTopErrors(),
     loadEngineUsage(), loadEngineBalances(), loadWebVitals(),
-    loadStorage(), loadHealthProbes(),
+    loadStorage(), loadHealthProbes(), loadOfficialSample(),
   ]);
   return {
     generated_at: new Date().toISOString(),
@@ -238,6 +259,7 @@ export async function gatherOpsMetrics(): Promise<OpsMetrics> {
     web_vitals: wv,
     storage: st,
     health_probes: hp,
+    official_sample: os,
   };
 }
 
@@ -292,6 +314,12 @@ export function renderOpsReport(m: OpsMetrics): { subject: string; html: string;
             <td align="right" style="padding:6px 8px;border-bottom:1px solid #eee;${p.pass_rate < 0.95 ? "color:#c00;font-weight:600;" : ""}">${(p.pass_rate * 100).toFixed(1)}%</td></tr>`,
       ).join("")
     : `<tr><td colspan="3" style="padding:8px;color:#888;">No probes</td></tr>`;
+
+  const os = m.official_sample;
+  const osText = os.newest_at
+    ? `${os.newest_at} (${os.age_days} day${os.age_days === 1 ? "" : "s"} old)`
+    : "none found";
+  const osStale = !os.newest_at || (os.age_days ?? 0) >= 2;
 
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>${esc(subject)}</title>
@@ -353,6 +381,7 @@ export function renderOpsReport(m: OpsMetrics): { subject: string; html: string;
       <thead><tr><th align="left" style="padding:6px 8px;color:#666;">Kind</th><th align="right" style="padding:6px 8px;color:#666;">OK / Total</th><th align="right" style="padding:6px 8px;color:#666;">Pass</th></tr></thead>
       <tbody>${probeHtml}</tbody>
     </table>
+    <div class="muted" style="color:#444;font-size:13px;margin-top:8px;">Newest official sample: <b style="${osStale ? "color:#c00;" : ""}">${esc(osText)}</b></div>
 
     <h3 style="margin:20px 0 6px;font-size:14px;">Storage</h3>
     <div class="muted" style="color:#444;font-size:13px;">DB rows (estimate): <b>${m.storage.db_row_estimate.toLocaleString()}</b> · Artifacts dir: <b>${fmtBytes(m.storage.artifact_dir_bytes)}</b></div>
@@ -378,6 +407,7 @@ export function renderOpsReport(m: OpsMetrics): { subject: string; html: string;
     "",
     "Health probes (24h):",
     ...m.health_probes.map((p) => `  ${p.probe_kind}: ${p.ok}/${p.total}  (${(p.pass_rate * 100).toFixed(1)}%)`),
+    `Newest official sample: ${osText}`,
     "",
     `Storage: db rows ~${m.storage.db_row_estimate}, artifacts ${fmtBytes(m.storage.artifact_dir_bytes)}`,
   ];

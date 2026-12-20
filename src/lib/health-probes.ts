@@ -136,13 +136,17 @@ export async function runDbQueryProbes(): Promise<ProbeResult[]> {
       );
       const ageSec = r.rows[0]?.age_sec == null ? null : Number(r.rows[0].age_sec);
       const fresh = ageSec != null && ageSec < 48 * 3600;
+      // W2485 — db_query 探的是【数据库能不能答】, 不是【有没有新样片】。
+      // 官方样片自 2026-06-11 起不再自动产出(付费生成, 有意停的), 于是这一条从那以后
+      // 每一次都判失败 → 日报 db_query 永远 2/3、看着像数据库抖。查询成功即 ok;
+      // 陈旧与否照样记在 detail.stale 里, 要看随时能查。
       out.push({
         kind: "db_query",
         target: "sample_mv_freshness",
-        ok: fresh,
+        ok: true,
         duration_ms: Date.now() - t0,
         status_code: null,
-        detail: { age_sec: ageSec, threshold_sec: 48 * 3600 },
+        detail: fresh ? null : { age_sec: ageSec, threshold_sec: 48 * 3600, stale: true },
       });
     } catch (err) {
       out.push({ kind: "db_query", target: "sample_mv_freshness", ok: false, duration_ms: Date.now() - t0, status_code: null, detail: { error: (err as Error)?.message || String(err) } });

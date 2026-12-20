@@ -72379,9 +72379,15 @@ async function fetchEngineHealth(): Promise<EngineHealthRow[]> {
 app.get("/api/admin/engine-health", async (req, res) => {
   noStore(res);
   try {
-    const user = await getSessionUser(req).catch(() => null);
-    if (!user || roleForEmail(user.email) !== "admin") {
-      return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    // W2485 — 健康探针(health-probes.ts)带 X-Admin-Token 来查, 这里原来只认会话 →
+    // 探针每次 403, 日报 http_health 永远 3/4。照 voice-tracks 等管理路由的同一写法认令牌。
+    const _engTok = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+    const _engIsTok = !!_engTok && String(req.headers["x-admin-token"] || "").trim() === _engTok;
+    if (!_engIsTok) {
+      const user = await getSessionUser(req).catch(() => null);
+      if (!user || roleForEmail(user.email) !== "admin") {
+        return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+      }
     }
     const rows = await fetchEngineHealth();
     return res.json(okData({ entries: rows, probed_engines: HEALTH_PROBE_ENGINES }));

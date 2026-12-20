@@ -642,6 +642,8 @@
       "#" + ROOT_ID + " .ag-showcase{display:flex;align-items:stretch;height:46px;margin-top:14px;border:1px solid rgba(0,245,160,.35);border-radius:999px;overflow:hidden;background:rgba(0,245,160,.05);}" +
       "#" + ROOT_ID + " .ag-sc-btn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:transparent;color:#d6ffee;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;position:relative;box-sizing:border-box;}" +
       /* 激活(playing)= 凸: 两头圆全 pill 绿填充 */
+      // W2460 — 庄重演员的反派按钮: 变灰 + 禁止手势(只动这一个按钮的颜色, 胶囊几何不变)。
+      "#" + ROOT_ID + " .ag-showcase .ag-sc-btn.ag-sc-solemn{opacity:.38;filter:grayscale(1);cursor:not-allowed}" +
       "#" + ROOT_ID + " .ag-showcase .ag-sc-btn.playing{background:" + GREEN + ";color:" + INK + ";border-radius:999px;z-index:2;box-shadow:0 4px 18px rgba(0,0,0,.28);}" +
       /* 激活【右侧】未激活: 凹在左, 咬合激活右圆头 */
       "#" + ROOT_ID + " .ag-showcase .ag-sc-btn.playing ~ .ag-sc-btn{margin-left:-23px;border-radius:0 999px 999px 0;z-index:1;-webkit-mask:radial-gradient(circle 23px at 0 50%,transparent 22.5px,#000 23px);mask:radial-gradient(circle 23px at 0 50%,transparent 22.5px,#000 23px);}" +
@@ -1824,7 +1826,7 @@
       var ml = a ? esc(a.mother_tongue || "") : "";
       return '<div class="ag-cs-slot" data-slot="' + i + '">' +
         '<div class="ag-cs-role">' + (i === 0
-          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + CAST_ROLE_OPTS.map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
+          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + CAST_ROLE_OPTS.filter(function (o) { return !(a && a.solemn_only && o.r === "antagonist"); }).map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
           : slot.emoji + ' ' + esc(T(slot.en, slot.zh))) + '</div>' +
         '<div class="ag-cs-pick">' + slotThumb(a) +
           '<div class="ag-cs-info"><div class="ag-cs-name">' + (a ? esc(a.name_en || a.name_zh) : esc(T("Recommending…", "推荐中…"))) + '</div>' +
@@ -1873,7 +1875,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (j && j.ok && Array.isArray(j.results)) {
-            j.results.forEach(function (res, k) { pools[need[k].i] = res.candidates || []; });
+            j.results.forEach(function (res, k) { pools[need[k].i] = agSolemnFilter(res.candidates || [], need[k]); });
             if (Array.isArray(j.extras)) extrasPool = j.extras;   // 自愿群演池
             need.forEach(function (n) { autoFillSlot(n.i); });   // 顺序填, 去重
           } else { throw new Error("fallback"); }
@@ -1882,7 +1884,7 @@
         .catch(function () {
           // 回退: 用已加载演员池(排除主角)按顺序填。
           var fb = (state.actors || []).filter(function (a) { return a.actor_id !== seedActor.actor_id; });
-          need.forEach(function (n, k) { pools[n.i] = fb.slice(k * 8, k * 8 + 8); });
+          need.forEach(function (n, k) { pools[n.i] = agSolemnFilter(fb, n).slice(k * 8, k * 8 + 8); });
           need.forEach(function (n) { autoFillSlot(n.i); });   // 顺序填, 去重
           render();
         });
@@ -1931,6 +1933,12 @@
     { en: "Roman", zh: "罗马", v: "古罗马文明", ic: "🦅" }, { en: "Mesopotamian", zh: "美索", v: "美索不达米亚神话", ic: "🏺" },
   ];
   // 导演入口 seed 演员可出演的角色(影响 role/alignment/分层计费)。
+  // W2460 — 反派槽(evil / antagonist)的候选里剔除 solemn_only 演员(仍被信奉的神灵/圣徒/民族英雄不演反派)。
+  //   后端 /api/cast/recommend 与选角接口也要拒绝; 这里是前端那一半, 防止候选里出现、被自动填进反派槽。
+  function agSolemnFilter(list, slot) {
+    if (!slot || !(slot.alignment === "evil" || slot.role === "antagonist")) return list;
+    return (list || []).filter(function (c) { return !(c && c.solemn_only); });
+  }
   var DG_ROLE_OPTS = [{ r: "protagonist", a: "good", en: "Lead", zh: "主角" }, { r: "antagonist", a: "evil", en: "Villain", zh: "反派" }, { r: "supporting", a: "neutral", en: "Support", zh: "配角" }];
   // 文明智能联动: 从标题(用户输入或系统推荐)推断文明 → 联动选角/风格/歌词语言。
   // 命中即回库里原生 civilization 字符串(供 recommend 精确匹配 + 后端 civToLanguageServer)。
@@ -2021,7 +2029,7 @@
       var isSeed = !!(seedActor && i === 0);
       return '<div class="ag-cs-slot" data-slot="' + i + '">' +
         '<div class="ag-cs-role">' + (isSeed
-          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + DG_ROLE_OPTS.map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
+          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + DG_ROLE_OPTS.filter(function (o) { return !(a && a.solemn_only && o.r === "antagonist"); }).map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
           : slot.emoji + ' ' + esc(T(slot.en, slot.zh))) + '</div>' +
         '<div class="ag-cs-pick">' + slotThumb(a) +
           '<div class="ag-cs-info"><div class="ag-cs-name">' + (a ? esc(a.name_en || a.name_zh) : esc(T("Recommending…", "推荐中…"))) + '</div>' +
@@ -2081,12 +2089,12 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (j && j.ok && Array.isArray(j.results)) {
-            j.results.forEach(function (res, k) { if (need[k]) pools[need[k].i] = res.candidates || []; });
+            j.results.forEach(function (res, k) { if (need[k]) pools[need[k].i] = agSolemnFilter(res.candidates || [], need[k]); });
             if (Array.isArray(j.extras)) extrasPool = j.extras;
             autoPick();
           } else { throw new Error("fb"); }
         })
-        .catch(function () { var fb = (state.actors || []).filter(function (a) { return !seedActor || a.actor_id !== seedActor.actor_id; }); need.forEach(function (n, k) { pools[n.i] = fb.slice(k * 8, k * 8 + 8); }); autoPick(); });
+        .catch(function () { var fb = (state.actors || []).filter(function (a) { return !seedActor || a.actor_id !== seedActor.actor_id; }); need.forEach(function (n, k) { pools[n.i] = agSolemnFilter(fb, n).slice(k * 8, k * 8 + 8); }); autoPick(); });
     }
     function action() {
       if (started) return; var proto = picked[0]; if (!proto) return; started = true; stopCd();
@@ -2441,7 +2449,10 @@
           '<div class="ag-showcase">' +
             '<button class="ag-sc-btn" data-seg="intro">▶ ' + esc(T("Intro", "自我介绍")) + '</button>' +
             '<button class="ag-sc-btn" data-seg="hero">😇 ' + esc(T("Hero", "正派")) + '</button>' +
-            '<button class="ag-sc-btn" data-seg="villain">😈 ' + esc(T("Villain", "反派")) + '</button>' +
+            // W2460 — solemn_only(仍被信奉的神灵/圣徒/民族英雄): 反派按钮变灰不可点, 悬停说明原因。
+            (a.solemn_only
+              ? '<button class="ag-sc-btn ag-sc-solemn" data-seg="villain" disabled aria-disabled="true" title="' + esc(T("This figure is for dignified roles only — not available as a villain.", "此人物仅限庄重用途,不演反派。")) + '">😈 ' + esc(T("Villain", "反派")) + '</button>'
+              : '<button class="ag-sc-btn" data-seg="villain">😈 ' + esc(T("Villain", "反派")) + '</button>') +
             '<button class="ag-sc-btn" data-seg="extra">👥 ' + esc(T("Extra", "群演")) + '</button>' +
           '</div>' +
           '<div class="ag-stage" aria-live="polite"></div>' +
@@ -2480,7 +2491,8 @@
           cov0.appendChild(track);   // W1619 — 恢复旧短覆盖胶囊(叠封面左下角)
           // W1619 — 封面左上一行信息(名字 + Legend + 文明 + 价 + 播放数), 取代下方旧 meta 详情。
           var _orig = a.origin_type === "civilization";
-          var _priceTxt = a.is_premium ? (" · 😇 " + cents(a.cast_price_cents) + " · 😈 " + cents(Math.round((a.cast_price_cents || 0) * 1.3))) : (" · " + T("Free", "免费"));
+          // W2460 — 庄重演员不演反派, 不显示 😈 反派价。
+          var _priceTxt = a.is_premium ? (" · 😇 " + cents(a.cast_price_cents) + (a.solemn_only ? "" : " · 😈 " + cents(Math.round((a.cast_price_cents || 0) * 1.3)))) : (" · " + T("Free", "免费"));
           var head = document.createElement("div"); head.className = "ag-cover-head";
           // W1620 — 平时只显"🏛 名字"; 每 10 秒亮出完整信息一次(纯 CSS 动画, 无 JS 定时器 → 零内存/零泄漏)。
           head.innerHTML = (_orig ? "🏛" : "✨") + ' <span class="ag-ch-name">' + esc(a.name_en || a.name_zh || "") + '</span>' +
@@ -3824,7 +3836,9 @@
     var scF2f = scroll.querySelector(".ag-sc-f2f");   // #1 — 内容框下方的 Face on Face 入口
     if (scF2f) scF2f.addEventListener("click", function (ev) { ev.stopPropagation(); openFaceToFace(actorId, a); });
     var segBtns = scroll.querySelectorAll(".ag-sc-btn[data-seg]");
-    function busy(on) { segBtns.forEach(function (b) { b.disabled = on; }); }
+    // W2460 — 庄重演员的反派段永远保持禁用(busy 结束时不能把它重新打开)。
+    var solemnSeg = function (b) { return !!(a && a.solemn_only) && b.getAttribute("data-seg") === "villain"; };
+    function busy(on) { segBtns.forEach(function (b) { b.disabled = on || solemnSeg(b); }); }
     // 群演段: 按规则说明该演员当群众演员时的表现(不占用会说话视频)。
     //   系统随机群演=路人甲(无台词/无特写); 大牌(premium/高人气)愿演群演→偶尔特写或一句台词。
     function extraText() {
@@ -3855,6 +3869,7 @@
         .catch(function () { wcb.disabled = false; wcb.checked = !on; });
     });
     function trigger(btn, seg) {
+      if (seg === "villain" && a && a.solemn_only) { stage.textContent = "🙏 " + T("This figure is for dignified roles only — not available as a villain.", "此人物仅限庄重用途,不演反派。"); return; }   // W2460
       if (seg === "extra") { playSeg(btn, seg); return; }   // 群演不需要拉 showcase 台词
       if (scCache[actorId]) { playSeg(btn, seg); return; }
       stage.textContent = "⏳ " + T("The actor is preparing…", "演员正在准备…");

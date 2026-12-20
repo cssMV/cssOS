@@ -53386,22 +53386,22 @@ const SEED_DIGITAL_ACTORS: Array<Record<string, unknown>> = [
     civilization: "East Asian", persona: "Classical Jiangnan talented beauty, gentle as flowing water", gender: "female", age_range: "young_adult",
     appearance_tags: ["black hair","almond eyes","hanfu"], voice_style: "gentle guzheng-toned mezzo",
     face_prompt: "an elegant original synthetic East Asian woman, long straight black hair, gentle almond eyes, soft refined features, classical grace, consistent identity across shots",
-    style_descriptor: "classical Chinese guofeng", tags: ["guofeng","female","classical"], is_premium: true, cast_price_cents: 149, curation_tier: "A" },
+    style_descriptor: "classical Chinese guofeng", tags: ["guofeng","female","classical"], is_premium: true, cast_price_cents: 199, curation_tier: "A" },
   { actor_id: "act-tariq-sol", name_zh: "塔里克·索尔", name_en: "Tariq Sol", origin_type: "synthetic",
     civilization: "Afro-Futurist", persona: "Soulful funk dance king, radiant and blazing with sunlight", gender: "male", age_range: "adult",
     appearance_tags: ["dark skin","short curls","bright smile"], voice_style: "silky soulful tenor",
     face_prompt: "a charismatic original synthetic man with rich dark skin, short curly hair, bright confident smile, warm expressive eyes, consistent identity across shots",
-    style_descriptor: "soul funk afrobeat", tags: ["soul","funk","male"], is_premium: true, cast_price_cents: 149, curation_tier: "A" },
+    style_descriptor: "soul funk afrobeat", tags: ["soul","funk","male"], is_premium: true, cast_price_cents: 199, curation_tier: "A" },
   { actor_id: "act-mira-frost", name_zh: "米拉·霜", name_en: "Mira Frost", origin_type: "synthetic",
     civilization: "Nordic", persona: "A cold, haunting Nordic folk bard", gender: "female", age_range: "adult",
     appearance_tags: ["platinum braid","pale grey eyes","freckles"], voice_style: "haunting folk alto",
     face_prompt: "a serene original synthetic Nordic woman, platinum blonde braided hair, pale grey eyes, light freckles, calm ethereal beauty, consistent identity across shots",
-    style_descriptor: "nordic folk noir", tags: ["folk","female","nordic"], is_premium: false, cast_price_cents: 0, curation_tier: "B" },
+    style_descriptor: "nordic folk noir", tags: ["folk","female","nordic"], is_premium: true, cast_price_cents: 199, curation_tier: "B" },
   { actor_id: "act-rafa-luz", name_zh: "拉法·卢兹", name_en: "Rafa Luz", origin_type: "synthetic",
     civilization: "Latin", persona: "A passionate Latin pop prince", gender: "male", age_range: "young_adult",
     appearance_tags: ["wavy brown hair","hazel eyes","olive skin"], voice_style: "bright passionate tenor",
     face_prompt: "a handsome original synthetic Latin man, wavy dark brown hair, warm hazel eyes, olive skin, radiant smile, consistent identity across shots",
-    style_descriptor: "latin pop reggaeton", tags: ["latin","pop","male"], is_premium: false, cast_price_cents: 0, curation_tier: "B" },
+    style_descriptor: "latin pop reggaeton", tags: ["latin","pop","male"], is_premium: true, cast_price_cents: 199, curation_tier: "B" },
 ];
 
 // CSSOS_WAVE_116 — 经典历史/神话名角(带戏路)。马克思=思想家(sage); 反派全部取公认历史/神话人物,
@@ -54560,9 +54560,11 @@ app.post("/api/actors", express.json({ limit: "8kb" }), async (req, res) => {
     if (!gender) gender = "neutral";   // 智能联动没定出来时兜底
     if (nameEn.length < 2) return res.status(400).json({ ok: false, code: "NAME_REQUIRED", hint: "给个艺名, 或选文明/戏路让系统一键生成" });
     if (desc.length < 10) return res.status(400).json({ ok: false, code: "DESCRIPTION_TOO_SHORT", hint: "描述外貌, 或选文明/戏路让系统智能生成" });
-    // CSSOS_WAVE_118 禁止裁判员当运动员: 官方账号(@cssstudio.app / jingdudc)的数字演员强制免费, 不与用户抢选角生意。
-    //   可以贡献肖像/声音供平台免费用, 但不设选角价、不赚版税(与官方作品必免费同规)。工作人员私人账号不受此限。
-    const priceCents = isCssosAdminEmail(user.email) ? 0 : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents || 0)) || 0));
+    // (CSSOS_WAVE_118 的「官方账号演员强制免费」已于 W2460 按 Jing 12-19 决定取消: 平台演员一律不免费。)
+    // W2460(Jing 12-19 撤下清单第八节「平台演员一律不免费」): 官方账号不再强制 0, 改为默认 199(填了>0 的价就按填的)。
+    const priceCents = isCssosAdminEmail(user.email)
+      ? (Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents || 0)) || 0)) || 199)
+      : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents || 0)) || 0));
     // 每人最多创建 20 个(防刷)。
     const cnt = await withClient((c) => c.query<{ n: string }>(`SELECT count(*) n FROM digital_actors WHERE owner_user_id=$1::uuid`, [user.id]));
     if (Number(cnt.rows[0]?.n || 0) >= 20) return res.status(429).json({ ok: false, code: "ACTOR_LIMIT", hint: "每人最多 20 个演员" });
@@ -54676,8 +54678,10 @@ app.post("/api/actors/real-person", express.json({ limit: "16kb" }), async (req,
     if (!rights.likeness) return res.status(400).json({ ok: false, code: "CONSENT_REQUIRED", hint: "必须勾选授权本人肖像用于数字演员" });
     const roleRange = String(b.role_range || "").trim().slice(0, 300) || null;
     const archetypes = parseArchetypes(b.archetypes), subRoles = parseSubRoles(b.sub_roles);
-    // 官方账号真人演员也强制免费(裁判员不当运动员); 工作人员私人账号不受此限。
-    const priceCents = isCssosAdminEmail(user.email) ? 0 : Math.max(0, Math.min(9999, Math.round(Number(b.cast_price_cents || 0)) || 0));
+    // W2460: 官方账号默认 199, 不再强制 0(平台演员一律不免费)。
+    const priceCents = isCssosAdminEmail(user.email)
+      ? (Math.max(0, Math.min(9999, Math.round(Number(b.cast_price_cents || 0)) || 0)) || 199)
+      : Math.max(0, Math.min(9999, Math.round(Number(b.cast_price_cents || 0)) || 0));
     const isPublicFigure = !!b.is_public_figure;
     const agency = String(b.agency_name || "").trim().slice(0, 120) || null;
     const gender = ["female", "male", "androgynous", "neutral"].includes(String(b.gender || "").toLowerCase()) ? String(b.gender).toLowerCase() : "neutral";
@@ -55056,8 +55060,10 @@ app.patch("/api/actors/:id", express.json({ limit: "4kb" }), async (req, res) =>
     if (body.name_en !== undefined) { params.push(String(body.name_en).slice(0, 60)); sets.push(`name_en=$${params.length}`); }
     if (body.name_zh !== undefined) { params.push(String(body.name_zh).slice(0, 60)); sets.push(`name_zh=$${params.length}`); }
     if (body.cast_price_cents !== undefined) {
-      // 官方账号强制免费, 不得后设选角价(裁判员不当运动员)。
-      const p = isCssosAdminEmail(user.email) ? 0 : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents)) || 0));
+      // W2460: 官方账号不得设成免费(平台演员一律不免费), 填 0 → 199。
+      const p = isCssosAdminEmail(user.email)
+        ? (Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents)) || 0)) || 199)
+        : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents)) || 0));
       params.push(p); sets.push(`cast_price_cents=$${params.length}`);
       params.push(p > 0); sets.push(`is_premium=$${params.length}`);
       params.push(p > 0 ? "per_cast" : "free"); sets.push(`license_model=$${params.length}`);

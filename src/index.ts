@@ -6592,6 +6592,11 @@ const SECTION_LABEL_ALIASES: Record<string, string> = {
  * wins (more specific keys ordered first). Unknown civ → "" so the
  * caller falls back to script-sniff / UI / "en". */
 const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: string }> = [
+  // W2481 (Jing「可以分级标记『中华文明-民族名』」) —— 中国少数民族一律写「中华文明·<民族>」。
+  // 必须排在下面的 "中华" 之前, 否则整条被 "中华" 先吃掉成中文; 汉语为母语的民族(如土家族)不必列, 自然落到 zh。
+  { match: ["彝族", "Nuosu"], lang: "ii" },
+  { match: ["壮族", "Zhuang"], lang: "za" },
+  { match: ["蒙古族"], lang: "mn" },
   { match: ["中华", "Chinese", "Confucian", "Daoist", "Taoist"],            lang: "zh" },
   { match: ["日本", "Japan", "Japanese"],                                    lang: "ja" },
   { match: ["朝鲜", "韩国", "高丽", "Korean", "Korea", "Goryeo", "Joseon"],   lang: "ko" },
@@ -6745,8 +6750,6 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   { match: ["卡涅姆", "博尔努", "Kanem", "Bornu"], lang: "kr" },
   { match: ["老挝", "Laos", "Lan Xang"], lang: "lo" },
   { match: ["拉帕努伊", "Rapa Nui"], lang: "rap" },
-  { match: ["彝族", "Nuosu"], lang: "ii" },
-  { match: ["壮族", "Zhuang"], lang: "za" },
   { match: ["切尔克斯", "Circassia", "Adyghe"], lang: "ady" },
   { match: ["奥塞梯", "Ossetia"], lang: "os" },
   { match: ["塔塔尔", "Tatar"], lang: "tt" },

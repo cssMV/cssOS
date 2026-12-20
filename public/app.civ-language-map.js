@@ -53,6 +53,11 @@
    * 文艺复兴→it、启蒙→fr、巴洛克/古典/浪漫→de、北欧神话→is、现代北欧→sv 等等.
    * 兜底次序仍是: 母语 → (写不出) 英文 → 永不中文(除非本就是中华). */
   const ENTRIES = [
+    // W2481 (Jing「可以分级标记『中华文明-民族名』」) —— 中国少数民族一律写「中华文明·<民族>」。
+    // 必须排在下面的 "中华" 之前, 否则整条被 "中华" 先吃掉成中文; 汉语为母语的民族(如土家族)不必列, 自然落到 zh。
+    { match: ["彝族", "Nuosu"], lang: "ii" },
+    { match: ["壮族", "Zhuang"], lang: "za" },
+    { match: ["蒙古族"], lang: "mn" },
     // ── Chinese-language civilizations ──
     { match: ["中华", "Chinese", "Confucian", "Daoist", "Taoist"],       lang: "zh" },
     // ── East Asian ──
@@ -217,8 +222,6 @@
     { match: ["卡涅姆", "博尔努", "Kanem", "Bornu"], lang: "kr" },
     { match: ["老挝", "Laos", "Lan Xang"], lang: "lo" },
     { match: ["拉帕努伊", "Rapa Nui"], lang: "rap" },
-    { match: ["彝族", "Nuosu"], lang: "ii" },
-    { match: ["壮族", "Zhuang"], lang: "za" },
     { match: ["切尔克斯", "Circassia", "Adyghe"], lang: "ady" },
     { match: ["奥塞梯", "Ossetia"], lang: "os" },
     { match: ["塔塔尔", "Tatar"], lang: "tt" },
@@ -355,7 +358,7 @@
     "盎格鲁-撒克逊": "Anglo-Saxon England", "高卢": "Gaul", "丹麦": "Denmark", "芬兰": "Finland",
     "爱沙尼亚": "Estonia", "阿尔巴尼亚": "Albania", "摩尔达维亚": "Moldavia", "阿塞拜疆": "Azerbaijan",
     "波斯神话": "Persian Mythology", "卡涅姆-博尔努": "Kanem-Bornu", "老挝": "Laos (Lan Xang)",
-    "拉帕努伊": "Rapa Nui", "彝族": "Yi (Nuosu)", "壮族": "Zhuang", "卫拉特蒙古": "Oirat Mongol",
+    "拉帕努伊": "Rapa Nui", "中华文明·彝族": "Chinese · Yi", "中华文明·壮族": "Chinese · Zhuang", "中华文明·蒙古族": "Chinese · Mongol", "中华文明·土家族": "Chinese · Tujia",
     "切尔克斯": "Circassia", "奥塞梯": "Ossetia", "塔塔尔": "Tatar", "萨哈": "Sakha (Yakutia)",
     "阿伊努": "Ainu", "巴斯克": "Basque Country", "萨米": "Sámi", "布干达": "Buganda",
     /* W2477 — 近现代欧洲 7 位改文明后用到的标签 */

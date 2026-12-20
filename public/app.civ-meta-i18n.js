@@ -55,6 +55,10 @@
     "菲律宾": "Philippines", "马来": "Malay", "美国": "United States",
     /* W2477 — 特斯拉的文明标签 */
     "塞尔维亚": "Serbia",
+    /* W2478 — 库里有、两份英文表都没有的 9 个文明标签(图鉴对英文用户露中文) */
+    "巴西文明": "Brazilian", "托勒密埃及": "Ptolemaic Egypt", "斯瓦希里": "Swahili", "澳洲原住民": "Aboriginal Australian",
+    "祖鲁": "Zulu", "缅甸蒲甘": "Pagan Burma", "腓尼基": "Phoenicia", "葡萄牙文明": "Portuguese", "近现代葡萄牙": "Modern Portugal",
+    "苏美尔": "Sumer",   // 原先只在 ERA_EN 里, 当文明用时 civEn 查不到
   };
 
   // 时代 zh→en (具名朝代 / 时期; 纯"N世纪"类由下方 eraPattern 处理)。

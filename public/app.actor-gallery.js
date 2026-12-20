@@ -1017,7 +1017,10 @@
   function civDisplay(civ) {
     var c = String(civ || "");
     try { if (typeof window.loginCopy === "function" && window.loginCopy("en", "zh") === "zh") return c; } catch (_e) {}
-    return CIV_EN[c] || c;
+    if (CIV_EN[c]) return CIV_EN[c];
+    // W2478 — 本表只是早期子集; 新文明统一记在 app.civ-meta-i18n.js(先于本文件加载), 落空时回落到那份共享表。
+    try { if (typeof globalThis.cssosCivDisplay === "function") return globalThis.cssosCivDisplay(c); } catch (_e) {}
+    return c;
   }
   function archLabel(key) { for (var i = 0; i < ROLE_TAXONOMY.length; i++) if (ROLE_TAXONOMY[i].key === key) return ROLE_TAXONOMY[i]; return null; }
   // 图鉴筛选/卡片用的 en→本地化短标签。

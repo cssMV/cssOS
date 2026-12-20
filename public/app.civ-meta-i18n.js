@@ -53,6 +53,14 @@
     "帕尔米拉": "Palmyra", "萨珊波斯": "Sasanian Persia", "希伯来文明": "Hebrew", "泰国": "Thailand",
     "印尼爪哇": "Java (Indonesia)", "高棉吴哥": "Khmer (Angkor)", "缅甸东吁": "Toungoo Burma", "宿务": "Cebu",
     "菲律宾": "Philippines", "马来": "Malay", "美国": "United States",
+    /* W2481 — 第三批新文明标签 */
+    "毗奢耶那伽罗": "Vijayanagara Empire", "奥地利": "Austria", "亚瑟王传说": "Arthurian Legend",
+    "盎格鲁-撒克逊": "Anglo-Saxon England", "高卢": "Gaul", "丹麦": "Denmark", "芬兰": "Finland",
+    "爱沙尼亚": "Estonia", "阿尔巴尼亚": "Albania", "摩尔达维亚": "Moldavia", "阿塞拜疆": "Azerbaijan",
+    "波斯神话": "Persian Mythology", "卡涅姆-博尔努": "Kanem-Bornu", "老挝": "Laos (Lan Xang)",
+    "拉帕努伊": "Rapa Nui", "彝族": "Yi (Nuosu)", "壮族": "Zhuang", "卫拉特蒙古": "Oirat Mongol",
+    "切尔克斯": "Circassia", "奥塞梯": "Ossetia", "塔塔尔": "Tatar", "萨哈": "Sakha (Yakutia)",
+    "阿伊努": "Ainu", "巴斯克": "Basque Country", "萨米": "Sámi", "布干达": "Buganda",
     /* W2477 — 特斯拉的文明标签 */
     "塞尔维亚": "Serbia",
     /* W2478 — 库里有、两份英文表都没有的 9 个文明标签(图鉴对英文用户露中文) */

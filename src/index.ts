@@ -6729,6 +6729,32 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   { match: ["朱罗", "Chola"],                                               lang: "ta" },
   { match: ["马拉塔", "Maratha"],                                            lang: "mr" },
   { match: ["孟加拉", "Bengal"],                                             lang: "bn" },
+  // W2481 (Jing「上限 1,500 积分」第三批) —— 第三批新文明标签。前后端同号条目逐字同步。
+  // 英文子串一律写全称(不写裸 "Yi"/"Lao"/"Sami", 太短会误中别的标签)。
+  { match: ["毗奢耶那伽罗", "Vijayanagara"], lang: "te" },
+  { match: ["奥地利", "Austria"], lang: "de" },
+  { match: ["亚瑟王", "Arthurian"], lang: "en" },
+  { match: ["盎格鲁-撒克逊", "Anglo-Saxon"], lang: "en" },
+  { match: ["高卢", "Gaul"], lang: "fr" },
+  { match: ["丹麦", "Denmark", "Danish"], lang: "da" },
+  { match: ["芬兰", "Finland", "Finnish"], lang: "fi" },
+  { match: ["爱沙尼亚", "Estonia"], lang: "et" },
+  { match: ["阿尔巴尼亚", "Albania"], lang: "sq" },
+  { match: ["摩尔达维亚", "Moldavia"], lang: "ro" },
+  { match: ["阿塞拜疆", "Azerbaijan"], lang: "az" },
+  { match: ["卡涅姆", "博尔努", "Kanem", "Bornu"], lang: "kr" },
+  { match: ["老挝", "Laos", "Lan Xang"], lang: "lo" },
+  { match: ["拉帕努伊", "Rapa Nui"], lang: "rap" },
+  { match: ["彝族", "Nuosu"], lang: "ii" },
+  { match: ["壮族", "Zhuang"], lang: "za" },
+  { match: ["切尔克斯", "Circassia", "Adyghe"], lang: "ady" },
+  { match: ["奥塞梯", "Ossetia"], lang: "os" },
+  { match: ["塔塔尔", "Tatar"], lang: "tt" },
+  { match: ["萨哈", "Sakha", "Yakut"], lang: "sah" },
+  { match: ["阿伊努", "Ainu"], lang: "ain" },
+  { match: ["巴斯克", "Basque"], lang: "eu" },
+  { match: ["萨米", "Sámi"], lang: "se" },
+  { match: ["布干达", "Buganda"], lang: "lg" },
   { match: ["宿务", "Cebu"],                                                lang: "ceb" },
   { match: ["中土世界", "Middle-earth"],                                     lang: "en" },
   { match: ["欧洲", "European", "西方", "Western"],                          lang: "en" },
@@ -6771,6 +6797,10 @@ const CIV_LANG_DISPLAY: Readonly<Record<string, string>> = {
   // W2476 — 第二批新文明的母语名
   pl: "Polish", cs: "Czech", nl: "Dutch", ga: "Irish", sco: "Scots", ku: "Kurdish",
   arc: "Aramaic", ta: "Tamil", mr: "Marathi", bn: "Bengali", ceb: "Cebuano",
+  // W2481 — 第三批新增母语
+  te: "Telugu", da: "Danish", fi: "Finnish", et: "Estonian", sq: "Albanian", ro: "Romanian", az: "Azerbaijani",
+  kr: "Kanuri", lo: "Lao", rap: "Rapa Nui", ii: "Nuosu (Yi)", za: "Zhuang", ady: "Adyghe", os: "Ossetian",
+  tt: "Tatar", sah: "Sakha (Yakut)", ain: "Ainu", eu: "Basque", se: "Northern Sámi", lg: "Luganda",
   // W2477
   sr: "Serbian",
 };

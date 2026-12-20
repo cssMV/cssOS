@@ -6710,6 +6710,24 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   { match: ["萨摩亚", "Samoa"],                                               lang: "sm" },
   { match: ["斐济", "Fiji"],                                                  lang: "fj" },
   { match: ["因纽特", "Inuit", "Arctic"],                                     lang: "iu" },
+  /* W2476 (Jing「第二批约 250 位，现在可以开始」) —— 第二批 260 位用到的新文明标签。前后端同号条目逐字同步。
+   * 刻意避开的子串: "巴洛克"/"文艺复兴" 在上面已映射 de/it, 所以维瓦尔第写「威尼斯共和国」、丢勒写「德意志」,
+   * 不写「巴洛克意大利」「文艺复兴德意志」; 不放裸 "Rus"(会命中 Prussia)。 */
+  { match: ["意大利", "威尼斯", "Italy", "Venice", "Venetian"],                lang: "it" },
+  { match: ["德意志", "普鲁士", "Germany", "Prussia"],                        lang: "de" },
+  { match: ["俄罗斯", "古罗斯", "Russia", "Kievan Rus"],                       lang: "ru" },
+  { match: ["波兰", "Poland", "Polish"],                                     lang: "pl" },
+  { match: ["波希米亚", "捷克", "Bohemia", "Czech"],                           lang: "cs" },
+  { match: ["荷兰", "Netherlands", "Dutch"],                                 lang: "nl" },
+  { match: ["爱尔兰", "Ireland", "Irish"],                                   lang: "ga" },
+  { match: ["苏格兰", "Scotland", "Scottish"],                               lang: "sco" },
+  { match: ["维京", "Viking"],                                              lang: "is" },
+  { match: ["库尔德", "Kurd"],                                              lang: "ku" },
+  { match: ["帕尔米拉", "Palmyra"],                                          lang: "arc" },
+  { match: ["朱罗", "Chola"],                                               lang: "ta" },
+  { match: ["马拉塔", "Maratha"],                                            lang: "mr" },
+  { match: ["孟加拉", "Bengal"],                                             lang: "bn" },
+  { match: ["宿务", "Cebu"],                                                lang: "ceb" },
   { match: ["中土世界", "Middle-earth"],                                     lang: "en" },
   { match: ["欧洲", "European", "西方", "Western"],                          lang: "en" },
   { match: ["现代文学", "Modern Literature"],                               lang: "en" },
@@ -6748,6 +6766,9 @@ const CIV_LANG_DISPLAY: Readonly<Record<string, string>> = {
   lkt: "Lakota", apm: "Chiricahua Apache", tew: "Tewa", ht: "Haitian Creole",
   uz: "Uzbek", hu: "Hungarian", ky: "Kyrgyz", ka: "Georgian", hy: "Armenian", si: "Sinhala", ne: "Nepali",
   sm: "Samoan", fj: "Fijian", iu: "Inuktitut",
+  // W2476 — 第二批新文明的母语名
+  pl: "Polish", cs: "Czech", nl: "Dutch", ga: "Irish", sco: "Scots", ku: "Kurdish",
+  arc: "Aramaic", ta: "Tamil", mr: "Marathi", bn: "Bengali", ceb: "Cebuano",
 };
 function civLangDisplay(code: string): string { return CIV_LANG_DISPLAY[String(code || "").toLowerCase()] || ""; }
 

@@ -42,6 +42,17 @@
     "夏威夷": "Hawaii", "毛利": "Māori", "萨摩亚": "Samoa", "斐济": "Fiji", "因纽特": "Inuit",
     "迦太基": "Carthage", "法兰克": "Frankish Kingdom", "中世纪英格兰": "Medieval England",
     "中世纪卡斯蒂利亚": "Medieval Castile", "西班牙黄金时代": "Spanish Golden Age", "凯尔特文明": "Celtic",
+    /* W2476 — 第二批 260 位用到的文明标签(含 日本神话/希伯来文明/泰国/印尼爪哇/高棉吴哥/菲律宾/马来 等现有旧标签,
+     * 此前英文界面下显示中文原值; 只改显示, 存储值不动)。 */
+    "朱罗王朝": "Chola Empire", "马拉塔": "Maratha", "孟加拉": "Bengal", "日本神话": "Japanese Mythology",
+    "近代法兰西": "Early Modern France", "近代英格兰": "Early Modern England", "维多利亚英格兰": "Victorian England",
+    "近代西班牙": "Early Modern Spain", "威尼斯共和国": "Republic of Venice", "中世纪意大利": "Medieval Italy",
+    "德意志": "German Lands", "普鲁士": "Prussia", "德意志传说": "Germanic Legend", "爱尔兰": "Ireland",
+    "苏格兰": "Scotland", "荷兰黄金时代": "Dutch Golden Age", "荷兰": "Netherlands", "古罗斯": "Kievan Rus'",
+    "俄罗斯帝国": "Russian Empire", "波兰": "Poland", "波希米亚": "Bohemia", "库尔德": "Kurdish",
+    "帕尔米拉": "Palmyra", "萨珊波斯": "Sasanian Persia", "希伯来文明": "Hebrew", "泰国": "Thailand",
+    "印尼爪哇": "Java (Indonesia)", "高棉吴哥": "Khmer (Angkor)", "缅甸东吁": "Toungoo Burma", "宿务": "Cebu",
+    "菲律宾": "Philippines", "马来": "Malay", "美国": "United States",
   };
 
   // 时代 zh→en (具名朝代 / 时期; 纯"N世纪"类由下方 eraPattern 处理)。

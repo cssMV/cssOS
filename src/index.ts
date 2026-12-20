@@ -53865,6 +53865,24 @@ async function seedDigitalActorsOnce() {
   }
 }
 
+/* W2460 — 下架(visibility ≠ public)的演员, 直接链接也打不开。
+ *   列表早就只给公开的; 但 /api/actors/:id 等按 id 取的端点从来不查 visibility,
+ *   下架后知道 id 的人照样能打开(实测爱因斯坦可直开)。
+ *   本人(owner)与官方账号仍可打开 —— 下架是可恢复的, 得留一条看得见的路。 */
+async function actorHiddenFromViewer(req: express.Request, row: { visibility?: string | null; owner_user_id?: string | null }): Promise<boolean> {
+  if (!row.visibility || row.visibility === "public") return false;
+  const viewer = await getSessionUser(req).catch(() => null);
+  if (!viewer?.id) return true;
+  if (row.owner_user_id && String(row.owner_user_id) === String(viewer.id)) return false;
+  if (isCssosAdminEmail(viewer.email)) return false;
+  return true;
+}
+/* W2460 — 庄重演员(solemn_only)不演反派。判据: 槽位 alignment=evil, 或角色名是反派类。 */
+const SOLEMN_VILLAIN_ROLE_RE = /villain|antagonist|evil|反派|反角|恶人|坏人/i;
+function isVillainCasting(alignment: unknown, roleName: unknown): boolean {
+  return String(alignment || "").trim().toLowerCase() === "evil" || SOLEMN_VILLAIN_ROLE_RE.test(String(roleName || ""));
+}
+
 app.get("/api/actors", async (req, res) => {
   noStore(res);
   try {
@@ -53909,7 +53927,7 @@ app.get("/api/actors", async (req, res) => {
              gender, age_range, appearance_tags, voice_style, style_descriptor, tags,
              model_3d_url, is_premium, cast_price_cents, license_model, curation_tier,
              popularity_score, cast_count, owner_user_id::text AS owner_user_id, creator_royalty,
-             visibility, role_range, archetypes, sub_roles,
+             visibility, role_range, archetypes, sub_roles, solemn_only,   -- W2460 庄重演员: 前端据此把反派按钮变灰
              f2f_idle_url, f2f_talk_url                       -- W1830 面对面两态循环片(可为 NULL → 回落静态封面)
         FROM digital_actors
         WHERE ${where.join(" AND ")}
@@ -53930,7 +53948,7 @@ app.get("/api/actors/:id", async (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const r = await withClient((c) => c.query(`SELECT * FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
-    if (!r.rows[0]) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!r.rows[0] || await actorHiddenFromViewer(req, r.rows[0])) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     return res.json({ ok: true, data: { actor: r.rows[0] } });
   } catch (err) {
     console.warn("[actors] get failed:", (err as Error)?.message || err);
@@ -53946,7 +53964,7 @@ app.get("/api/actors/:id/codex", async (req, res) => {
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query(`SELECT * FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     // 该演员出演过的作品(选角记录 JOIN 作品)。
     const mvsR = await withClient((c) =>
       c.query(
@@ -54026,9 +54044,9 @@ app.get("/api/actors/:id/stage", async (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const r = await withClient((c) => c.query(
-      `SELECT actor_id, civilization, archetypes FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
+      `SELECT actor_id, civilization, archetypes, visibility, owner_user_id::text AS owner_user_id FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
     const a = r.rows[0];
-    if (!a) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!a || await actorHiddenFromViewer(req, a)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     const rig = stageRigFor(a as { actor_id?: string; civilization?: string | null; archetypes?: unknown });
     if (!rig) return res.status(503).json({ ok: false, code: "STAGE_UNAVAILABLE" });
     res.setHeader("Cache-Control", "public, max-age=300");
@@ -54067,10 +54085,14 @@ app.post("/api/actors/:id/cast", express.json({ limit: "4kb" }), async (req, res
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     if (!/^[0-9a-f-]{8,40}$/i.test(workId)) return res.status(400).json({ ok: false, code: "INVALID_WORK_ID" });
     const ar = await withClient((c) =>
-      c.query<{ cast_price_cents: number; is_premium: boolean; name_en: string }>(
-        `SELECT cast_price_cents, is_premium, name_en FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
+      c.query<{ cast_price_cents: number; is_premium: boolean; name_en: string; solemn_only: boolean; visibility: string; owner_user_id: string | null }>(
+        `SELECT cast_price_cents, is_premium, name_en, solemn_only, visibility, owner_user_id::text AS owner_user_id FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "ACTOR_NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "ACTOR_NOT_FOUND" });
+    // W2460 — 庄重演员不演反派(前端按钮已变灰, 这里是后端那一道闸)。
+    if (actor.solemn_only && isVillainCasting(body.alignment, roleName)) {
+      return res.status(422).json({ ok: false, code: "SOLEMN_NO_VILLAIN", error: "This actor does not play villains." });
+    }
     const priceSnapshot = actor.is_premium ? Number(actor.cast_price_cents || 0) : 0;
     const ins = await withClient((c) =>
       c.query<{ casting_id: string }>(
@@ -54386,13 +54408,14 @@ app.post("/api/cast/recommend", express.json({ limit: "4kb" }), async (req, res)
         `SELECT actor_id, name_en, name_zh, civilization, cover_image, is_premium, cast_price_cents, gender, archetypes
            FROM digital_actors
           WHERE visibility = 'public'
+            AND NOT ($3::boolean AND solemn_only)     -- W2460 庄重演员不进反派槽
           ORDER BY
             ($1 <> '' AND civilization = $1) DESC,   -- 同文明优先
             (archetypes && $2::text[]) DESC,         -- 戏路/正反匹配
             popularity_score DESC, cast_count DESC,
             is_premium ASC                           -- 平手时免费优先
           LIMIT 12`,
-        [civ, arche]));
+        [civ, arche, isVillainCasting(slot.alignment, slot.role)]));
       results.push({
         role: slot.role,
         alignment: slot.alignment,
@@ -56190,8 +56213,15 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     const regen = String(req.query.regen || "") === "1";
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
-    if (actor.showcase && !regen) return res.json({ ok: true, data: { showcase: actor.showcase, cached: true } });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    // W2460 — 庄重演员不演反派: 旧缓存里已有的反派片段也不放出去(字节留在库里, 不删)。
+    if (actor.showcase && !regen) {
+      let sc = actor.showcase;
+      if (actor.solemn_only && sc && typeof sc === "object" && sc.clips && sc.clips.villain) {
+        const { villain: _v, ...rest } = sc.clips; sc = { ...sc, clips: rest };
+      }
+      return res.json({ ok: true, data: { showcase: sc, cached: true } });
+    }
     // W1829 — 同上: 配音源已是 KIE。
     if (!(process.env.KIE_API_KEY || "").trim()) return res.status(503).json({ ok: false, code: "TTS_UNAVAILABLE" });
 
@@ -56247,6 +56277,7 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     const isEnglish = langCode.startsWith("en");
     const clips: Record<string, unknown> = {};
     for (const seg of [["intro", 0.3], ["hero", 0.5], ["villain", 0.78]] as Array<[string, number]>) {
+      if (seg[0] === "villain" && actor.solemn_only) continue;   // W2460 庄重演员不生成反派片段
       const text = String(script[seg[0]] || "").trim();
       if (!text) continue;
       // 非英文母语 → 带上英文翻译供字幕显示; 英文本身则不重复。

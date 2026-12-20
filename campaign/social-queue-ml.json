@@ -2171,6 +2171,2346 @@
       "x": "Meet Hatshepsut (ḥꜣt-špswt): Woman who ruled Egypt as pharaoh. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-hatshepsut?cssADS=actor-hatshepsut",
       "long": "Meet Hatshepsut (ḥꜣt-špswt): Woman who ruled Egypt as pharaoh. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-hatshepsut?cssADS=actor-hatshepsut",
       "status": "pending"
+    },
+    {
+      "n": 236,
+      "name": "actor-liu-bang",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/liu-bang.jpg",
+      "x": "Meet Liu Bang (刘邦): Peasant-born founder of the Han dynasty. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-liu-bang?cssADS=actor-liu-bang",
+      "long": "Meet Liu Bang (刘邦): Peasant-born founder of the Han dynasty. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-liu-bang?cssADS=actor-liu-bang",
+      "status": "pending"
+    },
+    {
+      "n": 237,
+      "name": "actor-lakshmi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/lakshmi.jpg",
+      "x": "Meet Lakshmi (लक्ष्मी): Goddess of wealth, fortune and abundance, consort of Vishnu. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-lakshmi?cssADS=actor-lakshmi",
+      "long": "Meet Lakshmi (लक्ष्मी): Goddess of wealth, fortune and abundance, consort of Vishnu. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-lakshmi?cssADS=actor-lakshmi",
+      "status": "pending"
+    },
+    {
+      "n": 238,
+      "name": "actor-taira-no-kiyomori",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/taira-no-kiyomori.jpg",
+      "x": "Meet Taira no Kiyomori (平清盛): Heian court noble and warrior who rose to dominate Japan before his clan's fall. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-taira-no-kiyomori?cssADS=actor-taira-no-kiyomori",
+      "long": "Meet Taira no Kiyomori (平清盛): Heian court noble and warrior who rose to dominate Japan before his clan's fall. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-taira-no-kiyomori?cssADS=actor-taira-no-kiyomori",
+      "status": "pending"
+    },
+    {
+      "n": 239,
+      "name": "actor-demeter",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/demeter.jpg",
+      "x": "Meet Demeter (Δημήτηρ): Greek goddess of agriculture and the harvest cycle. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-demeter?cssADS=actor-demeter",
+      "long": "Meet Demeter (Δημήτηρ): Greek goddess of agriculture and the harvest cycle. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-demeter?cssADS=actor-demeter",
+      "status": "pending"
+    },
+    {
+      "n": 240,
+      "name": "actor-hathor",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hathor.jpg",
+      "x": "Meet Hathor (Ḥwt-Ḥr): Egyptian goddess of love, music and joy. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-hathor?cssADS=actor-hathor",
+      "long": "Meet Hathor (Ḥwt-Ḥr): Egyptian goddess of love, music and joy. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-hathor?cssADS=actor-hathor",
+      "status": "pending"
+    },
+    {
+      "n": 241,
+      "name": "actor-eleanor-of-aquitaine",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/eleanor-of-aquitaine.jpg",
+      "x": "Meet Eleanor of Aquitaine (Aliénor d'Aquitaine): Queen of France and England, patron of the troubadours and literary courts. Cast her in your MV, or ask her anything; she answers in French. cssstudio.app/a/act-ext-eleanor-of-aquitaine?cssADS=actor-eleanor-of-aquitaine",
+      "long": "Meet Eleanor of Aquitaine (Aliénor d'Aquitaine): Queen of France and England, patron of the troubadours and literary courts. Cast her in your MV, or ask her anything; she answers in French. cssstudio.app/a/act-ext-eleanor-of-aquitaine?cssADS=actor-eleanor-of-aquitaine",
+      "status": "pending"
+    },
+    {
+      "n": 242,
+      "name": "actor-alexander-nevsky",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/alexander-nevsky.jpg",
+      "x": "Meet Alexander Nevsky (Александр Невский): Grand Prince of Vladimir who defended Russia against Swedish and Teutonic invasion. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-alexander-nevsky?cssADS=actor-alexander-nevsky",
+      "long": "Meet Alexander Nevsky (Александр Невский): Grand Prince of Vladimir who defended Russia against Swedish and Teutonic invasion. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-alexander-nevsky?cssADS=actor-alexander-nevsky",
+      "status": "pending"
+    },
+    {
+      "n": 243,
+      "name": "actor-saladin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/saladin.jpg",
+      "x": "Meet Saladin (سەلاحەدینی ئەیووبی): Founder of the Ayyubid dynasty who recaptured Jerusalem in 1187. Cast him in your MV, or ask him anything; he answers in Kurdish. cssstudio.app/a/act-ext-saladin?cssADS=actor-saladin",
+      "long": "Meet Saladin (سەلاحەدینی ئەیووبی): Founder of the Ayyubid dynasty who recaptured Jerusalem in 1187. Cast him in your MV, or ask him anything; he answers in Kurdish. cssstudio.app/a/act-ext-saladin?cssADS=actor-saladin",
+      "status": "pending"
+    },
+    {
+      "n": 244,
+      "name": "actor-samson",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/samson.jpg",
+      "x": "Meet Samson (שִׁמְשׁוֹן): Hero of the Book of Judges, whose strength lay in his uncut hair. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-samson?cssADS=actor-samson",
+      "long": "Meet Samson (שִׁמְשׁוֹן): Hero of the Book of Judges, whose strength lay in his uncut hair. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-samson?cssADS=actor-samson",
+      "status": "pending"
+    },
+    {
+      "n": 245,
+      "name": "actor-ramkhamhaeng",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ramkhamhaeng.jpg",
+      "x": "Meet Ram Khamhaeng (รามคำแหง): Sukhothai king credited with the earliest Thai inscription and a golden age. Cast him in your MV, or ask him anything; he answers in Thai. cssstudio.app/a/act-ext-ramkhamhaeng?cssADS=actor-ramkhamhaeng",
+      "long": "Meet Ram Khamhaeng (รามคำแหง): Sukhothai king credited with the earliest Thai inscription and a golden age. Cast him in your MV, or ask him anything; he answers in Thai. cssstudio.app/a/act-ext-ramkhamhaeng?cssADS=actor-ramkhamhaeng",
+      "status": "pending"
+    },
+    {
+      "n": 246,
+      "name": "actor-gwanggaeto",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/gwanggaeto.jpg",
+      "x": "Meet Gwanggaeto the Great (광개토대왕): Goguryeo monarch who expanded Korean territory in the 5th century. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-gwanggaeto?cssADS=actor-gwanggaeto",
+      "long": "Meet Gwanggaeto the Great (광개토대왕): Goguryeo monarch who expanded Korean territory in the 5th century. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-gwanggaeto?cssADS=actor-gwanggaeto",
+      "status": "pending"
+    },
+    {
+      "n": 247,
+      "name": "actor-xiang-yu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/xiang-yu.jpg",
+      "x": "Meet Xiang Yu (項羽): Chu general and rival to Liu Bang, famed for martial might. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-xiang-yu?cssADS=actor-xiang-yu",
+      "long": "Meet Xiang Yu (項羽): Chu general and rival to Liu Bang, famed for martial might. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-xiang-yu?cssADS=actor-xiang-yu",
+      "status": "pending"
+    },
+    {
+      "n": 248,
+      "name": "actor-saraswati",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/saraswati.jpg",
+      "x": "Meet Saraswati (सारस्वती): Goddess of learning, speech, music and the arts. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-saraswati?cssADS=actor-saraswati",
+      "long": "Meet Saraswati (सारस्वती): Goddess of learning, speech, music and the arts. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-saraswati?cssADS=actor-saraswati",
+      "status": "pending"
+    },
+    {
+      "n": 249,
+      "name": "actor-minamoto-no-yoritomo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/minamoto-no-yoritomo.jpg",
+      "x": "Meet Minamoto no Yoritomo (源頼朝): First shogun of Japan who established the Kamakura shogunate after the Genpei War. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-minamoto-no-yoritomo?cssADS=actor-minamoto-no-yoritomo",
+      "long": "Meet Minamoto no Yoritomo (源頼朝): First shogun of Japan who established the Kamakura shogunate after the Genpei War. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-minamoto-no-yoritomo?cssADS=actor-minamoto-no-yoritomo",
+      "status": "pending"
+    },
+    {
+      "n": 250,
+      "name": "actor-persephone",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/persephone.jpg",
+      "x": "Meet Persephone (Περσεφόνη): Greek goddess of spring and queen of the underworld. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-persephone?cssADS=actor-persephone",
+      "long": "Meet Persephone (Περσεφόνη): Greek goddess of spring and queen of the underworld. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-persephone?cssADS=actor-persephone",
+      "status": "pending"
+    },
+    {
+      "n": 251,
+      "name": "actor-bastet",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bastet.jpg",
+      "x": "Meet Bastet (Bꜣstt): Egyptian goddess of cats, domesticity, and protection, later ruler of Bubastis. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-bastet?cssADS=actor-bastet",
+      "long": "Meet Bastet (Bꜣstt): Egyptian goddess of cats, domesticity, and protection, later ruler of Bubastis. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-bastet?cssADS=actor-bastet",
+      "status": "pending"
+    },
+    {
+      "n": 252,
+      "name": "actor-roland",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/roland.jpg",
+      "x": "Meet Roland: Legendary Frankish hero of the Song of Roland who fell at Roncevaux. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-roland?cssADS=actor-roland",
+      "long": "Meet Roland: Legendary Frankish hero of the Song of Roland who fell at Roncevaux. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-roland?cssADS=actor-roland",
+      "status": "pending"
+    },
+    {
+      "n": 253,
+      "name": "actor-peter-the-great",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/peter-the-great.jpg",
+      "x": "Meet Peter the Great (Пётр Великий): Tsar who modernized Russia and founded St. Petersburg. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-peter-the-great?cssADS=actor-peter-the-great",
+      "long": "Meet Peter the Great (Пётр Великий): Tsar who modernized Russia and founded St. Petersburg. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-peter-the-great?cssADS=actor-peter-the-great",
+      "status": "pending"
+    },
+    {
+      "n": 254,
+      "name": "actor-ibn-rushd",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ibn-rushd.jpg",
+      "x": "Meet Ibn Rushd (ابن رشد): Cordoban philosopher, great commentator on Aristotle. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ibn-rushd?cssADS=actor-ibn-rushd",
+      "long": "Meet Ibn Rushd (ابن رشد): Cordoban philosopher, great commentator on Aristotle. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ibn-rushd?cssADS=actor-ibn-rushd",
+      "status": "pending"
+    },
+    {
+      "n": 255,
+      "name": "actor-delilah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/delilah.jpg",
+      "x": "Meet Delilah (דְּלִילָה): Philistine woman who learned of Samson's secret and betrayed him. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-delilah?cssADS=actor-delilah",
+      "long": "Meet Delilah (דְּלִילָה): Philistine woman who learned of Samson's secret and betrayed him. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-delilah?cssADS=actor-delilah",
+      "status": "pending"
+    },
+    {
+      "n": 256,
+      "name": "actor-taksin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/taksin.jpg",
+      "x": "Meet King Taksin (สมเด็จพระเจ้าตากสินมหาราช): Founder of the Thonburi Kingdom who reunited Siam after the fall of Ayutthaya. Cast him in your MV, or ask him anything; he answers in Thai. cssstudio.app/a/act-ext-taksin?cssADS=actor-taksin",
+      "long": "Meet King Taksin (สมเด็จพระเจ้าตากสินมหาราช): Founder of the Thonburi Kingdom who reunited Siam after the fall of Ayutthaya. Cast him in your MV, or ask him anything; he answers in Thai. cssstudio.app/a/act-ext-taksin?cssADS=actor-taksin",
+      "status": "pending"
+    },
+    {
+      "n": 257,
+      "name": "actor-eulji-mundeok",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/eulji-mundeok.jpg",
+      "x": "Meet Eulji Mundeok (乙支文德): Goguryeo general who crushed the Sui army at the Salsu River in 612. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-eulji-mundeok?cssADS=actor-eulji-mundeok",
+      "long": "Meet Eulji Mundeok (乙支文德): Goguryeo general who crushed the Sui army at the Salsu River in 612. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-eulji-mundeok?cssADS=actor-eulji-mundeok",
+      "status": "pending"
+    },
+    {
+      "n": 258,
+      "name": "actor-yu-ji",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yu-ji.jpg",
+      "x": "Meet Consort Yu (虞姬): Consort of Xiang Yu, famed for her loyalty at Gaixia. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-yu-ji?cssADS=actor-yu-ji",
+      "long": "Meet Consort Yu (虞姬): Consort of Xiang Yu, famed for her loyalty at Gaixia. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-yu-ji?cssADS=actor-yu-ji",
+      "status": "pending"
+    },
+    {
+      "n": 259,
+      "name": "actor-parvati",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/parvati.jpg",
+      "x": "Meet Parvati (पार्वती): Goddess of love and devotion, consort of Shiva and mother of Ganesha. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-parvati?cssADS=actor-parvati",
+      "long": "Meet Parvati (पार्वती): Goddess of love and devotion, consort of Shiva and mother of Ganesha. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-parvati?cssADS=actor-parvati",
+      "status": "pending"
+    },
+    {
+      "n": 260,
+      "name": "actor-hojo-masako",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hojo-masako.jpg",
+      "x": "Meet Hōjō Masako (北条政子): Wife of Yoritomo, the 'nun shogun' who steered early Kamakura rule. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-hojo-masako?cssADS=actor-hojo-masako",
+      "long": "Meet Hōjō Masako (北条政子): Wife of Yoritomo, the 'nun shogun' who steered early Kamakura rule. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-hojo-masako?cssADS=actor-hojo-masako",
+      "status": "pending"
+    },
+    {
+      "n": 261,
+      "name": "actor-dionysus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/dionysus.jpg",
+      "x": "Meet Dionysus (Διόνυσος): Greek god of wine, theater, and divine frenzy. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-dionysus?cssADS=actor-dionysus",
+      "long": "Meet Dionysus (Διόνυσος): Greek god of wine, theater, and divine frenzy. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-dionysus?cssADS=actor-dionysus",
+      "status": "pending"
+    },
+    {
+      "n": 262,
+      "name": "actor-ptah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ptah.jpg",
+      "x": "Meet Ptah (𓊪𓏏𓎛): Egyptian creator and patron god of craftsmen, worshipped at Memphis. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ptah?cssADS=actor-ptah",
+      "long": "Meet Ptah (𓊪𓏏𓎛): Egyptian creator and patron god of craftsmen, worshipped at Memphis. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ptah?cssADS=actor-ptah",
+      "status": "pending"
+    },
+    {
+      "n": 263,
+      "name": "actor-moliere",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/moliere.jpg",
+      "x": "Meet Molière: Comedian and playwright of The Misanthrope and Tartuffe in Louis XIV's France. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-moliere?cssADS=actor-moliere",
+      "long": "Meet Molière: Comedian and playwright of The Misanthrope and Tartuffe in Louis XIV's France. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-moliere?cssADS=actor-moliere",
+      "status": "pending"
+    },
+    {
+      "n": 264,
+      "name": "actor-catherine-the-great",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/catherine-the-great.jpg",
+      "x": "Meet Catherine the Great (Екатерина II Великая): Empress who expanded the Russian Empire and patronized the arts. Cast her in your MV, or ask her anything; she answers in Russian. cssstudio.app/a/act-ext-catherine-the-great?cssADS=actor-catherine-the-great",
+      "long": "Meet Catherine the Great (Екатерина II Великая): Empress who expanded the Russian Empire and patronized the arts. Cast her in your MV, or ask her anything; she answers in Russian. cssstudio.app/a/act-ext-catherine-the-great?cssADS=actor-catherine-the-great",
+      "status": "pending"
+    },
+    {
+      "n": 265,
+      "name": "actor-ibn-al-haytham",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ibn-al-haytham.jpg",
+      "x": "Meet Ibn al-Haytham (ابن الهيثم): Father of optics and scientific method, author of the Book of Optics. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ibn-al-haytham?cssADS=actor-ibn-al-haytham",
+      "long": "Meet Ibn al-Haytham (ابن الهيثم): Father of optics and scientific method, author of the Book of Optics. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ibn-al-haytham?cssADS=actor-ibn-al-haytham",
+      "status": "pending"
+    },
+    {
+      "n": 266,
+      "name": "actor-esther",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/esther.jpg",
+      "x": "Meet Esther (אֶסְתֵּר): Hebrew queen who saved her people from a plot in the Persian court. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-esther?cssADS=actor-esther",
+      "long": "Meet Esther (אֶסְתֵּר): Hebrew queen who saved her people from a plot in the Persian court. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-esther?cssADS=actor-esther",
+      "status": "pending"
+    },
+    {
+      "n": 267,
+      "name": "actor-mae-nak",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mae-nak.jpg",
+      "x": "Meet Mae Nak (แม่หมาก): Ghost of Thai legend, a devoted mother whose love outlasted death. Cast her in your MV, or ask her anything; she answers in Thai. cssstudio.app/a/act-ext-mae-nak?cssADS=actor-mae-nak",
+      "long": "Meet Mae Nak (แม่หมาก): Ghost of Thai legend, a devoted mother whose love outlasted death. Cast her in your MV, or ask her anything; she answers in Thai. cssstudio.app/a/act-ext-mae-nak?cssADS=actor-mae-nak",
+      "status": "pending"
+    },
+    {
+      "n": 268,
+      "name": "actor-kim-yusin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/kim-yusin.jpg",
+      "x": "Meet Kim Yu-sin (金庾信): Silla general central to unification through the Tang alliance. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-kim-yusin?cssADS=actor-kim-yusin",
+      "long": "Meet Kim Yu-sin (金庾信): Silla general central to unification through the Tang alliance. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-kim-yusin?cssADS=actor-kim-yusin",
+      "status": "pending"
+    },
+    {
+      "n": 269,
+      "name": "actor-han-xin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/han-xin.jpg",
+      "x": "Meet Han Xin (韩信): Brilliant general who conquered Chu for Liu Bang. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-han-xin?cssADS=actor-han-xin",
+      "long": "Meet Han Xin (韩信): Brilliant general who conquered Chu for Liu Bang. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-han-xin?cssADS=actor-han-xin",
+      "status": "pending"
+    },
+    {
+      "n": 270,
+      "name": "actor-brahma",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/brahma.jpg",
+      "x": "Meet Brahma (ब्रह्मा): The Hindu god of creation and the Vedas, consort of Saraswati. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-brahma?cssADS=actor-brahma",
+      "long": "Meet Brahma (ब्रह्मा): The Hindu god of creation and the Vedas, consort of Saraswati. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-brahma?cssADS=actor-brahma",
+      "status": "pending"
+    },
+    {
+      "n": 271,
+      "name": "actor-tomoe-gozen",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tomoe-gozen.jpg",
+      "x": "Meet Tomoe Gozen (巴御前): Samurai woman praised for her skill in battle in the Tale of the Heike. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-tomoe-gozen?cssADS=actor-tomoe-gozen",
+      "long": "Meet Tomoe Gozen (巴御前): Samurai woman praised for her skill in battle in the Tale of the Heike. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-tomoe-gozen?cssADS=actor-tomoe-gozen",
+      "status": "pending"
+    },
+    {
+      "n": 272,
+      "name": "actor-hermes",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hermes.jpg",
+      "x": "Meet Hermes (Ἑρμῆς): Greek messenger god of travel, trade, and thieves. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-hermes?cssADS=actor-hermes",
+      "long": "Meet Hermes (Ἑρμῆς): Greek messenger god of travel, trade, and thieves. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-hermes?cssADS=actor-hermes",
+      "status": "pending"
+    },
+    {
+      "n": 273,
+      "name": "actor-sobek",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sobek.jpg",
+      "x": "Meet Sobek (𓋹𓆎𓈖): Egyptian god of the Nile's waters, power, and military prowess. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-sobek?cssADS=actor-sobek",
+      "long": "Meet Sobek (𓋹𓆎𓈖): Egyptian god of the Nile's waters, power, and military prowess. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-sobek?cssADS=actor-sobek",
+      "status": "pending"
+    },
+    {
+      "n": 274,
+      "name": "actor-alexandre-dumas",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/alexandre-dumas.jpg",
+      "x": "Meet Alexandre Dumas: Author of The Three Musketeers and The Count of Monte Cristo. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-alexandre-dumas?cssADS=actor-alexandre-dumas",
+      "long": "Meet Alexandre Dumas: Author of The Three Musketeers and The Count of Monte Cristo. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-alexandre-dumas?cssADS=actor-alexandre-dumas",
+      "status": "pending"
+    },
+    {
+      "n": 275,
+      "name": "actor-pushkin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/pushkin.jpg",
+      "x": "Meet Alexander Pushkin (Александр Сергеевич Пушкин): Russia's national poet who founded modern Russian literature. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-pushkin?cssADS=actor-pushkin",
+      "long": "Meet Alexander Pushkin (Александр Сергеевич Пушкин): Russia's national poet who founded modern Russian literature. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-pushkin?cssADS=actor-pushkin",
+      "status": "pending"
+    },
+    {
+      "n": 276,
+      "name": "actor-antarah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/antarah.jpg",
+      "x": "Meet Antarah ibn Shaddad (عنترة بن شداد): Pre-Islamic Arab warrior-poet famed for his verses of love and war. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-antarah?cssADS=actor-antarah",
+      "long": "Meet Antarah ibn Shaddad (عنترة بن شداد): Pre-Islamic Arab warrior-poet famed for his verses of love and war. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-antarah?cssADS=actor-antarah",
+      "status": "pending"
+    },
+    {
+      "n": 277,
+      "name": "actor-ruth",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ruth.jpg",
+      "x": "Meet Ruth (רוּת): Moabite woman whose loyalty to Naomi made her an ancestor of King David. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-ruth?cssADS=actor-ruth",
+      "long": "Meet Ruth (רוּת): Moabite woman whose loyalty to Naomi made her an ancestor of King David. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-ruth?cssADS=actor-ruth",
+      "status": "pending"
+    },
+    {
+      "n": 278,
+      "name": "actor-diponegoro",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/diponegoro.jpg",
+      "x": "Meet Prince Diponegoro (Pangeran Diponegoro): Javanese prince who led the five-year Java War against the Dutch. Cast him in your MV, or ask him anything; he answers in Indonesian. cssstudio.app/a/act-ext-diponegoro?cssADS=actor-diponegoro",
+      "long": "Meet Prince Diponegoro (Pangeran Diponegoro): Javanese prince who led the five-year Java War against the Dutch. Cast him in your MV, or ask him anything; he answers in Indonesian. cssstudio.app/a/act-ext-diponegoro?cssADS=actor-diponegoro",
+      "status": "pending"
+    },
+    {
+      "n": 279,
+      "name": "actor-hong-gildong",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hong-gildong.jpg",
+      "x": "Meet Hong Gil-dong (홍길동): Hero of a Joseon novel who robbed the corrupt to help the poor. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-hong-gildong?cssADS=actor-hong-gildong",
+      "long": "Meet Hong Gil-dong (홍길동): Hero of a Joseon novel who robbed the corrupt to help the poor. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-hong-gildong?cssADS=actor-hong-gildong",
+      "status": "pending"
+    },
+    {
+      "n": 280,
+      "name": "actor-zhang-qian",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhang-qian.jpg",
+      "x": "Meet Zhang Qian (张骞): Han envoy whose journeys opened the Silk Road. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhang-qian?cssADS=actor-zhang-qian",
+      "long": "Meet Zhang Qian (张骞): Han envoy whose journeys opened the Silk Road. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhang-qian?cssADS=actor-zhang-qian",
+      "status": "pending"
+    },
+    {
+      "n": 281,
+      "name": "actor-kali",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/kali.jpg",
+      "x": "Meet Kali (काली): Hindu goddess of time and transformation, revered as the Divine Mother. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-kali?cssADS=actor-kali",
+      "long": "Meet Kali (काली): Hindu goddess of time and transformation, revered as the Divine Mother. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-kali?cssADS=actor-kali",
+      "status": "pending"
+    },
+    {
+      "n": 282,
+      "name": "actor-shizuka-gozen",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shizuka-gozen.jpg",
+      "x": "Meet Shizuka Gozen (静御前): Shirabyōshi dancer and beloved of Minamoto no Yoshitsune. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-shizuka-gozen?cssADS=actor-shizuka-gozen",
+      "long": "Meet Shizuka Gozen (静御前): Shirabyōshi dancer and beloved of Minamoto no Yoshitsune. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-shizuka-gozen?cssADS=actor-shizuka-gozen",
+      "status": "pending"
+    },
+    {
+      "n": 283,
+      "name": "actor-ares",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ares.jpg",
+      "x": "Meet Ares (Ἄρης): Greek god of brutal warfare and bloodshed. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-ares?cssADS=actor-ares",
+      "long": "Meet Ares (Ἄρης): Greek god of brutal warfare and bloodshed. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-ares?cssADS=actor-ares",
+      "status": "pending"
+    },
+    {
+      "n": 284,
+      "name": "actor-maat",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/maat.jpg",
+      "x": "Meet Maat (mꜣꜥt): Egyptian goddess personifying truth, order, and cosmic balance. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-maat?cssADS=actor-maat",
+      "long": "Meet Maat (mꜣꜥt): Egyptian goddess personifying truth, order, and cosmic balance. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-maat?cssADS=actor-maat",
+      "status": "pending"
+    },
+    {
+      "n": 285,
+      "name": "actor-jules-verne",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jules-verne.jpg",
+      "x": "Meet Jules Verne: French novelist of Twenty Thousand Leagues Under the Sea. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-jules-verne?cssADS=actor-jules-verne",
+      "long": "Meet Jules Verne: French novelist of Twenty Thousand Leagues Under the Sea. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-jules-verne?cssADS=actor-jules-verne",
+      "status": "pending"
+    },
+    {
+      "n": 286,
+      "name": "actor-tolstoy",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tolstoy.jpg",
+      "x": "Meet Leo Tolstoy (Лев Николаевич Толстой): Count Tolstoy, author of War and Peace and champion of nonviolence. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-tolstoy?cssADS=actor-tolstoy",
+      "long": "Meet Leo Tolstoy (Лев Николаевич Толстой): Count Tolstoy, author of War and Peace and champion of nonviolence. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-tolstoy?cssADS=actor-tolstoy",
+      "status": "pending"
+    },
+    {
+      "n": 287,
+      "name": "actor-imru-al-qais",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/imru-al-qais.jpg",
+      "x": "Meet Imru' al-Qais (امرؤ القيس): Among the seven great pre-Islamic qasida poets of Arabia. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-imru-al-qais?cssADS=actor-imru-al-qais",
+      "long": "Meet Imru' al-Qais (امرؤ القيس): Among the seven great pre-Islamic qasida poets of Arabia. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-imru-al-qais?cssADS=actor-imru-al-qais",
+      "status": "pending"
+    },
+    {
+      "n": 288,
+      "name": "actor-enki",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/enki.jpg",
+      "x": "Meet Enki (𒀭𒂗𒆠): Mesopotamian god of wisdom, magic and fresh waters. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-enki?cssADS=actor-enki",
+      "long": "Meet Enki (𒀭𒂗𒆠): Mesopotamian god of wisdom, magic and fresh waters. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-enki?cssADS=actor-enki",
+      "status": "pending"
+    },
+    {
+      "n": 289,
+      "name": "actor-kartini",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/kartini.jpg",
+      "x": "Meet Kartini: Javanese noblewoman whose letters championed women's education. Cast her in your MV, or ask her anything; she answers in Indonesian. cssstudio.app/a/act-ext-kartini?cssADS=actor-kartini",
+      "long": "Meet Kartini: Javanese noblewoman whose letters championed women's education. Cast her in your MV, or ask her anything; she answers in Indonesian. cssstudio.app/a/act-ext-kartini?cssADS=actor-kartini",
+      "status": "pending"
+    },
+    {
+      "n": 290,
+      "name": "actor-manco-capac",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/manco-capac.jpg",
+      "x": "Meet Manco Cápac (Manqu Qhapaq): Legendary founder who led the Inca migration from Lake Titicaca to Cuzco. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-manco-capac?cssADS=actor-manco-capac",
+      "long": "Meet Manco Cápac (Manqu Qhapaq): Legendary founder who led the Inca migration from Lake Titicaca to Cuzco. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-manco-capac?cssADS=actor-manco-capac",
+      "status": "pending"
+    },
+    {
+      "n": 291,
+      "name": "actor-huo-qubing",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/huo-qubing.jpg",
+      "x": "Meet Huo Qubing (霍去病): Young general who broke the Xiongnu in the Hexi Corridor. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-huo-qubing?cssADS=actor-huo-qubing",
+      "long": "Meet Huo Qubing (霍去病): Young general who broke the Xiongnu in the Hexi Corridor. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-huo-qubing?cssADS=actor-huo-qubing",
+      "status": "pending"
+    },
+    {
+      "n": 292,
+      "name": "actor-murugan",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/murugan.jpg",
+      "x": "Meet Murugan (முருகன்): Tamil god of war, youth, victory and love, son of Shiva. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-murugan?cssADS=actor-murugan",
+      "long": "Meet Murugan (முருகன்): Tamil god of war, youth, victory and love, son of Shiva. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-murugan?cssADS=actor-murugan",
+      "status": "pending"
+    },
+    {
+      "n": 293,
+      "name": "actor-ikkyu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ikkyu.jpg",
+      "x": "Meet Ikkyū (一休宗純): Ikkyū, Zen master renowned for his unorthodox poetry and independent spirit. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-ikkyu?cssADS=actor-ikkyu",
+      "long": "Meet Ikkyū (一休宗純): Ikkyū, Zen master renowned for his unorthodox poetry and independent spirit. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-ikkyu?cssADS=actor-ikkyu",
+      "status": "pending"
+    },
+    {
+      "n": 294,
+      "name": "actor-hephaestus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hephaestus.jpg",
+      "x": "Meet Hephaestus (Ἥφαιστος): Greek god of metalworking, fire, and craftsmanship. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-hephaestus?cssADS=actor-hephaestus",
+      "long": "Meet Hephaestus (Ἥφαιστος): Greek god of metalworking, fire, and craftsmanship. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-hephaestus?cssADS=actor-hephaestus",
+      "status": "pending"
+    },
+    {
+      "n": 295,
+      "name": "actor-apep",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/apep.jpg",
+      "x": "Meet Apep (ꜥꜣpp): Egyptian serpent god of chaos who daily threatens the sun god Ra. Cast it in your MV, or ask it anything; it answers in Arabic. cssstudio.app/a/act-ext-apep?cssADS=actor-apep",
+      "long": "Meet Apep (ꜥꜣpp): Egyptian serpent god of chaos who daily threatens the sun god Ra. Cast it in your MV, or ask it anything; it answers in Arabic. cssstudio.app/a/act-ext-apep?cssADS=actor-apep",
+      "status": "pending"
+    },
+    {
+      "n": 296,
+      "name": "actor-elizabeth-i",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/elizabeth-i.jpg",
+      "x": "Meet Elizabeth I: Queen of England whose reign saw naval victory over Spain and a flowering of drama. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-elizabeth-i?cssADS=actor-elizabeth-i",
+      "long": "Meet Elizabeth I: Queen of England whose reign saw naval victory over Spain and a flowering of drama. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-elizabeth-i?cssADS=actor-elizabeth-i",
+      "status": "pending"
+    },
+    {
+      "n": 297,
+      "name": "actor-tchaikovsky",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tchaikovsky.jpg",
+      "x": "Meet Pyotr Tchaikovsky (Пётр Ильич Чайковский): Composer of Swan Lake and the 1812 Overture. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-tchaikovsky?cssADS=actor-tchaikovsky",
+      "long": "Meet Pyotr Tchaikovsky (Пётр Ильич Чайковский): Composer of Swan Lake and the 1812 Overture. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-tchaikovsky?cssADS=actor-tchaikovsky",
+      "status": "pending"
+    },
+    {
+      "n": 298,
+      "name": "actor-zubaidah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zubaidah.jpg",
+      "x": "Meet Zubaidah bint Ja'far (زبيدة بنت جعفر): Abbasid princess who built wells along the pilgrim road to Mecca. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-zubaidah?cssADS=actor-zubaidah",
+      "long": "Meet Zubaidah bint Ja'far (زبيدة بنت جعفر): Abbasid princess who built wells along the pilgrim road to Mecca. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-zubaidah?cssADS=actor-zubaidah",
+      "status": "pending"
+    },
+    {
+      "n": 299,
+      "name": "actor-tiamat",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tiamat.jpg",
+      "x": "Meet Tiamat: Primordial chaos goddess of the Mesopotamian creation myth, slain by Marduk. Cast it in your MV, or ask it anything; it answers in Arabic. cssstudio.app/a/act-ext-tiamat?cssADS=actor-tiamat",
+      "long": "Meet Tiamat: Primordial chaos goddess of the Mesopotamian creation myth, slain by Marduk. Cast it in your MV, or ask it anything; it answers in Arabic. cssstudio.app/a/act-ext-tiamat?cssADS=actor-tiamat",
+      "status": "pending"
+    },
+    {
+      "n": 300,
+      "name": "actor-hayam-wuruk",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hayam-wuruk.jpg",
+      "x": "Meet Hayam Wuruk: Majapahit emperor remembered for the empire's broadest territorial reach. Cast him in your MV, or ask him anything; he answers in Indonesian. cssstudio.app/a/act-ext-hayam-wuruk?cssADS=actor-hayam-wuruk",
+      "long": "Meet Hayam Wuruk: Majapahit emperor remembered for the empire's broadest territorial reach. Cast him in your MV, or ask him anything; he answers in Indonesian. cssstudio.app/a/act-ext-hayam-wuruk?cssADS=actor-hayam-wuruk",
+      "status": "pending"
+    },
+    {
+      "n": 301,
+      "name": "actor-mama-ocllo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mama-ocllo.jpg",
+      "x": "Meet Mama Ocllo: Traditional wife and co-founder of the Inca royal line, credited with agriculture and weaving. Cast her in your MV, or ask her anything; she answers in Quechua. cssstudio.app/a/act-ext-mama-ocllo?cssADS=actor-mama-ocllo",
+      "long": "Meet Mama Ocllo: Traditional wife and co-founder of the Inca royal line, credited with agriculture and weaving. Cast her in your MV, or ask her anything; she answers in Quechua. cssstudio.app/a/act-ext-mama-ocllo?cssADS=actor-mama-ocllo",
+      "status": "pending"
+    },
+    {
+      "n": 302,
+      "name": "actor-ban-chao",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ban-chao.jpg",
+      "x": "Meet Ban Chao (班超): General whose diplomacy brought the Western Regions into Han hands. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-ban-chao?cssADS=actor-ban-chao",
+      "long": "Meet Ban Chao (班超): General whose diplomacy brought the Western Regions into Han hands. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-ban-chao?cssADS=actor-ban-chao",
+      "status": "pending"
+    },
+    {
+      "n": 303,
+      "name": "actor-indra",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/indra.jpg",
+      "x": "Meet Indra (इन्द्र): Vedic god of thunder, storms, kingship and the heavens. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-indra?cssADS=actor-indra",
+      "long": "Meet Indra (इन्द्र): Vedic god of thunder, storms, kingship and the heavens. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-indra?cssADS=actor-indra",
+      "status": "pending"
+    },
+    {
+      "n": 304,
+      "name": "actor-sen-no-rikyu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sen-no-rikyu.jpg",
+      "x": "Meet Sen no Rikyū (千利休): Tea master who codified the wabi-cha philosophy of the Japanese tea ceremony. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sen-no-rikyu?cssADS=actor-sen-no-rikyu",
+      "long": "Meet Sen no Rikyū (千利休): Tea master who codified the wabi-cha philosophy of the Japanese tea ceremony. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sen-no-rikyu?cssADS=actor-sen-no-rikyu",
+      "status": "pending"
+    },
+    {
+      "n": 305,
+      "name": "actor-cronus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/cronus.jpg",
+      "x": "Meet Cronus (Κρόνος): Greek titan who ruled the golden age and devoured his children. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-cronus?cssADS=actor-cronus",
+      "long": "Meet Cronus (Κρόνος): Greek titan who ruled the golden age and devoured his children. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-cronus?cssADS=actor-cronus",
+      "status": "pending"
+    },
+    {
+      "n": 306,
+      "name": "actor-sekhmet",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sekhmet.jpg",
+      "x": "Meet Sekhmet (Sḫmt): Egyptian lioness goddess of war and plague, invoked for protection and healing. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-sekhmet?cssADS=actor-sekhmet",
+      "long": "Meet Sekhmet (Sḫmt): Egyptian lioness goddess of war and plague, invoked for protection and healing. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-sekhmet?cssADS=actor-sekhmet",
+      "status": "pending"
+    },
+    {
+      "n": 307,
+      "name": "actor-henry-viii",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/henry-viii.jpg",
+      "x": "Meet Henry VIII: King of England who broke with Rome and married six times. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-henry-viii?cssADS=actor-henry-viii",
+      "long": "Meet Henry VIII: King of England who broke with Rome and married six times. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-henry-viii?cssADS=actor-henry-viii",
+      "status": "pending"
+    },
+    {
+      "n": 308,
+      "name": "actor-dostoevsky",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/dostoevsky.jpg",
+      "x": "Meet Fyodor Dostoevsky (Фёдор Михайлович Достоевский): Novelist who wrote Crime and Punishment and The Brothers Karamazov. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-dostoevsky?cssADS=actor-dostoevsky",
+      "long": "Meet Fyodor Dostoevsky (Фёдор Михайлович Достоевский): Novelist who wrote Crime and Punishment and The Brothers Karamazov. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-dostoevsky?cssADS=actor-dostoevsky",
+      "status": "pending"
+    },
+    {
+      "n": 309,
+      "name": "actor-layla",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/layla.jpg",
+      "x": "Meet Layla (ليلى العامرية): Legendary poetess beloved by Qays, the model for Majnun. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-layla?cssADS=actor-layla",
+      "long": "Meet Layla (ليلى العامرية): Legendary poetess beloved by Qays, the model for Majnun. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-layla?cssADS=actor-layla",
+      "status": "pending"
+    },
+    {
+      "n": 310,
+      "name": "actor-ashurbanipal",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ashurbanipal.jpg",
+      "x": "Meet Ashurbanipal (𒀸𒋩𒆕𒀀): Last great king of Assyria, builder of Nineveh's library. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ashurbanipal?cssADS=actor-ashurbanipal",
+      "long": "Meet Ashurbanipal (𒀸𒋩𒆕𒀀): Last great king of Assyria, builder of Nineveh's library. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ashurbanipal?cssADS=actor-ashurbanipal",
+      "status": "pending"
+    },
+    {
+      "n": 311,
+      "name": "actor-suryavarman-ii",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/suryavarman-ii.jpg",
+      "x": "Meet Suryavarman II (សូរ្យវរ្ម័នទី២): Khmer emperor who commissioned Angkor Wat and ruled a vast empire. Cast him in your MV, or ask him anything; he answers in Khmer. cssstudio.app/a/act-ext-suryavarman-ii?cssADS=actor-suryavarman-ii",
+      "long": "Meet Suryavarman II (សូរ្យវរ្ម័នទី២): Khmer emperor who commissioned Angkor Wat and ruled a vast empire. Cast him in your MV, or ask him anything; he answers in Khmer. cssstudio.app/a/act-ext-suryavarman-ii?cssADS=actor-suryavarman-ii",
+      "status": "pending"
+    },
+    {
+      "n": 312,
+      "name": "actor-manco-inca",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/manco-inca.jpg",
+      "x": "Meet Manco Inca (Manco Inca Yupanqui): Manco Inca founded the rebel Neo-Inca state at Vilcabamba in 1537. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-manco-inca?cssADS=actor-manco-inca",
+      "long": "Meet Manco Inca (Manco Inca Yupanqui): Manco Inca founded the rebel Neo-Inca state at Vilcabamba in 1537. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-manco-inca?cssADS=actor-manco-inca",
+      "status": "pending"
+    },
+    {
+      "n": 313,
+      "name": "actor-cai-wenji",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/cai-wenji.jpg",
+      "x": "Meet Cai Wenji (蔡文姬): Poet and musician who suffered captivity and composed 'Eighteen Songs of a Nomad Flute'. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-cai-wenji?cssADS=actor-cai-wenji",
+      "long": "Meet Cai Wenji (蔡文姬): Poet and musician who suffered captivity and composed 'Eighteen Songs of a Nomad Flute'. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-cai-wenji?cssADS=actor-cai-wenji",
+      "status": "pending"
+    },
+    {
+      "n": 314,
+      "name": "actor-bhishma",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bhishma.jpg",
+      "x": "Meet Bhishma (भीष्म): Devoted warrior of the Mahabharata, bound by oath to serve Hastinapura. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-bhishma?cssADS=actor-bhishma",
+      "long": "Meet Bhishma (भीष्म): Devoted warrior of the Mahabharata, bound by oath to serve Hastinapura. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-bhishma?cssADS=actor-bhishma",
+      "status": "pending"
+    },
+    {
+      "n": 315,
+      "name": "actor-toyotomi-hideyoshi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/toyotomi-hideyoshi.jpg",
+      "x": "Meet Toyotomi Hideyoshi (豊臣秀吉): Peasant-born commander who completed the unification of Japan. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-toyotomi-hideyoshi?cssADS=actor-toyotomi-hideyoshi",
+      "long": "Meet Toyotomi Hideyoshi (豊臣秀吉): Peasant-born commander who completed the unification of Japan. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-toyotomi-hideyoshi?cssADS=actor-toyotomi-hideyoshi",
+      "status": "pending"
+    },
+    {
+      "n": 316,
+      "name": "actor-minotaur",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/minotaur.jpg",
+      "x": "Meet Minotaur (Μινώταυρος): Half-man half-bull creature imprisoned in the Cretan labyrinth. Cast it in your MV, or ask it anything; it answers in Greek. cssstudio.app/a/act-ext-minotaur?cssADS=actor-minotaur",
+      "long": "Meet Minotaur (Μινώταυρος): Half-man half-bull creature imprisoned in the Cretan labyrinth. Cast it in your MV, or ask it anything; it answers in Greek. cssstudio.app/a/act-ext-minotaur?cssADS=actor-minotaur",
+      "status": "pending"
+    },
+    {
+      "n": 317,
+      "name": "actor-nephthys",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/nephthys.jpg",
+      "x": "Meet Nephthys (Nebt-Het): Egyptian goddess of mourning, funerary rites, and protection of the dead. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-nephthys?cssADS=actor-nephthys",
+      "long": "Meet Nephthys (Nebt-Het): Egyptian goddess of mourning, funerary rites, and protection of the dead. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-nephthys?cssADS=actor-nephthys",
+      "status": "pending"
+    },
+    {
+      "n": 318,
+      "name": "actor-robin-hood",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/robin-hood.jpg",
+      "x": "Meet Robin Hood: Legendary English outlaw said to rob the rich and give to the poor. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-robin-hood?cssADS=actor-robin-hood",
+      "long": "Meet Robin Hood: Legendary English outlaw said to rob the rich and give to the poor. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-robin-hood?cssADS=actor-robin-hood",
+      "status": "pending"
+    },
+    {
+      "n": 319,
+      "name": "actor-koschei",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/koschei.jpg",
+      "x": "Meet Koschei the Deathless (Кощей Бессмертный): Undying Slavic sorcerer whose death was hidden in a needle. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-koschei?cssADS=actor-koschei",
+      "long": "Meet Koschei the Deathless (Кощей Бессмертный): Undying Slavic sorcerer whose death was hidden in a needle. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-koschei?cssADS=actor-koschei",
+      "status": "pending"
+    },
+    {
+      "n": 320,
+      "name": "actor-majnun",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/majnun.jpg",
+      "x": "Meet Majnun (Qays) (قيس بن الملوّح): Poet Qays, driven to madness by his unrequited love for Layla. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-majnun?cssADS=actor-majnun",
+      "long": "Meet Majnun (Qays) (قيس بن الملوّح): Poet Qays, driven to madness by his unrequited love for Layla. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-majnun?cssADS=actor-majnun",
+      "status": "pending"
+    },
+    {
+      "n": 321,
+      "name": "actor-semiramis",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/semiramis.jpg",
+      "x": "Meet Semiramis (Šammuramat): Legendary Assyrian queen, said to have built wonders of Babylon. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-semiramis?cssADS=actor-semiramis",
+      "long": "Meet Semiramis (Šammuramat): Legendary Assyrian queen, said to have built wonders of Babylon. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-semiramis?cssADS=actor-semiramis",
+      "status": "pending"
+    },
+    {
+      "n": 322,
+      "name": "actor-bayinnaung",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bayinnaung.jpg",
+      "x": "Meet Bayinnaung (ဘုရင့်နောင်): Burmese monarch who expanded the first Toungoo empire across mainland and coast. Cast him in your MV, or ask him anything; he answers in Burmese. cssstudio.app/a/act-ext-bayinnaung?cssADS=actor-bayinnaung",
+      "long": "Meet Bayinnaung (ဘုရင့်နောင်): Burmese monarch who expanded the first Toungoo empire across mainland and coast. Cast him in your MV, or ask him anything; he answers in Burmese. cssstudio.app/a/act-ext-bayinnaung?cssADS=actor-bayinnaung",
+      "status": "pending"
+    },
+    {
+      "n": 323,
+      "name": "actor-huayna-capac",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/huayna-capac.jpg",
+      "x": "Meet Huayna Cápac (Waýna Qhápak): Huayna Capac expanded the Inca empire before smallpox began devastating it. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-huayna-capac?cssADS=actor-huayna-capac",
+      "long": "Meet Huayna Cápac (Waýna Qhápak): Huayna Capac expanded the Inca empire before smallpox began devastating it. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-huayna-capac?cssADS=actor-huayna-capac",
+      "status": "pending"
+    },
+    {
+      "n": 324,
+      "name": "actor-hua-tuo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hua-tuo.jpg",
+      "x": "Meet Hua Tuo (华佗): Physician credited with anesthesia and Five Animals Frolics. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-hua-tuo?cssADS=actor-hua-tuo",
+      "long": "Meet Hua Tuo (华佗): Physician credited with anesthesia and Five Animals Frolics. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-hua-tuo?cssADS=actor-hua-tuo",
+      "status": "pending"
+    },
+    {
+      "n": 325,
+      "name": "actor-karna",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/karna.jpg",
+      "x": "Meet Karna (迦尔納): Hero of the Mahabharata, son of the sun, known for generosity and loyalty. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-karna?cssADS=actor-karna",
+      "long": "Meet Karna (迦尔納): Hero of the Mahabharata, son of the sun, known for generosity and loyalty. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-karna?cssADS=actor-karna",
+      "status": "pending"
+    },
+    {
+      "n": 326,
+      "name": "actor-akechi-mitsuhide",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/akechi-mitsuhide.jpg",
+      "x": "Meet Akechi Mitsuhide (明智光秀): General remembered for the Honnō-ji coup against Oda Nobunaga in 1582. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-akechi-mitsuhide?cssADS=actor-akechi-mitsuhide",
+      "long": "Meet Akechi Mitsuhide (明智光秀): General remembered for the Honnō-ji coup against Oda Nobunaga in 1582. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-akechi-mitsuhide?cssADS=actor-akechi-mitsuhide",
+      "status": "pending"
+    },
+    {
+      "n": 327,
+      "name": "actor-perseus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/perseus.jpg",
+      "x": "Meet Perseus (Περσεύς): Greek hero who slew the Gorgon Medusa and rescued Andromeda. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-perseus?cssADS=actor-perseus",
+      "long": "Meet Perseus (Περσεύς): Greek hero who slew the Gorgon Medusa and rescued Andromeda. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-perseus?cssADS=actor-perseus",
+      "status": "pending"
+    },
+    {
+      "n": 328,
+      "name": "actor-narmer",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/narmer.jpg",
+      "x": "Meet Narmer (𓆣𓌸): Early Egyptian pharaoh who unified Upper and Lower Egypt, c. 3100 BC. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-narmer?cssADS=actor-narmer",
+      "long": "Meet Narmer (𓆣𓌸): Early Egyptian pharaoh who unified Upper and Lower Egypt, c. 3100 BC. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-narmer?cssADS=actor-narmer",
+      "status": "pending"
+    },
+    {
+      "n": 329,
+      "name": "actor-charles-dickens",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/charles-dickens.jpg",
+      "x": "Meet Charles Dickens: Victorian novelist whose works such as Oliver Twist defined the era's fiction. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-charles-dickens?cssADS=actor-charles-dickens",
+      "long": "Meet Charles Dickens: Victorian novelist whose works such as Oliver Twist defined the era's fiction. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-charles-dickens?cssADS=actor-charles-dickens",
+      "status": "pending"
+    },
+    {
+      "n": 330,
+      "name": "actor-zmey-gorynych",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zmey-gorynych.jpg",
+      "x": "Meet Zmey Gorynych (Змей Горыныч): Three-headed dragon slain by Dobrynya Nikitich in Slavic epics. Cast it in your MV, or ask it anything; it answers in Russian. cssstudio.app/a/act-ext-zmey-gorynych?cssADS=actor-zmey-gorynych",
+      "long": "Meet Zmey Gorynych (Змей Горыныч): Three-headed dragon slain by Dobrynya Nikitich in Slavic epics. Cast it in your MV, or ask it anything; it answers in Russian. cssstudio.app/a/act-ext-zmey-gorynych?cssADS=actor-zmey-gorynych",
+      "status": "pending"
+    },
+    {
+      "n": 331,
+      "name": "actor-shajar-al-durr",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shajar-al-durr.jpg",
+      "x": "Meet Shajar al-Durr (شجر الدر): Ruled Egypt as sultana in 1250, between the Ayyubids and Mamluks. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-shajar-al-durr?cssADS=actor-shajar-al-durr",
+      "long": "Meet Shajar al-Durr (شجر الدر): Ruled Egypt as sultana in 1250, between the Ayyubids and Mamluks. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-shajar-al-durr?cssADS=actor-shajar-al-durr",
+      "status": "pending"
+    },
+    {
+      "n": 332,
+      "name": "actor-lapulapu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/lapulapu.jpg",
+      "x": "Meet Lapulapu: Cebuano chief associated in national memory with the 1521 Battle of Mactan. Cast him in your MV, or ask him anything; he answers in Cebuano. cssstudio.app/a/act-ext-lapulapu?cssADS=actor-lapulapu",
+      "long": "Meet Lapulapu: Cebuano chief associated in national memory with the 1521 Battle of Mactan. Cast him in your MV, or ask him anything; he answers in Cebuano. cssstudio.app/a/act-ext-lapulapu?cssADS=actor-lapulapu",
+      "status": "pending"
+    },
+    {
+      "n": 333,
+      "name": "actor-pachamama",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/pachamama.jpg",
+      "x": "Meet Pachamama: Andean earth mother, still honored in daily offerings. Cast her in your MV, or ask her anything; she answers in Quechua. cssstudio.app/a/act-ext-pachamama?cssADS=actor-pachamama",
+      "long": "Meet Pachamama: Andean earth mother, still honored in daily offerings. Cast her in your MV, or ask her anything; she answers in Quechua. cssstudio.app/a/act-ext-pachamama?cssADS=actor-pachamama",
+      "status": "pending"
+    },
+    {
+      "n": 334,
+      "name": "actor-sun-quan",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sun-quan.jpg",
+      "x": "Meet Sun Quan (孙权): Emperor of Wu who held the south against Cao Cao. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-sun-quan?cssADS=actor-sun-quan",
+      "long": "Meet Sun Quan (孙权): Emperor of Wu who held the south against Cao Cao. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-sun-quan?cssADS=actor-sun-quan",
+      "status": "pending"
+    },
+    {
+      "n": 335,
+      "name": "actor-duryodhana",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/duryodhana.jpg",
+      "x": "Meet Duryodhana (दुर्योधन): Eldest Kaurava prince who refused to yield the Pandavas' kingdom. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-duryodhana?cssADS=actor-duryodhana",
+      "long": "Meet Duryodhana (दुर्योधन): Eldest Kaurava prince who refused to yield the Pandavas' kingdom. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-duryodhana?cssADS=actor-duryodhana",
+      "status": "pending"
+    },
+    {
+      "n": 336,
+      "name": "actor-takeda-shingen",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/takeda-shingen.jpg",
+      "x": "Meet Takeda Shingen (武田信玄): Daimyō of Kai, famed for his cavalry and rivalry with Uesugi Kenshin. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-takeda-shingen?cssADS=actor-takeda-shingen",
+      "long": "Meet Takeda Shingen (武田信玄): Daimyō of Kai, famed for his cavalry and rivalry with Uesugi Kenshin. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-takeda-shingen?cssADS=actor-takeda-shingen",
+      "status": "pending"
+    },
+    {
+      "n": 337,
+      "name": "actor-theseus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/theseus.jpg",
+      "x": "Meet Theseus (Θησεύς): Athenian hero who slew the Minotaur in the Labyrinth of Crete. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-theseus?cssADS=actor-theseus",
+      "long": "Meet Theseus (Θησεύς): Athenian hero who slew the Minotaur in the Labyrinth of Crete. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-theseus?cssADS=actor-theseus",
+      "status": "pending"
+    },
+    {
+      "n": 338,
+      "name": "actor-thutmose-iii",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/thutmose-iii.jpg",
+      "x": "Meet Thutmose III (𓅝𓄟𓋴): Egyptian pharaoh of the 18th Dynasty who expanded the empire to the Euphrates. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-thutmose-iii?cssADS=actor-thutmose-iii",
+      "long": "Meet Thutmose III (𓅝𓄟𓋴): Egyptian pharaoh of the 18th Dynasty who expanded the empire to the Euphrates. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-thutmose-iii?cssADS=actor-thutmose-iii",
+      "status": "pending"
+    },
+    {
+      "n": 339,
+      "name": "actor-jane-austen",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jane-austen.jpg",
+      "x": "Meet Jane Austen: English novelist who wrote Pride and Prejudice and captured Regency society. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-jane-austen?cssADS=actor-jane-austen",
+      "long": "Meet Jane Austen: English novelist who wrote Pride and Prejudice and captured Regency society. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-jane-austen?cssADS=actor-jane-austen",
+      "status": "pending"
+    },
+    {
+      "n": 340,
+      "name": "actor-sadko",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sadko.jpg",
+      "x": "Meet Sadko (Садко): Legendary gusli player of Novgorod who sailed to an underwater palace. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-sadko?cssADS=actor-sadko",
+      "long": "Meet Sadko (Садко): Legendary gusli player of Novgorod who sailed to an underwater palace. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-sadko?cssADS=actor-sadko",
+      "status": "pending"
+    },
+    {
+      "n": 341,
+      "name": "actor-abu-nuwas",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/abu-nuwas.jpg",
+      "x": "Meet Abu Nuwas (أبو نواس): Abbasid court poet famed for wine and satirical verse. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-abu-nuwas?cssADS=actor-abu-nuwas",
+      "long": "Meet Abu Nuwas (أبو نواس): Abbasid court poet famed for wine and satirical verse. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-abu-nuwas?cssADS=actor-abu-nuwas",
+      "status": "pending"
+    },
+    {
+      "n": 342,
+      "name": "actor-bonifacio",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bonifacio.jpg",
+      "x": "Meet Andrés Bonifacio: Filipino revolutionary who founded the Katipunan and opened the independence struggle. Cast him in your MV, or ask him anything; he answers in Tagalog. cssstudio.app/a/act-ext-bonifacio?cssADS=actor-bonifacio",
+      "long": "Meet Andrés Bonifacio: Filipino revolutionary who founded the Katipunan and opened the independence struggle. Cast him in your MV, or ask him anything; he answers in Tagalog. cssstudio.app/a/act-ext-bonifacio?cssADS=actor-bonifacio",
+      "status": "pending"
+    },
+    {
+      "n": 343,
+      "name": "actor-inca-garcilaso",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/inca-garcilaso.jpg",
+      "x": "Meet Inca Garcilaso de la Vega (Gómez Suárez de Figueroa): Inca Garcilaso de la Vega wrote foundational Spanish chronicles of Inca history. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-inca-garcilaso?cssADS=actor-inca-garcilaso",
+      "long": "Meet Inca Garcilaso de la Vega (Gómez Suárez de Figueroa): Inca Garcilaso de la Vega wrote foundational Spanish chronicles of Inca history. Cast him in your MV, or ask him anything; he answers in Quechua. cssstudio.app/a/act-ext-inca-garcilaso?cssADS=actor-inca-garcilaso",
+      "status": "pending"
+    },
+    {
+      "n": 344,
+      "name": "actor-zhou-yu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhou-yu.jpg",
+      "x": "Meet Zhou Yu (周瑜): Commander of Wu who won the Battle of Red Cliffs in 208. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhou-yu?cssADS=actor-zhou-yu",
+      "long": "Meet Zhou Yu (周瑜): Commander of Wu who won the Battle of Red Cliffs in 208. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhou-yu?cssADS=actor-zhou-yu",
+      "status": "pending"
+    },
+    {
+      "n": 345,
+      "name": "actor-shakuni",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shakuni.jpg",
+      "x": "Meet Shakuni (शकुनि): Maternal uncle of the Kauravas, whose dice game cost them their kingdom. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-shakuni?cssADS=actor-shakuni",
+      "long": "Meet Shakuni (शकुनि): Maternal uncle of the Kauravas, whose dice game cost them their kingdom. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-shakuni?cssADS=actor-shakuni",
+      "status": "pending"
+    },
+    {
+      "n": 346,
+      "name": "actor-uesugi-kenshin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/uesugi-kenshin.jpg",
+      "x": "Meet Uesugi Kenshin (上杉謙信): Daimyō of Echigo famed for the Kawanakajima campaigns against Takeda Shingen. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-uesugi-kenshin?cssADS=actor-uesugi-kenshin",
+      "long": "Meet Uesugi Kenshin (上杉謙信): Daimyō of Echigo famed for the Kawanakajima campaigns against Takeda Shingen. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-uesugi-kenshin?cssADS=actor-uesugi-kenshin",
+      "status": "pending"
+    },
+    {
+      "n": 347,
+      "name": "actor-jason",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jason.jpg",
+      "x": "Meet Jason (Ἰάσων): Leader of the Argonauts who sought the Golden Fleece in Colchis. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-jason?cssADS=actor-jason",
+      "long": "Meet Jason (Ἰάσων): Leader of the Argonauts who sought the Golden Fleece in Colchis. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-jason?cssADS=actor-jason",
+      "status": "pending"
+    },
+    {
+      "n": 348,
+      "name": "actor-amenhotep-iii",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/amenhotep-iii.jpg",
+      "x": "Meet Amenhotep III (ỉmn-ḥtp nỉwt-ỉmn): Powerful pharaoh of Egypt's golden age, builder of Luxor's colonnade. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-amenhotep-iii?cssADS=actor-amenhotep-iii",
+      "long": "Meet Amenhotep III (ỉmn-ḥtp nỉwt-ỉmn): Powerful pharaoh of Egypt's golden age, builder of Luxor's colonnade. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-amenhotep-iii?cssADS=actor-amenhotep-iii",
+      "status": "pending"
+    },
+    {
+      "n": 349,
+      "name": "actor-florence-nightingale",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/florence-nightingale.jpg",
+      "x": "Meet Florence Nightingale: English nurse who pioneered modern nursing and reformed wartime hospitals in Crimea. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-florence-nightingale?cssADS=actor-florence-nightingale",
+      "long": "Meet Florence Nightingale: English nurse who pioneered modern nursing and reformed wartime hospitals in Crimea. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-florence-nightingale?cssADS=actor-florence-nightingale",
+      "status": "pending"
+    },
+    {
+      "n": 350,
+      "name": "actor-dobrynya",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/dobrynya.jpg",
+      "x": "Meet Dobrynya Nikitich (Добрыня Никитич): Boiar-turned-bogatyr who slew Zmey Gorynych in Slavic epics. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-dobrynya?cssADS=actor-dobrynya",
+      "long": "Meet Dobrynya Nikitich (Добрыня Никитич): Boiar-turned-bogatyr who slew Zmey Gorynych in Slavic epics. Cast him in your MV, or ask him anything; he answers in Russian. cssstudio.app/a/act-ext-dobrynya?cssADS=actor-dobrynya",
+      "status": "pending"
+    },
+    {
+      "n": 351,
+      "name": "actor-al-idrisi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/al-idrisi.jpg",
+      "x": "Meet Al-Idrisi (أبو عبد الله محمد الإدريسي): Arab geographer who compiled a celebrated medieval world map. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-al-idrisi?cssADS=actor-al-idrisi",
+      "long": "Meet Al-Idrisi (أبو عبد الله محمد الإدريسي): Arab geographer who compiled a celebrated medieval world map. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-al-idrisi?cssADS=actor-al-idrisi",
+      "status": "pending"
+    },
+    {
+      "n": 352,
+      "name": "actor-parameswara",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/parameswara.jpg",
+      "x": "Meet Parameswara (ڤرميسوارا): Malay prince said to have founded Melaka after fleeing Temasek. Cast him in your MV, or ask him anything; he answers in Malay. cssstudio.app/a/act-ext-parameswara?cssADS=actor-parameswara",
+      "long": "Meet Parameswara (ڤرميسوارا): Malay prince said to have founded Melaka after fleeing Temasek. Cast him in your MV, or ask him anything; he answers in Malay. cssstudio.app/a/act-ext-parameswara?cssADS=actor-parameswara",
+      "status": "pending"
+    },
+    {
+      "n": 353,
+      "name": "actor-george-washington",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/george-washington.jpg",
+      "x": "Meet George Washington: Founding father and commander-in-chief of the Continental Army. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-george-washington?cssADS=actor-george-washington",
+      "long": "Meet George Washington: Founding father and commander-in-chief of the Continental Army. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-george-washington?cssADS=actor-george-washington",
+      "status": "pending"
+    },
+    {
+      "n": 354,
+      "name": "actor-zhao-yun",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhao-yun.jpg",
+      "x": "Meet Zhao Yun (趙雲): Shu general famed for his heroics at Changban and Hanzhong. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhao-yun?cssADS=actor-zhao-yun",
+      "long": "Meet Zhao Yun (趙雲): Shu general famed for his heroics at Changban and Hanzhong. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhao-yun?cssADS=actor-zhao-yun",
+      "status": "pending"
+    },
+    {
+      "n": 355,
+      "name": "actor-hiranyakashipu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hiranyakashipu.jpg",
+      "x": "Meet Hiranyakashipu (हिरण्यकशिपु): Asura king who demanded worship and was slain by Vishnu as man-lion. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-hiranyakashipu?cssADS=actor-hiranyakashipu",
+      "long": "Meet Hiranyakashipu (हिरण्यकशिपु): Asura king who demanded worship and was slain by Vishnu as man-lion. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-hiranyakashipu?cssADS=actor-hiranyakashipu",
+      "status": "pending"
+    },
+    {
+      "n": 356,
+      "name": "actor-date-masamune",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/date-masamune.jpg",
+      "x": "Meet Date Masamune (伊達政宗): Daimyō of Sendai known as the One-Eyed Dragon for his battlefield exploits. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-date-masamune?cssADS=actor-date-masamune",
+      "long": "Meet Date Masamune (伊達政宗): Daimyō of Sendai known as the One-Eyed Dragon for his battlefield exploits. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-date-masamune?cssADS=actor-date-masamune",
+      "status": "pending"
+    },
+    {
+      "n": 357,
+      "name": "actor-orpheus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/orpheus.jpg",
+      "x": "Meet Orpheus (Ὀρφεύς): Bard who charmed the underworld with his music to retrieve Eurydice. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-orpheus?cssADS=actor-orpheus",
+      "long": "Meet Orpheus (Ὀρφεύς): Bard who charmed the underworld with his music to retrieve Eurydice. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-orpheus?cssADS=actor-orpheus",
+      "status": "pending"
+    },
+    {
+      "n": 358,
+      "name": "actor-nefertari",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/nefertari.jpg",
+      "x": "Meet Nefertari (Nfrt-jrj Mrjt-n-Mwt): Beloved queen whose magnificent tomb survived almost intact. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-nefertari?cssADS=actor-nefertari",
+      "long": "Meet Nefertari (Nfrt-jrj Mrjt-n-Mwt): Beloved queen whose magnificent tomb survived almost intact. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-nefertari?cssADS=actor-nefertari",
+      "status": "pending"
+    },
+    {
+      "n": 359,
+      "name": "actor-ada-lovelace",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ada-lovelace.jpg",
+      "x": "Meet Ada Lovelace: Mathematician whose notes on Babbage's engine held the first program. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-ada-lovelace?cssADS=actor-ada-lovelace",
+      "long": "Meet Ada Lovelace: Mathematician whose notes on Babbage's engine held the first program. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-ada-lovelace?cssADS=actor-ada-lovelace",
+      "status": "pending"
+    },
+    {
+      "n": 360,
+      "name": "actor-snegurochka",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/snegurochka.jpg",
+      "x": "Meet Snegurochka (Снегурочка): Slavic folklore maiden of winter, melted by the spring sun. Cast her in your MV, or ask her anything; she answers in Russian. cssstudio.app/a/act-ext-snegurochka?cssADS=actor-snegurochka",
+      "long": "Meet Snegurochka (Снегурочка): Slavic folklore maiden of winter, melted by the spring sun. Cast her in your MV, or ask her anything; she answers in Russian. cssstudio.app/a/act-ext-snegurochka?cssADS=actor-snegurochka",
+      "status": "pending"
+    },
+    {
+      "n": 361,
+      "name": "actor-zenobia",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zenobia.jpg",
+      "x": "Meet Zenobia (𐡡𐡶 𐡦𐡡𐡩): Queen of Palmyra who led a famous revolt against Rome. Cast her in your MV, or ask her anything; she answers in Aramaic. cssstudio.app/a/act-ext-zenobia?cssADS=actor-zenobia",
+      "long": "Meet Zenobia (𐡡𐡶 𐡦𐡡𐡩): Queen of Palmyra who led a famous revolt against Rome. Cast her in your MV, or ask her anything; she answers in Aramaic. cssstudio.app/a/act-ext-zenobia?cssADS=actor-zenobia",
+      "status": "pending"
+    },
+    {
+      "n": 362,
+      "name": "actor-quang-trung",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/quang-trung.jpg",
+      "x": "Meet Quang Trung: Tây Sơn emperor who crushed the Qing army at Ngọc Hồi and Đống Đa. Cast him in your MV, or ask him anything; he answers in Vietnamese. cssstudio.app/a/act-ext-quang-trung?cssADS=actor-quang-trung",
+      "long": "Meet Quang Trung: Tây Sơn emperor who crushed the Qing army at Ngọc Hồi and Đống Đa. Cast him in your MV, or ask him anything; he answers in Vietnamese. cssstudio.app/a/act-ext-quang-trung?cssADS=actor-quang-trung",
+      "status": "pending"
+    },
+    {
+      "n": 363,
+      "name": "actor-benjamin-franklin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/benjamin-franklin.jpg",
+      "x": "Meet Benjamin Franklin: Statesman, scientist and printer who signed the Declaration. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-benjamin-franklin?cssADS=actor-benjamin-franklin",
+      "long": "Meet Benjamin Franklin: Statesman, scientist and printer who signed the Declaration. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-benjamin-franklin?cssADS=actor-benjamin-franklin",
+      "status": "pending"
+    },
+    {
+      "n": 364,
+      "name": "actor-sima-yi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sima-yi.jpg",
+      "x": "Meet Sima Yi (司马懿): Wei regent whose family later founded the Jin dynasty. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-sima-yi?cssADS=actor-sima-yi",
+      "long": "Meet Sima Yi (司马懿): Wei regent whose family later founded the Jin dynasty. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-sima-yi?cssADS=actor-sima-yi",
+      "status": "pending"
+    },
+    {
+      "n": 365,
+      "name": "actor-kamsa",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/kamsa.jpg",
+      "x": "Meet Kamsa (कंस): King of Mathura who killed his sister's children, fearing a prophecy. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-kamsa?cssADS=actor-kamsa",
+      "long": "Meet Kamsa (कंस): King of Mathura who killed his sister's children, fearing a prophecy. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-kamsa?cssADS=actor-kamsa",
+      "status": "pending"
+    },
+    {
+      "n": 366,
+      "name": "actor-sanada-yukimura",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sanada-yukimura.jpg",
+      "x": "Meet Sanada Yukimura (真田幸村): Sanada Yukimura, the celebrated young commander of the Siege of Osaka. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sanada-yukimura?cssADS=actor-sanada-yukimura",
+      "long": "Meet Sanada Yukimura (真田幸村): Sanada Yukimura, the celebrated young commander of the Siege of Osaka. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sanada-yukimura?cssADS=actor-sanada-yukimura",
+      "status": "pending"
+    },
+    {
+      "n": 367,
+      "name": "actor-ariadne",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ariadne.jpg",
+      "x": "Meet Ariadne (Ἀριάδνη): Cretan princess who helped Theseus with the Labyrinth's thread. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-ariadne?cssADS=actor-ariadne",
+      "long": "Meet Ariadne (Ἀριάδνη): Cretan princess who helped Theseus with the Labyrinth's thread. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-ariadne?cssADS=actor-ariadne",
+      "status": "pending"
+    },
+    {
+      "n": 368,
+      "name": "actor-tiye",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tiye.jpg",
+      "x": "Meet Queen Tiye (Ṯiꜣ): Great Royal Wife of Amenhotep III and mother of Akhenaten. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-tiye?cssADS=actor-tiye",
+      "long": "Meet Queen Tiye (Ṯiꜣ): Great Royal Wife of Amenhotep III and mother of Akhenaten. Cast her in your MV, or ask her anything; she answers in Arabic. cssstudio.app/a/act-ext-tiye?cssADS=actor-tiye",
+      "status": "pending"
+    },
+    {
+      "n": 369,
+      "name": "actor-hamlet",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hamlet.jpg",
+      "x": "Meet Hamlet: Shakespeare's tragic prince of Denmark, torn by indecision and revenge. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-hamlet?cssADS=actor-hamlet",
+      "long": "Meet Hamlet: Shakespeare's tragic prince of Denmark, torn by indecision and revenge. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-hamlet?cssADS=actor-hamlet",
+      "status": "pending"
+    },
+    {
+      "n": 370,
+      "name": "actor-jadwiga",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jadwiga.jpg",
+      "x": "Meet Jadwiga of Poland (Jadwiga Andegaweńska): Queen of Poland who founded the Jagiellonian dynasty in 1386. Cast her in your MV, or ask her anything; she answers in Polish. cssstudio.app/a/act-ext-jadwiga?cssADS=actor-jadwiga",
+      "long": "Meet Jadwiga of Poland (Jadwiga Andegaweńska): Queen of Poland who founded the Jagiellonian dynasty in 1386. Cast her in your MV, or ask her anything; she answers in Polish. cssstudio.app/a/act-ext-jadwiga?cssADS=actor-jadwiga",
+      "status": "pending"
+    },
+    {
+      "n": 371,
+      "name": "actor-osman-i",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/osman-i.jpg",
+      "x": "Meet Osman I (عثمان غازی): Founder of the Ottoman state, first bey of the beylik. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-osman-i?cssADS=actor-osman-i",
+      "long": "Meet Osman I (عثمان غازی): Founder of the Ottoman state, first bey of the beylik. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-osman-i?cssADS=actor-osman-i",
+      "status": "pending"
+    },
+    {
+      "n": 372,
+      "name": "actor-ly-thuong-kiet",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ly-thuong-kiet.jpg",
+      "x": "Meet Lý Thường Kiệt: Lý dynasty general famed for campaigns against Song China. Cast him in your MV, or ask him anything; he answers in Vietnamese. cssstudio.app/a/act-ext-ly-thuong-kiet?cssADS=actor-ly-thuong-kiet",
+      "long": "Meet Lý Thường Kiệt: Lý dynasty general famed for campaigns against Song China. Cast him in your MV, or ask him anything; he answers in Vietnamese. cssstudio.app/a/act-ext-ly-thuong-kiet?cssADS=actor-ly-thuong-kiet",
+      "status": "pending"
+    },
+    {
+      "n": 373,
+      "name": "actor-thomas-jefferson",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/thomas-jefferson.jpg",
+      "x": "Meet Thomas Jefferson: Author of the Declaration of Independence and third president. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-thomas-jefferson?cssADS=actor-thomas-jefferson",
+      "long": "Meet Thomas Jefferson: Author of the Declaration of Independence and third president. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-thomas-jefferson?cssADS=actor-thomas-jefferson",
+      "status": "pending"
+    },
+    {
+      "n": 374,
+      "name": "actor-du-fu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/du-fu.jpg",
+      "x": "Meet Du Fu (杜甫): Tang poet immortalized for poetry recording his troubled age. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-du-fu?cssADS=actor-du-fu",
+      "long": "Meet Du Fu (杜甫): Tang poet immortalized for poetry recording his troubled age. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-du-fu?cssADS=actor-du-fu",
+      "status": "pending"
+    },
+    {
+      "n": 375,
+      "name": "actor-savitri",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/savitri.jpg",
+      "x": "Meet Savitri (सावित्री): Devoted wife who followed Death and won back her husband's life. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-savitri?cssADS=actor-savitri",
+      "long": "Meet Savitri (सावित्री): Devoted wife who followed Death and won back her husband's life. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-savitri?cssADS=actor-savitri",
+      "status": "pending"
+    },
+    {
+      "n": 376,
+      "name": "actor-izumo-no-okuni",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/izumo-no-okuni.jpg",
+      "x": "Meet Izumo no Okuni (出雲阿国): Performer credited with founding kabuki in Kyoto around 1603. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-izumo-no-okuni?cssADS=actor-izumo-no-okuni",
+      "long": "Meet Izumo no Okuni (出雲阿国): Performer credited with founding kabuki in Kyoto around 1603. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-izumo-no-okuni?cssADS=actor-izumo-no-okuni",
+      "status": "pending"
+    },
+    {
+      "n": 377,
+      "name": "actor-cassandra",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/cassandra.jpg",
+      "x": "Meet Cassandra (Κασσάνδρα): Trojan prophetess cursed to foresee the future but never be believed. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-cassandra?cssADS=actor-cassandra",
+      "long": "Meet Cassandra (Κασσάνδρα): Trojan prophetess cursed to foresee the future but never be believed. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-cassandra?cssADS=actor-cassandra",
+      "status": "pending"
+    },
+    {
+      "n": 378,
+      "name": "actor-seti-i",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/seti-i.jpg",
+      "x": "Meet Seti I: Father of Ramesses II, famed for commissioning the temple at Abydos. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-seti-i?cssADS=actor-seti-i",
+      "long": "Meet Seti I: Father of Ramesses II, famed for commissioning the temple at Abydos. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-seti-i?cssADS=actor-seti-i",
+      "status": "pending"
+    },
+    {
+      "n": 379,
+      "name": "actor-juliet",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/juliet.jpg",
+      "x": "Meet Juliet: Shakespeare's heroine, secretly married to Romeo in the midst of a family feud. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-juliet?cssADS=actor-juliet",
+      "long": "Meet Juliet: Shakespeare's heroine, secretly married to Romeo in the midst of a family feud. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-juliet?cssADS=actor-juliet",
+      "status": "pending"
+    },
+    {
+      "n": 380,
+      "name": "actor-mickiewicz",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mickiewicz.jpg",
+      "x": "Meet Adam Mickiewicz: National poet of Poland, author of Pan Tadeusz. Cast him in your MV, or ask him anything; he answers in Polish. cssstudio.app/a/act-ext-mickiewicz?cssADS=actor-mickiewicz",
+      "long": "Meet Adam Mickiewicz: National poet of Poland, author of Pan Tadeusz. Cast him in your MV, or ask him anything; he answers in Polish. cssstudio.app/a/act-ext-mickiewicz?cssADS=actor-mickiewicz",
+      "status": "pending"
+    },
+    {
+      "n": 381,
+      "name": "actor-selim-i",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/selim-i.jpg",
+      "x": "Meet Selim I (Yavuz Sultan Selim): Ottoman sultan who conquered the Mamluk sultanate and caliphate. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-selim-i?cssADS=actor-selim-i",
+      "long": "Meet Selim I (Yavuz Sultan Selim): Ottoman sultan who conquered the Mamluk sultanate and caliphate. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-selim-i?cssADS=actor-selim-i",
+      "status": "pending"
+    },
+    {
+      "n": 382,
+      "name": "actor-ho-xuan-huong",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ho-xuan-huong.jpg",
+      "x": "Meet Hồ Xuân Hương: Late Lê poet celebrated for wit, desire and longing for freedom. Cast her in your MV, or ask her anything; she answers in Vietnamese. cssstudio.app/a/act-ext-ho-xuan-huong?cssADS=actor-ho-xuan-huong",
+      "long": "Meet Hồ Xuân Hương: Late Lê poet celebrated for wit, desire and longing for freedom. Cast her in your MV, or ask her anything; she answers in Vietnamese. cssstudio.app/a/act-ext-ho-xuan-huong?cssADS=actor-ho-xuan-huong",
+      "status": "pending"
+    },
+    {
+      "n": 383,
+      "name": "actor-mark-twain",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mark-twain.jpg",
+      "x": "Meet Mark Twain: Real name Samuel Clemens, wrote Adventures of Huckleberry Finn. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-mark-twain?cssADS=actor-mark-twain",
+      "long": "Meet Mark Twain: Real name Samuel Clemens, wrote Adventures of Huckleberry Finn. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-mark-twain?cssADS=actor-mark-twain",
+      "status": "pending"
+    },
+    {
+      "n": 384,
+      "name": "actor-bai-juyi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bai-juyi.jpg",
+      "x": "Meet Bai Juyi (白居易): Tang poet beloved for New Yuefu songs about ordinary people's lives. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-bai-juyi?cssADS=actor-bai-juyi",
+      "long": "Meet Bai Juyi (白居易): Tang poet beloved for New Yuefu songs about ordinary people's lives. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-bai-juyi?cssADS=actor-bai-juyi",
+      "status": "pending"
+    },
+    {
+      "n": 385,
+      "name": "actor-nala",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/nala.jpg",
+      "x": "Meet Nala (नल): King of Nishadha who lost his throne through dice and won it back. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-nala?cssADS=actor-nala",
+      "long": "Meet Nala (नल): King of Nishadha who lost his throne through dice and won it back. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-nala?cssADS=actor-nala",
+      "status": "pending"
+    },
+    {
+      "n": 386,
+      "name": "actor-sei-shonagon",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sei-shonagon.jpg",
+      "x": "Meet Sei Shōnagon (清少納言): Heian court lady known for her witty Pillow Book. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-sei-shonagon?cssADS=actor-sei-shonagon",
+      "long": "Meet Sei Shōnagon (清少納言): Heian court lady known for her witty Pillow Book. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-sei-shonagon?cssADS=actor-sei-shonagon",
+      "status": "pending"
+    },
+    {
+      "n": 387,
+      "name": "actor-hector",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hector.jpg",
+      "x": "Meet Hector (Ἕκτωρ): Great Trojan warrior, defender of Ilium in the Trojan War. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-hector?cssADS=actor-hector",
+      "long": "Meet Hector (Ἕκτωρ): Great Trojan warrior, defender of Ilium in the Trojan War. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-hector?cssADS=actor-hector",
+      "status": "pending"
+    },
+    {
+      "n": 388,
+      "name": "actor-ptahhotep",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ptahhotep.jpg",
+      "x": "Meet Ptahhotep (𓊪𓏏𓎛𓊵𓏏𓊪): Vizier under Djedkare Isesi, credited as author of ancient wisdom texts. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ptahhotep?cssADS=actor-ptahhotep",
+      "long": "Meet Ptahhotep (𓊪𓏏𓎛𓊵𓏏𓊪): Vizier under Djedkare Isesi, credited as author of ancient wisdom texts. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-ptahhotep?cssADS=actor-ptahhotep",
+      "status": "pending"
+    },
+    {
+      "n": 389,
+      "name": "actor-lady-macbeth",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/lady-macbeth.jpg",
+      "x": "Meet Lady Macbeth: Shakespeare's Lady Macbeth, whose ambition drives her husband to murder. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-lady-macbeth?cssADS=actor-lady-macbeth",
+      "long": "Meet Lady Macbeth: Shakespeare's Lady Macbeth, whose ambition drives her husband to murder. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-lady-macbeth?cssADS=actor-lady-macbeth",
+      "status": "pending"
+    },
+    {
+      "n": 390,
+      "name": "actor-jan-hus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jan-hus.jpg",
+      "x": "Meet Jan Hus: Bohemian priest and reformer burned at the stake in 1415. Cast him in your MV, or ask him anything; he answers in Czech. cssstudio.app/a/act-ext-jan-hus?cssADS=actor-jan-hus",
+      "long": "Meet Jan Hus: Bohemian priest and reformer burned at the stake in 1415. Cast him in your MV, or ask him anything; he answers in Czech. cssstudio.app/a/act-ext-jan-hus?cssADS=actor-jan-hus",
+      "status": "pending"
+    },
+    {
+      "n": 391,
+      "name": "actor-mimar-sinan",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mimar-sinan.jpg",
+      "x": "Meet Mimar Sinan: Chief Ottoman architect famed for the Süleymaniye and Selimiye mosques. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-mimar-sinan?cssADS=actor-mimar-sinan",
+      "long": "Meet Mimar Sinan: Chief Ottoman architect famed for the Süleymaniye and Selimiye mosques. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-mimar-sinan?cssADS=actor-mimar-sinan",
+      "status": "pending"
+    },
+    {
+      "n": 392,
+      "name": "actor-edgar-allan-poe",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/edgar-allan-poe.jpg",
+      "x": "Meet Edgar Allan Poe: Poet of The Raven and pioneer of detective fiction. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-edgar-allan-poe?cssADS=actor-edgar-allan-poe",
+      "long": "Meet Edgar Allan Poe: Poet of The Raven and pioneer of detective fiction. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-edgar-allan-poe?cssADS=actor-edgar-allan-poe",
+      "status": "pending"
+    },
+    {
+      "n": 393,
+      "name": "actor-shangguan-waner",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shangguan-waner.jpg",
+      "x": "Meet Shangguan Wan'er (上官婉兒): Tang court poet and secretary to Empress Wu Zetian. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-shangguan-waner?cssADS=actor-shangguan-waner",
+      "long": "Meet Shangguan Wan'er (上官婉兒): Tang court poet and secretary to Empress Wu Zetian. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-shangguan-waner?cssADS=actor-shangguan-waner",
+      "status": "pending"
+    },
+    {
+      "n": 394,
+      "name": "actor-damayanti",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/damayanti.jpg",
+      "x": "Meet Damayanti (दमयंती): Princess of Vidarbha who chose Nala at her swayamvara and stood by him. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-damayanti?cssADS=actor-damayanti",
+      "long": "Meet Damayanti (दमयंती): Princess of Vidarbha who chose Nala at her swayamvara and stood by him. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-damayanti?cssADS=actor-damayanti",
+      "status": "pending"
+    },
+    {
+      "n": 395,
+      "name": "actor-zeami",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zeami.jpg",
+      "x": "Meet Zeami (世阿弥): Founder-figure of Noh who theorized performance and wrote plays. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-zeami?cssADS=actor-zeami",
+      "long": "Meet Zeami (世阿弥): Founder-figure of Noh who theorized performance and wrote plays. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-zeami?cssADS=actor-zeami",
+      "status": "pending"
+    },
+    {
+      "n": 396,
+      "name": "actor-agamemnon",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/agamemnon.jpg",
+      "x": "Meet Agamemnon (Ἀγαμέμνων): King of Mycenae and supreme commander of the Greek forces at Troy. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-agamemnon?cssADS=actor-agamemnon",
+      "long": "Meet Agamemnon (Ἀγαμέμνων): King of Mycenae and supreme commander of the Greek forces at Troy. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-agamemnon?cssADS=actor-agamemnon",
+      "status": "pending"
+    },
+    {
+      "n": 397,
+      "name": "actor-frankenstein-creature",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/frankenstein-creature.jpg",
+      "x": "Meet Frankenstein's Creature: Mary Shelley's creature, assembled and abandoned by his creator. Cast it in your MV, or ask it anything; it answers in English. cssstudio.app/a/act-ext-frankenstein-creature?cssADS=actor-frankenstein-creature",
+      "long": "Meet Frankenstein's Creature: Mary Shelley's creature, assembled and abandoned by his creator. Cast it in your MV, or ask it anything; it answers in English. cssstudio.app/a/act-ext-frankenstein-creature?cssADS=actor-frankenstein-creature",
+      "status": "pending"
+    },
+    {
+      "n": 398,
+      "name": "actor-libuse",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/libuse.jpg",
+      "x": "Meet Libuše: Legendary first queen of the Bohemians, who prophesied Prague. Cast her in your MV, or ask her anything; she answers in Czech. cssstudio.app/a/act-ext-libuse?cssADS=actor-libuse",
+      "long": "Meet Libuše: Legendary first queen of the Bohemians, who prophesied Prague. Cast her in your MV, or ask her anything; she answers in Czech. cssstudio.app/a/act-ext-libuse?cssADS=actor-libuse",
+      "status": "pending"
+    },
+    {
+      "n": 399,
+      "name": "actor-hayreddin-barbarossa",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hayreddin-barbarossa.jpg",
+      "x": "Meet Hayreddin Barbarossa (Barbaros Hayreddin Paşa): Ottoman admiral who dominated Mediterranean naval power in the 1500s. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-hayreddin-barbarossa?cssADS=actor-hayreddin-barbarossa",
+      "long": "Meet Hayreddin Barbarossa (Barbaros Hayreddin Paşa): Ottoman admiral who dominated Mediterranean naval power in the 1500s. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-hayreddin-barbarossa?cssADS=actor-hayreddin-barbarossa",
+      "status": "pending"
+    },
+    {
+      "n": 400,
+      "name": "actor-emily-dickinson",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/emily-dickinson.jpg",
+      "x": "Meet Emily Dickinson: Reclusive poet who wrote nearly 1,800 poems. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-emily-dickinson?cssADS=actor-emily-dickinson",
+      "long": "Meet Emily Dickinson: Reclusive poet who wrote nearly 1,800 poems. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-emily-dickinson?cssADS=actor-emily-dickinson",
+      "status": "pending"
+    },
+    {
+      "n": 401,
+      "name": "actor-fan-zhongyan",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/fan-zhongyan.jpg",
+      "x": "Meet Fan Zhongyan (范仲淹): Song minister known for 'First Worry in the World' and frontier defense. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-fan-zhongyan?cssADS=actor-fan-zhongyan",
+      "long": "Meet Fan Zhongyan (范仲淹): Song minister known for 'First Worry in the World' and frontier defense. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-fan-zhongyan?cssADS=actor-fan-zhongyan",
+      "status": "pending"
+    },
+    {
+      "n": 402,
+      "name": "actor-shakuntala",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shakuntala.jpg",
+      "x": "Meet Shakuntala (शकुन्तला): Forest-born heroine, daughter of the sage Kanva and mother of Bharata. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-shakuntala?cssADS=actor-shakuntala",
+      "long": "Meet Shakuntala (शकुन्तला): Forest-born heroine, daughter of the sage Kanva and mother of Bharata. Cast her in your MV, or ask her anything; she answers in Sanskrit. cssstudio.app/a/act-ext-shakuntala?cssADS=actor-shakuntala",
+      "status": "pending"
+    },
+    {
+      "n": 403,
+      "name": "actor-sakamoto-ryoma",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sakamoto-ryoma.jpg",
+      "x": "Meet Sakamoto Ryōma (坂本龍馬): Samurai who brokered the Satsuma–Chōshū alliance; killed in 1867. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sakamoto-ryoma?cssADS=actor-sakamoto-ryoma",
+      "long": "Meet Sakamoto Ryōma (坂本龍馬): Samurai who brokered the Satsuma–Chōshū alliance; killed in 1867. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sakamoto-ryoma?cssADS=actor-sakamoto-ryoma",
+      "status": "pending"
+    },
+    {
+      "n": 404,
+      "name": "actor-leonidas",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/leonidas.jpg",
+      "x": "Meet Leonidas I (Λεωνίδας): Spartan king who led the famous stand at Thermopylae in 480 BCE. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-leonidas?cssADS=actor-leonidas",
+      "long": "Meet Leonidas I (Λεωνίδας): Spartan king who led the famous stand at Thermopylae in 480 BCE. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-leonidas?cssADS=actor-leonidas",
+      "status": "pending"
+    },
+    {
+      "n": 405,
+      "name": "actor-isabella-i",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/isabella-i.jpg",
+      "x": "Meet Isabella I of Castile (Isabel I de Castilla): Isabella I of Castile, who financed Columbus's voyage. Cast her in your MV, or ask her anything; she answers in Spanish. cssstudio.app/a/act-ext-isabella-i?cssADS=actor-isabella-i",
+      "long": "Meet Isabella I of Castile (Isabel I de Castilla): Isabella I of Castile, who financed Columbus's voyage. Cast her in your MV, or ask her anything; she answers in Spanish. cssstudio.app/a/act-ext-isabella-i?cssADS=actor-isabella-i",
+      "status": "pending"
+    },
+    {
+      "n": 406,
+      "name": "actor-yunus-emre",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yunus-emre.jpg",
+      "x": "Meet Yunus Emre: Turkish folk poet and Sufi saint, renowned for his poems of divine love. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-yunus-emre?cssADS=actor-yunus-emre",
+      "long": "Meet Yunus Emre: Turkish folk poet and Sufi saint, renowned for his poems of divine love. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-yunus-emre?cssADS=actor-yunus-emre",
+      "status": "pending"
+    },
+    {
+      "n": 407,
+      "name": "actor-walt-whitman",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/walt-whitman.jpg",
+      "x": "Meet Walt Whitman: Poet of Leaves of Grass and Democratic Vistas. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-walt-whitman?cssADS=actor-walt-whitman",
+      "long": "Meet Walt Whitman: Poet of Leaves of Grass and Democratic Vistas. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-walt-whitman?cssADS=actor-walt-whitman",
+      "status": "pending"
+    },
+    {
+      "n": 408,
+      "name": "actor-xin-qiji",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/xin-qiji.jpg",
+      "x": "Meet Xin Qiji (辛弃疾): Song poet-general whose lyrics mourned the lost north. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-xin-qiji?cssADS=actor-xin-qiji",
+      "long": "Meet Xin Qiji (辛弃疾): Song poet-general whose lyrics mourned the lost north. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-xin-qiji?cssADS=actor-xin-qiji",
+      "status": "pending"
+    },
+    {
+      "n": 409,
+      "name": "actor-kalidasa",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/kalidasa.jpg",
+      "x": "Meet Kalidasa (कालिदास): Classical Sanskrit poet and dramatist, author of Shakuntala. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-kalidasa?cssADS=actor-kalidasa",
+      "long": "Meet Kalidasa (कालिदास): Classical Sanskrit poet and dramatist, author of Shakuntala. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-kalidasa?cssADS=actor-kalidasa",
+      "status": "pending"
+    },
+    {
+      "n": 410,
+      "name": "actor-sugawara-no-michizane",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sugawara-no-michizane.jpg",
+      "x": "Meet Sugawara no Michizane (菅原道真): Scholar-statesman deified as Tenjin, lord of scholarship. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sugawara-no-michizane?cssADS=actor-sugawara-no-michizane",
+      "long": "Meet Sugawara no Michizane (菅原道真): Scholar-statesman deified as Tenjin, lord of scholarship. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-sugawara-no-michizane?cssADS=actor-sugawara-no-michizane",
+      "status": "pending"
+    },
+    {
+      "n": 411,
+      "name": "actor-herodotus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/herodotus.jpg",
+      "x": "Meet Herodotus (Ἡρόδοτος): Greek historian of the 5th century BCE, called the Father of History. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-herodotus?cssADS=actor-herodotus",
+      "long": "Meet Herodotus (Ἡρόδοτος): Greek historian of the 5th century BCE, called the Father of History. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-herodotus?cssADS=actor-herodotus",
+      "status": "pending"
+    },
+    {
+      "n": 412,
+      "name": "actor-goya",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/goya.jpg",
+      "x": "Meet Francisco Goya (Francisco José de Goya y Lucientes): Francisco de Goya, court painter and chronicler of Spain's war and darkness. Cast him in your MV, or ask him anything; he answers in Spanish. cssstudio.app/a/act-ext-goya?cssADS=actor-goya",
+      "long": "Meet Francisco Goya (Francisco José de Goya y Lucientes): Francisco de Goya, court painter and chronicler of Spain's war and darkness. Cast him in your MV, or ask him anything; he answers in Spanish. cssstudio.app/a/act-ext-goya?cssADS=actor-goya",
+      "status": "pending"
+    },
+    {
+      "n": 413,
+      "name": "actor-kosem-sultan",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/kosem-sultan.jpg",
+      "x": "Meet Kösem Sultan: Valide Sultan who ruled as regent for her sons and grandson. Cast her in your MV, or ask her anything; she answers in Turkish. cssstudio.app/a/act-ext-kosem-sultan?cssADS=actor-kosem-sultan",
+      "long": "Meet Kösem Sultan: Valide Sultan who ruled as regent for her sons and grandson. Cast her in your MV, or ask her anything; she answers in Turkish. cssstudio.app/a/act-ext-kosem-sultan?cssADS=actor-kosem-sultan",
+      "status": "pending"
+    },
+    {
+      "n": 414,
+      "name": "actor-harriet-tubman",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/harriet-tubman.jpg",
+      "x": "Meet Harriet Tubman: Led dozens to freedom on the Underground Railroad. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-harriet-tubman?cssADS=actor-harriet-tubman",
+      "long": "Meet Harriet Tubman: Led dozens to freedom on the Underground Railroad. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-harriet-tubman?cssADS=actor-harriet-tubman",
+      "status": "pending"
+    },
+    {
+      "n": 415,
+      "name": "actor-wen-tianxiang",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/wen-tianxiang.jpg",
+      "x": "Meet Wen Tianxiang (文天祥): Song loyalist executed by the Mongols for refusing to submit. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-wen-tianxiang?cssADS=actor-wen-tianxiang",
+      "long": "Meet Wen Tianxiang (文天祥): Song loyalist executed by the Mongols for refusing to submit. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-wen-tianxiang?cssADS=actor-wen-tianxiang",
+      "status": "pending"
+    },
+    {
+      "n": 416,
+      "name": "actor-aryabhata",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/aryabhata.jpg",
+      "x": "Meet Aryabhata (आर्यभट): Indian mathematician-astronomer who proposed that the Earth rotates. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-aryabhata?cssADS=actor-aryabhata",
+      "long": "Meet Aryabhata (आर्यभट): Indian mathematician-astronomer who proposed that the Earth rotates. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-aryabhata?cssADS=actor-aryabhata",
+      "status": "pending"
+    },
+    {
+      "n": 417,
+      "name": "actor-taira-no-masakado",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/taira-no-masakado.jpg",
+      "x": "Meet Taira no Masakado (平将門): Heian warrior who proclaimed himself 'New Emperor', later enshrined as a kami. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-taira-no-masakado?cssADS=actor-taira-no-masakado",
+      "long": "Meet Taira no Masakado (平将門): Heian warrior who proclaimed himself 'New Emperor', later enshrined as a kami. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-taira-no-masakado?cssADS=actor-taira-no-masakado",
+      "status": "pending"
+    },
+    {
+      "n": 418,
+      "name": "actor-euclid",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/euclid.jpg",
+      "x": "Meet Euclid (Εὐκλείδης): Greek mathematician of the 3rd century BCE, author of the Elements. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-euclid?cssADS=actor-euclid",
+      "long": "Meet Euclid (Εὐκλείδης): Greek mathematician of the 3rd century BCE, author of the Elements. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-euclid?cssADS=actor-euclid",
+      "status": "pending"
+    },
+    {
+      "n": 419,
+      "name": "actor-velazquez",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/velazquez.jpg",
+      "x": "Meet Diego Velázquez: Diego Velázquez, master of the Spanish court and Las Meninas. Cast him in your MV, or ask him anything; he answers in Spanish. cssstudio.app/a/act-ext-velazquez?cssADS=actor-velazquez",
+      "long": "Meet Diego Velázquez: Diego Velázquez, master of the Spanish court and Las Meninas. Cast him in your MV, or ask him anything; he answers in Spanish. cssstudio.app/a/act-ext-velazquez?cssADS=actor-velazquez",
+      "status": "pending"
+    },
+    {
+      "n": 420,
+      "name": "actor-piri-reis",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/piri-reis.jpg",
+      "x": "Meet Piri Reis: Ottoman admiral whose world map was a landmark of cartography. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-piri-reis?cssADS=actor-piri-reis",
+      "long": "Meet Piri Reis: Ottoman admiral whose world map was a landmark of cartography. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-piri-reis?cssADS=actor-piri-reis",
+      "status": "pending"
+    },
+    {
+      "n": 421,
+      "name": "actor-frederick-douglass",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/frederick-douglass.jpg",
+      "x": "Meet Frederick Douglass: Former slave who became a renowned orator and newspaper editor. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-frederick-douglass?cssADS=actor-frederick-douglass",
+      "long": "Meet Frederick Douglass: Former slave who became a renowned orator and newspaper editor. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-frederick-douglass?cssADS=actor-frederick-douglass",
+      "status": "pending"
+    },
+    {
+      "n": 422,
+      "name": "actor-liang-hongyu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/liang-hongyu.jpg",
+      "x": "Meet Liang Hongyu (梁红玉): Song heroine who beat the war drums at Huangtiandang in 1130. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-liang-hongyu?cssADS=actor-liang-hongyu",
+      "long": "Meet Liang Hongyu (梁红玉): Song heroine who beat the war drums at Huangtiandang in 1130. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-liang-hongyu?cssADS=actor-liang-hongyu",
+      "status": "pending"
+    },
+    {
+      "n": 423,
+      "name": "actor-chanakya",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/chanakya.jpg",
+      "x": "Meet Chanakya (चाणक्य): Ancient Indian strategist and author of the Arthashastra treatise. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-chanakya?cssADS=actor-chanakya",
+      "long": "Meet Chanakya (चाणक्य): Ancient Indian strategist and author of the Arthashastra treatise. Cast him in your MV, or ask him anything; he answers in Sanskrit. cssstudio.app/a/act-ext-chanakya?cssADS=actor-chanakya",
+      "status": "pending"
+    },
+    {
+      "n": 424,
+      "name": "actor-okuninushi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/okuninushi.jpg",
+      "x": "Meet Ōkuninushi (大国主): Legendary lord of Izumo and keeper of the land. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-okuninushi?cssADS=actor-okuninushi",
+      "long": "Meet Ōkuninushi (大国主): Legendary lord of Izumo and keeper of the land. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-okuninushi?cssADS=actor-okuninushi",
+      "status": "pending"
+    },
+    {
+      "n": 425,
+      "name": "actor-diogenes",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/diogenes.jpg",
+      "x": "Meet Diogenes (Διογένης ὁ Σινωπεύς): Greek Cynic philosopher famous for living in a jar and his sharp wit. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-diogenes?cssADS=actor-diogenes",
+      "long": "Meet Diogenes (Διογένης ὁ Σινωπεύς): Greek Cynic philosopher famous for living in a jar and his sharp wit. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-diogenes?cssADS=actor-diogenes",
+      "status": "pending"
+    },
+    {
+      "n": 426,
+      "name": "actor-teresa-of-avila",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/teresa-of-avila.jpg",
+      "x": "Meet Teresa of Ávila (Teresa de Ávila): Teresa of Ávila, reformer of the Carmelite order and a Doctor of the Church. Cast her in your MV, or ask her anything; she answers in Spanish. cssstudio.app/a/act-ext-teresa-of-avila?cssADS=actor-teresa-of-avila",
+      "long": "Meet Teresa of Ávila (Teresa de Ávila): Teresa of Ávila, reformer of the Carmelite order and a Doctor of the Church. Cast her in your MV, or ask her anything; she answers in Spanish. cssstudio.app/a/act-ext-teresa-of-avila?cssADS=actor-teresa-of-avila",
+      "status": "pending"
+    },
+    {
+      "n": 427,
+      "name": "actor-dede-korkut",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/dede-korkut.jpg",
+      "x": "Meet Dede Korkut: Legendary Turkic bard credited with founding the Oghuz epic tradition. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-dede-korkut?cssADS=actor-dede-korkut",
+      "long": "Meet Dede Korkut: Legendary Turkic bard credited with founding the Oghuz epic tradition. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-dede-korkut?cssADS=actor-dede-korkut",
+      "status": "pending"
+    },
+    {
+      "n": 428,
+      "name": "actor-john-henry",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/john-henry.jpg",
+      "x": "Meet John Henry: Ballad hero who outdug a steam drill but fell dead. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-john-henry?cssADS=actor-john-henry",
+      "long": "Meet John Henry: Ballad hero who outdug a steam drill but fell dead. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-john-henry?cssADS=actor-john-henry",
+      "status": "pending"
+    },
+    {
+      "n": 429,
+      "name": "actor-zhu-yuanzhang",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhu-yuanzhang.jpg",
+      "x": "Meet Zhu Yuanzhang (朱元璋): Peasant who rose to found the Ming dynasty in 1368. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhu-yuanzhang?cssADS=actor-zhu-yuanzhang",
+      "long": "Meet Zhu Yuanzhang (朱元璋): Peasant who rose to found the Ming dynasty in 1368. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhu-yuanzhang?cssADS=actor-zhu-yuanzhang",
+      "status": "pending"
+    },
+    {
+      "n": 430,
+      "name": "actor-rajaraja-chola",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/rajaraja-chola.jpg",
+      "x": "Meet Rajaraja I (இராஜராஜ சோழன்): Chola emperor who built the great Brihadeeswara Temple at Thanjavur. Cast him in your MV, or ask him anything; he answers in Tamil. cssstudio.app/a/act-ext-rajaraja-chola?cssADS=actor-rajaraja-chola",
+      "long": "Meet Rajaraja I (இராஜராஜ சோழன்): Chola emperor who built the great Brihadeeswara Temple at Thanjavur. Cast him in your MV, or ask him anything; he answers in Tamil. cssstudio.app/a/act-ext-rajaraja-chola?cssADS=actor-rajaraja-chola",
+      "status": "pending"
+    },
+    {
+      "n": 431,
+      "name": "actor-shuten-doji",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shuten-doji.jpg",
+      "x": "Meet Shuten-dōji (酒呑童子): Legendary ogre king of Mount Ōe, defeated by Minamoto no Raikō. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-shuten-doji?cssADS=actor-shuten-doji",
+      "long": "Meet Shuten-dōji (酒呑童子): Legendary ogre king of Mount Ōe, defeated by Minamoto no Raikō. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-shuten-doji?cssADS=actor-shuten-doji",
+      "status": "pending"
+    },
+    {
+      "n": 432,
+      "name": "actor-sophocles",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sophocles.jpg",
+      "x": "Meet Sophocles (Σοφοκλῆς): Athenian playwright who wrote Oedipus Rex and Antigone. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-sophocles?cssADS=actor-sophocles",
+      "long": "Meet Sophocles (Σοφοκλῆς): Athenian playwright who wrote Oedipus Rex and Antigone. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-sophocles?cssADS=actor-sophocles",
+      "status": "pending"
+    },
+    {
+      "n": 433,
+      "name": "actor-torquemada",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/torquemada.jpg",
+      "x": "Meet Tomás de Torquemada: Tomás de Torquemada, first Grand Inquisitor of Spain. Cast him in your MV, or ask him anything; he answers in Spanish. cssstudio.app/a/act-ext-torquemada?cssADS=actor-torquemada",
+      "long": "Meet Tomás de Torquemada: Tomás de Torquemada, first Grand Inquisitor of Spain. Cast him in your MV, or ask him anything; he answers in Spanish. cssstudio.app/a/act-ext-torquemada?cssADS=actor-torquemada",
+      "status": "pending"
+    },
+    {
+      "n": 434,
+      "name": "actor-shapur-i",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shapur-i.jpg",
+      "x": "Meet Shapur I (شاپور): Sasanian shah famous for his victories over Rome and his rock reliefs. Cast him in your MV, or ask him anything; he answers in Persian. cssstudio.app/a/act-ext-shapur-i?cssADS=actor-shapur-i",
+      "long": "Meet Shapur I (شاپور): Sasanian shah famous for his victories over Rome and his rock reliefs. Cast him in your MV, or ask him anything; he answers in Persian. cssstudio.app/a/act-ext-shapur-i?cssADS=actor-shapur-i",
+      "status": "pending"
+    },
+    {
+      "n": 435,
+      "name": "actor-wang-yangming",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/wang-yangming.jpg",
+      "x": "Meet Wang Yangming (王阳明): Ming thinker who founded the philosophy of mind. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-wang-yangming?cssADS=actor-wang-yangming",
+      "long": "Meet Wang Yangming (王阳明): Ming thinker who founded the philosophy of mind. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-wang-yangming?cssADS=actor-wang-yangming",
+      "status": "pending"
+    },
+    {
+      "n": 436,
+      "name": "actor-lakshmibai",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/lakshmibai.jpg",
+      "x": "Meet Rani Lakshmibai (झांसी की रानी लक्ष्मीबाई): Rani of Jhansi who led her troops in the 1857 uprising. Cast her in your MV, or ask her anything; she answers in Marathi. cssstudio.app/a/act-ext-lakshmibai?cssADS=actor-lakshmibai",
+      "long": "Meet Rani Lakshmibai (झांसी की रानी लक्ष्मीबाई): Rani of Jhansi who led her troops in the 1857 uprising. Cast her in your MV, or ask her anything; she answers in Marathi. cssstudio.app/a/act-ext-lakshmibai?cssADS=actor-lakshmibai",
+      "status": "pending"
+    },
+    {
+      "n": 437,
+      "name": "actor-yamata-no-orochi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yamata-no-orochi.jpg",
+      "x": "Meet Yamata no Orochi (八岐大蛇): Legendary eight-headed serpent slain by Susanoo. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-yamata-no-orochi?cssADS=actor-yamata-no-orochi",
+      "long": "Meet Yamata no Orochi (八岐大蛇): Legendary eight-headed serpent slain by Susanoo. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-yamata-no-orochi?cssADS=actor-yamata-no-orochi",
+      "status": "pending"
+    },
+    {
+      "n": 438,
+      "name": "actor-romulus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/romulus.jpg",
+      "x": "Meet Romulus: Legendary first king of Rome, raised by the she-wolf. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-romulus?cssADS=actor-romulus",
+      "long": "Meet Romulus: Legendary first king of Rome, raised by the she-wolf. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-romulus?cssADS=actor-romulus",
+      "status": "pending"
+    },
+    {
+      "n": 439,
+      "name": "actor-marco-polo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/marco-polo.jpg",
+      "x": "Meet Marco Polo: Marco Polo, Venetian traveler who journeyed to the court of Kublai Khan. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-marco-polo?cssADS=actor-marco-polo",
+      "long": "Meet Marco Polo: Marco Polo, Venetian traveler who journeyed to the court of Kublai Khan. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-marco-polo?cssADS=actor-marco-polo",
+      "status": "pending"
+    },
+    {
+      "n": 440,
+      "name": "actor-abbas-the-great",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/abbas-the-great.jpg",
+      "x": "Meet Abbas the Great (شاه عباس بزرگ): Safavid ruler who moved Persia's capital to Isfahan and rebuilt its city. Cast him in your MV, or ask him anything; he answers in Persian. cssstudio.app/a/act-ext-abbas-the-great?cssADS=actor-abbas-the-great",
+      "long": "Meet Abbas the Great (شاه عباس بزرگ): Safavid ruler who moved Persia's capital to Isfahan and rebuilt its city. Cast him in your MV, or ask him anything; he answers in Persian. cssstudio.app/a/act-ext-abbas-the-great?cssADS=actor-abbas-the-great",
+      "status": "pending"
+    },
+    {
+      "n": 441,
+      "name": "actor-qi-jiguang",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/qi-jiguang.jpg",
+      "x": "Meet Qi Jiguang (戚繼光): Ming general who rebuilt the army against Japanese pirates. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-qi-jiguang?cssADS=actor-qi-jiguang",
+      "long": "Meet Qi Jiguang (戚繼光): Ming general who rebuilt the army against Japanese pirates. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-qi-jiguang?cssADS=actor-qi-jiguang",
+      "status": "pending"
+    },
+    {
+      "n": 442,
+      "name": "actor-shivaji",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/shivaji.jpg",
+      "x": "Meet Shivaji (शिवाजी): Maratha king who founded the Maratha Empire against the Mughals. Cast him in your MV, or ask him anything; he answers in Marathi. cssstudio.app/a/act-ext-shivaji?cssADS=actor-shivaji",
+      "long": "Meet Shivaji (शिवाजी): Maratha king who founded the Maratha Empire against the Mughals. Cast him in your MV, or ask him anything; he answers in Marathi. cssstudio.app/a/act-ext-shivaji?cssADS=actor-shivaji",
+      "status": "pending"
+    },
+    {
+      "n": 443,
+      "name": "actor-momotaro",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/momotaro.jpg",
+      "x": "Meet Momotarō (桃太郎): Legendary boy hero who subdued the ogre isles. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-momotaro?cssADS=actor-momotaro",
+      "long": "Meet Momotarō (桃太郎): Legendary boy hero who subdued the ogre isles. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-momotaro?cssADS=actor-momotaro",
+      "status": "pending"
+    },
+    {
+      "n": 444,
+      "name": "actor-scipio-africanus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/scipio-africanus.jpg",
+      "x": "Meet Scipio Africanus (Publius Cornelius Scipio Africanus): Roman general who defeated Hannibal at Zama. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-scipio-africanus?cssADS=actor-scipio-africanus",
+      "long": "Meet Scipio Africanus (Publius Cornelius Scipio Africanus): Roman general who defeated Hannibal at Zama. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-scipio-africanus?cssADS=actor-scipio-africanus",
+      "status": "pending"
+    },
+    {
+      "n": 445,
+      "name": "actor-francis-of-assisi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/francis-of-assisi.jpg",
+      "x": "Meet Francis of Assisi (Francesco d'Assisi): St. Francis of Assisi, founder of the Franciscans, called by animals and nature. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-francis-of-assisi?cssADS=actor-francis-of-assisi",
+      "long": "Meet Francis of Assisi (Francesco d'Assisi): St. Francis of Assisi, founder of the Franciscans, called by animals and nature. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-francis-of-assisi?cssADS=actor-francis-of-assisi",
+      "status": "pending"
+    },
+    {
+      "n": 446,
+      "name": "actor-saadi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/saadi.jpg",
+      "x": "Meet Saadi Shirazi (سعدی شیرازی): Persian poet of Bustan and Gulistan, celebrated for wisdom and verse. Cast him in your MV, or ask him anything; he answers in Persian. cssstudio.app/a/act-ext-saadi?cssADS=actor-saadi",
+      "long": "Meet Saadi Shirazi (سعدی شیرازی): Persian poet of Bustan and Gulistan, celebrated for wisdom and verse. Cast him in your MV, or ask him anything; he answers in Persian. cssstudio.app/a/act-ext-saadi?cssADS=actor-saadi",
+      "status": "pending"
+    },
+    {
+      "n": 447,
+      "name": "actor-li-shizhen",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/li-shizhen.jpg",
+      "x": "Meet Li Shizhen (李时珍): Ming physician who wrote the Compendium of Materia Medica. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-li-shizhen?cssADS=actor-li-shizhen",
+      "long": "Meet Li Shizhen (李时珍): Ming physician who wrote the Compendium of Materia Medica. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-li-shizhen?cssADS=actor-li-shizhen",
+      "status": "pending"
+    },
+    {
+      "n": 448,
+      "name": "actor-padmini",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/padmini.jpg",
+      "x": "Meet Rani Padmini (रानी पद्मिणी): Legendary queen of Chittor, celebrated in Rajasthani tradition. Cast her in your MV, or ask her anything; she answers in Hindi. cssstudio.app/a/act-ext-padmini?cssADS=actor-padmini",
+      "long": "Meet Rani Padmini (रानी पद्मिणी): Legendary queen of Chittor, celebrated in Rajasthani tradition. Cast her in your MV, or ask her anything; she answers in Hindi. cssstudio.app/a/act-ext-padmini?cssADS=actor-padmini",
+      "status": "pending"
+    },
+    {
+      "n": 449,
+      "name": "actor-urashima-taro",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/urashima-taro.jpg",
+      "x": "Meet Urashima Tarō (浦島太郎): Fisherman who spent years under the sea in legend. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-urashima-taro?cssADS=actor-urashima-taro",
+      "long": "Meet Urashima Tarō (浦島太郎): Fisherman who spent years under the sea in legend. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-urashima-taro?cssADS=actor-urashima-taro",
+      "status": "pending"
+    },
+    {
+      "n": 450,
+      "name": "actor-trajan",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/trajan.jpg",
+      "x": "Meet Trajan (Trajanus): Roman emperor whose empire reached its greatest extent. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-trajan?cssADS=actor-trajan",
+      "long": "Meet Trajan (Trajanus): Roman emperor whose empire reached its greatest extent. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-trajan?cssADS=actor-trajan",
+      "status": "pending"
+    },
+    {
+      "n": 451,
+      "name": "actor-michelangelo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/michelangelo.jpg",
+      "x": "Meet Michelangelo (Michelangelo Buonarroti): Michelangelo Buonarroti, sculptor of David and painter of the Sistine Chapel. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-michelangelo?cssADS=actor-michelangelo",
+      "long": "Meet Michelangelo (Michelangelo Buonarroti): Michelangelo Buonarroti, sculptor of David and painter of the Sistine Chapel. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-michelangelo?cssADS=actor-michelangelo",
+      "status": "pending"
+    },
+    {
+      "n": 452,
+      "name": "actor-cao-xueqin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/cao-xueqin.jpg",
+      "x": "Meet Cao Xueqin (曹雪芹): Qing writer who authored the novel Dream of the Red Chamber. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-cao-xueqin?cssADS=actor-cao-xueqin",
+      "long": "Meet Cao Xueqin (曹雪芹): Qing writer who authored the novel Dream of the Red Chamber. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-cao-xueqin?cssADS=actor-cao-xueqin",
+      "status": "pending"
+    },
+    {
+      "n": 453,
+      "name": "actor-tagore",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tagore.jpg",
+      "x": "Meet Rabindranath Tagore (রবীন্দ্রনাথ ঠাকুর): Bengali poet, writer and philosopher, first non-European Nobel laureate in literature. Cast him in your MV, or ask him anything; he answers in Bengali. cssstudio.app/a/act-ext-tagore?cssADS=actor-tagore",
+      "long": "Meet Rabindranath Tagore (রবীন্দ্রনাথ ঠাকুর): Bengali poet, writer and philosopher, first non-European Nobel laureate in literature. Cast him in your MV, or ask him anything; he answers in Bengali. cssstudio.app/a/act-ext-tagore?cssADS=actor-tagore",
+      "status": "pending"
+    },
+    {
+      "n": 454,
+      "name": "actor-yuki-onna",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yuki-onna.jpg",
+      "x": "Meet Yuki-onna (雪女): Snow spirit of Japanese folklore who appears in snowstorms. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-yuki-onna?cssADS=actor-yuki-onna",
+      "long": "Meet Yuki-onna (雪女): Snow spirit of Japanese folklore who appears in snowstorms. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-yuki-onna?cssADS=actor-yuki-onna",
+      "status": "pending"
+    },
+    {
+      "n": 455,
+      "name": "actor-constantine",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/constantine.jpg",
+      "x": "Meet Constantine the Great (Flavius Valerius Constantinus): Roman emperor who legalized Christianity and founded Constantinople. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-constantine?cssADS=actor-constantine",
+      "long": "Meet Constantine the Great (Flavius Valerius Constantinus): Roman emperor who legalized Christianity and founded Constantinople. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-constantine?cssADS=actor-constantine",
+      "status": "pending"
+    },
+    {
+      "n": 456,
+      "name": "actor-raphael",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/raphael.jpg",
+      "x": "Meet Raphael (Raffaello Sanzio da Urbino): Renaissance master known for balanced composition and High Renaissance frescoes. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-raphael?cssADS=actor-raphael",
+      "long": "Meet Raphael (Raffaello Sanzio da Urbino): Renaissance master known for balanced composition and High Renaissance frescoes. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-raphael?cssADS=actor-raphael",
+      "status": "pending"
+    },
+    {
+      "n": 457,
+      "name": "actor-mu-guiying",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mu-guiying.jpg",
+      "x": "Meet Mu Guiying (穆桂英): Legendary Song general said to command an army of women. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-mu-guiying?cssADS=actor-mu-guiying",
+      "long": "Meet Mu Guiying (穆桂英): Legendary Song general said to command an army of women. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-mu-guiying?cssADS=actor-mu-guiying",
+      "status": "pending"
+    },
+    {
+      "n": 458,
+      "name": "actor-commodus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/commodus.jpg",
+      "x": "Meet Commodus: Gladiator-emperor whose reign ended the Antonine dynasty. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-commodus?cssADS=actor-commodus",
+      "long": "Meet Commodus: Gladiator-emperor whose reign ended the Antonine dynasty. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-commodus?cssADS=actor-commodus",
+      "status": "pending"
+    },
+    {
+      "n": 459,
+      "name": "actor-vivaldi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/vivaldi.jpg",
+      "x": "Meet Antonio Vivaldi (Antonio Lucio Vivaldi): Priest and Baroque composer famous for concertos and operas. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-vivaldi?cssADS=actor-vivaldi",
+      "long": "Meet Antonio Vivaldi (Antonio Lucio Vivaldi): Priest and Baroque composer famous for concertos and operas. Cast him in your MV, or ask him anything; he answers in Italian. cssstudio.app/a/act-ext-vivaldi?cssADS=actor-vivaldi",
+      "status": "pending"
+    },
+    {
+      "n": 460,
+      "name": "actor-zhao-gao",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhao-gao.jpg",
+      "x": "Meet Zhao Gao (趙高): Qin eunuch who usurped power after the emperor's death. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhao-gao?cssADS=actor-zhao-gao",
+      "long": "Meet Zhao Gao (趙高): Qin eunuch who usurped power after the emperor's death. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhao-gao?cssADS=actor-zhao-gao",
+      "status": "pending"
+    },
+    {
+      "n": 461,
+      "name": "actor-ovid",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ovid.jpg",
+      "x": "Meet Ovid (Publius Ovidius Naso): Roman poet best known for the Metamorphoses. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-ovid?cssADS=actor-ovid",
+      "long": "Meet Ovid (Publius Ovidius Naso): Roman poet best known for the Metamorphoses. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-ovid?cssADS=actor-ovid",
+      "status": "pending"
+    },
+    {
+      "n": 462,
+      "name": "actor-hildegard",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hildegard.jpg",
+      "x": "Meet Hildegard of Bingen (Hildegard von Bingen): Twelfth-century abbess, mystic, writer, composer and healer. Cast her in your MV, or ask her anything; she answers in German. cssstudio.app/a/act-ext-hildegard?cssADS=actor-hildegard",
+      "long": "Meet Hildegard of Bingen (Hildegard von Bingen): Twelfth-century abbess, mystic, writer, composer and healer. Cast her in your MV, or ask her anything; she answers in German. cssstudio.app/a/act-ext-hildegard?cssADS=actor-hildegard",
+      "status": "pending"
+    },
+    {
+      "n": 463,
+      "name": "actor-wei-zhongxian",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/wei-zhongxian.jpg",
+      "x": "Meet Wei Zhongxian (魏忠贤): Ming eunuch who wielded unchecked power at court. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-wei-zhongxian?cssADS=actor-wei-zhongxian",
+      "long": "Meet Wei Zhongxian (魏忠贤): Ming eunuch who wielded unchecked power at court. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-wei-zhongxian?cssADS=actor-wei-zhongxian",
+      "status": "pending"
+    },
+    {
+      "n": 464,
+      "name": "actor-seneca",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/seneca.jpg",
+      "x": "Meet Seneca (Lucius Annaeus Seneca): Roman Stoic philosopher, playwright, and advisor to Nero. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-seneca?cssADS=actor-seneca",
+      "long": "Meet Seneca (Lucius Annaeus Seneca): Roman Stoic philosopher, playwright, and advisor to Nero. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-seneca?cssADS=actor-seneca",
+      "status": "pending"
+    },
+    {
+      "n": 465,
+      "name": "actor-gutenberg",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/gutenberg.jpg",
+      "x": "Meet Johannes Gutenberg: Johannes Gutenberg, craftsman behind movable-type printing in Europe. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-gutenberg?cssADS=actor-gutenberg",
+      "long": "Meet Johannes Gutenberg: Johannes Gutenberg, craftsman behind movable-type printing in Europe. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-gutenberg?cssADS=actor-gutenberg",
+      "status": "pending"
+    },
+    {
+      "n": 466,
+      "name": "actor-heshen",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/heshen.jpg",
+      "x": "Meet Heshen (和珅): Qing official whose corruption emptied the imperial treasury. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-heshen?cssADS=actor-heshen",
+      "long": "Meet Heshen (和珅): Qing official whose corruption emptied the imperial treasury. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-heshen?cssADS=actor-heshen",
+      "status": "pending"
+    },
+    {
+      "n": 467,
+      "name": "actor-mark-antony",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mark-antony.jpg",
+      "x": "Meet Mark Antony (Marcus Antonius): Roman general whose alliance with Cleopatra ended in defeat. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-mark-antony?cssADS=actor-mark-antony",
+      "long": "Meet Mark Antony (Marcus Antonius): Roman general whose alliance with Cleopatra ended in defeat. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-mark-antony?cssADS=actor-mark-antony",
+      "status": "pending"
+    },
+    {
+      "n": 468,
+      "name": "actor-durer",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/durer.jpg",
+      "x": "Meet Albrecht Dürer: North European Renaissance printmaker, painter and theorist. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-durer?cssADS=actor-durer",
+      "long": "Meet Albrecht Dürer: North European Renaissance printmaker, painter and theorist. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-durer?cssADS=actor-durer",
+      "status": "pending"
+    },
+    {
+      "n": 469,
+      "name": "actor-mazu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mazu.jpg",
+      "x": "Meet Mazu (妈祖): Beloved sea goddess venerated by sailors across Taiwan and Fujian. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-mazu?cssADS=actor-mazu",
+      "long": "Meet Mazu (妈祖): Beloved sea goddess venerated by sailors across Taiwan and Fujian. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-mazu?cssADS=actor-mazu",
+      "status": "pending"
+    },
+    {
+      "n": 470,
+      "name": "actor-brutus",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/brutus.jpg",
+      "x": "Meet Brutus (Marcus Iunius Brutus): Roman senator who led the conspiracy that killed Julius Caesar. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-brutus?cssADS=actor-brutus",
+      "long": "Meet Brutus (Marcus Iunius Brutus): Roman senator who led the conspiracy that killed Julius Caesar. Cast him in your MV, or ask him anything; he answers in Latin. cssstudio.app/a/act-ext-brutus?cssADS=actor-brutus",
+      "status": "pending"
+    },
+    {
+      "n": 471,
+      "name": "actor-martin-luther",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/martin-luther.jpg",
+      "x": "Meet Martin Luther: Augustinian monk who sparked the Reformation with the 95 Theses. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-martin-luther?cssADS=actor-martin-luther",
+      "long": "Meet Martin Luther: Augustinian monk who sparked the Reformation with the 95 Theses. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-martin-luther?cssADS=actor-martin-luther",
+      "status": "pending"
+    },
+    {
+      "n": 472,
+      "name": "actor-zhong-kui",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhong-kui.jpg",
+      "x": "Meet Zhong Kui (钟馗): Tang scholar deity who protects against evil spirits and demons. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhong-kui?cssADS=actor-zhong-kui",
+      "long": "Meet Zhong Kui (钟馗): Tang scholar deity who protects against evil spirits and demons. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhong-kui?cssADS=actor-zhong-kui",
+      "status": "pending"
+    },
+    {
+      "n": 473,
+      "name": "actor-frederick-the-great",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/frederick-the-great.jpg",
+      "x": "Meet Frederick the Great (Friedrich II., König von Preußen): King of Prussia known for military victories and enlightened absolutism. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-frederick-the-great?cssADS=actor-frederick-the-great",
+      "long": "Meet Frederick the Great (Friedrich II., König von Preußen): King of Prussia known for military victories and enlightened absolutism. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-frederick-the-great?cssADS=actor-frederick-the-great",
+      "status": "pending"
+    },
+    {
+      "n": 474,
+      "name": "actor-erlang-shen",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/erlang-shen.jpg",
+      "x": "Meet Erlang Shen (二郎神): Three-eyed deity who commands floods and battles demons. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-erlang-shen?cssADS=actor-erlang-shen",
+      "long": "Meet Erlang Shen (二郎神): Three-eyed deity who commands floods and battles demons. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-erlang-shen?cssADS=actor-erlang-shen",
+      "status": "pending"
+    },
+    {
+      "n": 475,
+      "name": "actor-siegfried",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/siegfried.jpg",
+      "x": "Meet Siegfried: Hero of the Nibelungenlied and Nibelungen treasure legends. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-siegfried?cssADS=actor-siegfried",
+      "long": "Meet Siegfried: Hero of the Nibelungenlied and Nibelungen treasure legends. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-siegfried?cssADS=actor-siegfried",
+      "status": "pending"
+    },
+    {
+      "n": 476,
+      "name": "actor-jiang-ziya",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jiang-ziya.jpg",
+      "x": "Meet Jiang Ziya (姜子牙): Sage strategist who helped found the Zhou dynasty. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-jiang-ziya?cssADS=actor-jiang-ziya",
+      "long": "Meet Jiang Ziya (姜子牙): Sage strategist who helped found the Zhou dynasty. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-jiang-ziya?cssADS=actor-jiang-ziya",
+      "status": "pending"
+    },
+    {
+      "n": 477,
+      "name": "actor-erik-the-red",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/erik-the-red.jpg",
+      "x": "Meet Erik the Red (Eiríkr rauði): Icelander and explorer said to have founded the first Norse settlement in Greenland. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-erik-the-red?cssADS=actor-erik-the-red",
+      "long": "Meet Erik the Red (Eiríkr rauði): Icelander and explorer said to have founded the first Norse settlement in Greenland. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-erik-the-red?cssADS=actor-erik-the-red",
+      "status": "pending"
+    },
+    {
+      "n": 478,
+      "name": "actor-zhu-bajie",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhu-bajie.jpg",
+      "x": "Meet Zhu Bajie (猪八戒): Pig-spirited marshal turned Buddhist pilgrim in Journey to the West. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhu-bajie?cssADS=actor-zhu-bajie",
+      "long": "Meet Zhu Bajie (猪八戒): Pig-spirited marshal turned Buddhist pilgrim in Journey to the West. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-zhu-bajie?cssADS=actor-zhu-bajie",
+      "status": "pending"
+    },
+    {
+      "n": 479,
+      "name": "actor-leif-erikson",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/leif-erikson.jpg",
+      "x": "Meet Leif Erikson (Leifr Eiríksson): Icelandic navigator credited in sagas with reaching lands beyond Greenland. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-leif-erikson?cssADS=actor-leif-erikson",
+      "long": "Meet Leif Erikson (Leifr Eiríksson): Icelandic navigator credited in sagas with reaching lands beyond Greenland. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-leif-erikson?cssADS=actor-leif-erikson",
+      "status": "pending"
+    },
+    {
+      "n": 480,
+      "name": "actor-baigujing",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/baigujing.jpg",
+      "x": "Meet Baigujing (白骨精): White Bone Demon who deceives pilgrims through transformation. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-baigujing?cssADS=actor-baigujing",
+      "long": "Meet Baigujing (白骨精): White Bone Demon who deceives pilgrims through transformation. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-baigujing?cssADS=actor-baigujing",
+      "status": "pending"
+    },
+    {
+      "n": 481,
+      "name": "actor-ragnar-lodbrok",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ragnar-lodbrok.jpg",
+      "x": "Meet Ragnar Lodbrok (Ragnar Loðbrók): Legendary 9th-century Viking raider and king of Denmark and Sweden. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-ragnar-lodbrok?cssADS=actor-ragnar-lodbrok",
+      "long": "Meet Ragnar Lodbrok (Ragnar Loðbrók): Legendary 9th-century Viking raider and king of Denmark and Sweden. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-ragnar-lodbrok?cssADS=actor-ragnar-lodbrok",
+      "status": "pending"
+    },
+    {
+      "n": 482,
+      "name": "actor-niu-mowang",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/niu-mowang.jpg",
+      "x": "Meet Bull Demon King (牛魔王): Bull Demon King who rules the Flaming Mountains. Cast it in your MV, or ask it anything; it answers in Chinese. cssstudio.app/a/act-ext-niu-mowang?cssADS=actor-niu-mowang",
+      "long": "Meet Bull Demon King (牛魔王): Bull Demon King who rules the Flaming Mountains. Cast it in your MV, or ask it anything; it answers in Chinese. cssstudio.app/a/act-ext-niu-mowang?cssADS=actor-niu-mowang",
+      "status": "pending"
+    },
+    {
+      "n": 483,
+      "name": "actor-grace-omalley",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/grace-omalley.jpg",
+      "x": "Meet Grace O'Malley (Gráinne Ní Mháille): Irish sea chieftain who ruled a fleet and met Queen Elizabeth I. Cast her in your MV, or ask her anything; she answers in Irish. cssstudio.app/a/act-ext-grace-omalley?cssADS=actor-grace-omalley",
+      "long": "Meet Grace O'Malley (Gráinne Ní Mháille): Irish sea chieftain who ruled a fleet and met Queen Elizabeth I. Cast her in your MV, or ask her anything; she answers in Irish. cssstudio.app/a/act-ext-grace-omalley?cssADS=actor-grace-omalley",
+      "status": "pending"
+    },
+    {
+      "n": 484,
+      "name": "actor-jingwei",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jingwei.jpg",
+      "x": "Meet Jingwei (精卫): Bird spirit who endlessly fills the sea that drowned her. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-jingwei?cssADS=actor-jingwei",
+      "long": "Meet Jingwei (精卫): Bird spirit who endlessly fills the sea that drowned her. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-jingwei?cssADS=actor-jingwei",
+      "status": "pending"
+    },
+    {
+      "n": 485,
+      "name": "actor-brian-boru",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/brian-boru.jpg",
+      "x": "Meet Brian Boru (Brian Bóramha): High King of Ireland who defeated the Vikings at Clontarf in 1014. Cast him in your MV, or ask him anything; he answers in Irish. cssstudio.app/a/act-ext-brian-boru?cssADS=actor-brian-boru",
+      "long": "Meet Brian Boru (Brian Bóramha): High King of Ireland who defeated the Vikings at Clontarf in 1014. Cast him in your MV, or ask him anything; he answers in Irish. cssstudio.app/a/act-ext-brian-boru?cssADS=actor-brian-boru",
+      "status": "pending"
+    },
+    {
+      "n": 486,
+      "name": "actor-yu-the-great",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yu-the-great.jpg",
+      "x": "Meet Yu the Great (大禹): Legendary emperor who tamed the great floods and founded Xia. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-yu-the-great?cssADS=actor-yu-the-great",
+      "long": "Meet Yu the Great (大禹): Legendary emperor who tamed the great floods and founded Xia. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-yu-the-great?cssADS=actor-yu-the-great",
+      "status": "pending"
+    },
+    {
+      "n": 487,
+      "name": "actor-william-wallace",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/william-wallace.jpg",
+      "x": "Meet William Wallace: Scottish knight who led the rebellion against English rule. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-william-wallace?cssADS=actor-william-wallace",
+      "long": "Meet William Wallace: Scottish knight who led the rebellion against English rule. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-william-wallace?cssADS=actor-william-wallace",
+      "status": "pending"
+    },
+    {
+      "n": 488,
+      "name": "actor-fuxi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/fuxi.jpg",
+      "x": "Meet Fuxi (伏羲): Creator deity who taught humanity writing, hunting, and divination. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-fuxi?cssADS=actor-fuxi",
+      "long": "Meet Fuxi (伏羲): Creator deity who taught humanity writing, hunting, and divination. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-fuxi?cssADS=actor-fuxi",
+      "status": "pending"
+    },
+    {
+      "n": 489,
+      "name": "actor-rembrandt",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/rembrandt.jpg",
+      "x": "Meet Rembrandt (Rembrandt Harmenszoon van Rijn): Dutch master painter of dramatic light and human emotion. Cast him in your MV, or ask him anything; he answers in Dutch. cssstudio.app/a/act-ext-rembrandt?cssADS=actor-rembrandt",
+      "long": "Meet Rembrandt (Rembrandt Harmenszoon van Rijn): Dutch master painter of dramatic light and human emotion. Cast him in your MV, or ask him anything; he answers in Dutch. cssstudio.app/a/act-ext-rembrandt?cssADS=actor-rembrandt",
+      "status": "pending"
+    },
+    {
+      "n": 490,
+      "name": "actor-liang-shanbo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/liang-shanbo.jpg",
+      "x": "Meet Liang Shanbo (梁山伯): Scholar whose tragic love became the Butterfly Lovers legend. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-liang-shanbo?cssADS=actor-liang-shanbo",
+      "long": "Meet Liang Shanbo (梁山伯): Scholar whose tragic love became the Butterfly Lovers legend. Cast him in your MV, or ask him anything; he answers in Chinese. cssstudio.app/a/act-ext-liang-shanbo?cssADS=actor-liang-shanbo",
+      "status": "pending"
+    },
+    {
+      "n": 491,
+      "name": "actor-van-gogh",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/van-gogh.jpg",
+      "x": "Meet Vincent van Gogh (Vincent Willem van Gogh): Dutch painter whose bold canvases redefined modern art. Cast him in your MV, or ask him anything; he answers in Dutch. cssstudio.app/a/act-ext-van-gogh?cssADS=actor-van-gogh",
+      "long": "Meet Vincent van Gogh (Vincent Willem van Gogh): Dutch painter whose bold canvases redefined modern art. Cast him in your MV, or ask him anything; he answers in Dutch. cssstudio.app/a/act-ext-van-gogh?cssADS=actor-van-gogh",
+      "status": "pending"
+    },
+    {
+      "n": 492,
+      "name": "actor-zhu-yingtai",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zhu-yingtai.jpg",
+      "x": "Meet Zhu Yingtai (祝英台): Heroine of the Butterfly Lovers who studied disguised as a young man. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-zhu-yingtai?cssADS=actor-zhu-yingtai",
+      "long": "Meet Zhu Yingtai (祝英台): Heroine of the Butterfly Lovers who studied disguised as a young man. Cast her in your MV, or ask her anything; she answers in Chinese. cssstudio.app/a/act-ext-zhu-yingtai?cssADS=actor-zhu-yingtai",
+      "status": "pending"
+    },
+    {
+      "n": 493,
+      "name": "actor-theodora",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/theodora.jpg",
+      "x": "Meet Empress Theodora (Θεοδώρα): Byzantine empress who ruled with Justinian and shaped church policy. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-theodora?cssADS=actor-theodora",
+      "long": "Meet Empress Theodora (Θεοδώρα): Byzantine empress who ruled with Justinian and shaped church policy. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-theodora?cssADS=actor-theodora",
+      "status": "pending"
+    },
+    {
+      "n": 494,
+      "name": "actor-belisarius",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/belisarius.jpg",
+      "x": "Meet Belisarius (Βελισάριος): General who reconquered much of the Western Roman Empire for Justinian. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-belisarius?cssADS=actor-belisarius",
+      "long": "Meet Belisarius (Βελισάριος): General who reconquered much of the Western Roman Empire for Justinian. Cast him in your MV, or ask him anything; he answers in Greek. cssstudio.app/a/act-ext-belisarius?cssADS=actor-belisarius",
+      "status": "pending"
+    },
+    {
+      "n": 495,
+      "name": "actor-anna-komnene",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/anna-komnene.jpg",
+      "x": "Meet Anna Komnene (Ἄννα Κομνηνή): Byzantine historian who wrote the Alexiad, a history of her father's reign. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-anna-komnene?cssADS=actor-anna-komnene",
+      "long": "Meet Anna Komnene (Ἄννα Κομνηνή): Byzantine historian who wrote the Alexiad, a history of her father's reign. Cast her in your MV, or ask her anything; she answers in Greek. cssstudio.app/a/act-ext-anna-komnene?cssADS=actor-anna-komnene",
+      "status": "pending"
     }
   ],
   "in_flight": null,

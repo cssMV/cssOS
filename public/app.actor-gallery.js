@@ -913,13 +913,28 @@
     scroll.innerHTML = '<div class="ag-grid">' + s + '</div>';
   }
 
+  // W2480 — 分页拉全部演员(原 limit=500 写死, 演员过 500 后多出来的那些在图鉴里永远看不到、也搜不到)。
+  //   每页 500, 不满一页即到底; 后端 offset + actor_id 兜底排序保证不跳不重。上限 40 页防死循环。
+  function fetchAllActors() {
+    var PAGE = 500, all = [];
+    function page(off) {
+      return fetch("/api/actors?limit=" + PAGE + "&offset=" + off, { credentials: "include" })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var rows = (j && j.data && j.data.actors) || [];
+          all = all.concat(rows);
+          return (rows.length < PAGE || off / PAGE >= 39) ? all : page(off + PAGE);
+        });
+    }
+    return page(0);
+  }
+
   function loadActors() {
     var scroll = document.querySelector("#" + ROOT_ID + " .ag-scroll");
     if (scroll) skeleton(scroll);
-    fetch("/api/actors?limit=500", { credentials: "include" })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        state.actors = (j && j.data && j.data.actors) || [];
+    fetchAllActors()
+      .then(function (rows) {
+        state.actors = rows;
         renderGrid();
       })
       .catch(function () {
@@ -1122,8 +1137,8 @@
           if (j && j.ok) {
             state.ownedSet[j.actor_id] = true;
             // 静默刷新演员列表(让新演员出现在图鉴), 不打断详情展示。
-            fetch("/api/actors?limit=500", { credentials: "include" }).then(function (r) { return r.json(); })
-              .then(function (jj) { state.actors = (jj && jj.data && jj.data.actors) || state.actors; }).catch(function () {});
+            fetchAllActors()
+              .then(function (rows) { if (rows.length) state.actors = rows; }).catch(function () {});
             renderDetail(j.actor_id);
           }
           else { msg.textContent = (j && j.hint) || T("Creation failed, please retry.", "创建失败,请重试。"); }
@@ -1961,7 +1976,7 @@
     for (var i = 0; i < DG_CIV_KEYWORDS.length; i++) { if (DG_CIV_KEYWORDS[i].re.test(s)) return DG_CIV_KEYWORDS[i].v; }
     return "";
   }
-  // 可搜索选角器: 从全量已加载演员(state.actors, /api/actors?limit=500)按 名字/文明 即时搜索,
+  // 可搜索选角器: 从全量已加载演员(state.actors, fetchAllActors 分页拉全)按 名字/文明 即时搜索,
   //   点选即回调替换该角色(旧的取消)。替代"点一下随机换一个"的盲切。opts: {title, excludeIds, onPick}。
   function openActorPicker(opts) {
     opts = opts || {};

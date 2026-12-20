@@ -53985,6 +53985,8 @@ app.get("/api/actors", async (req, res) => {
     const explicitTier = String(req.query.curation_tier ?? "").trim().toUpperCase();
     const tier = ["S", "A", "B"].includes(explicitTier) ? explicitTier : null;
     const limit = Math.max(10, Math.min(1000, Number(req.query.limit || 200) || 200));
+    // W2480 — 演员已超 500(图鉴写死 limit=500 → 246 位永远进不来)。加 offset 让前端分页拉全, 不再撞上限。
+    const offset = Math.max(0, Math.floor(Number(req.query.offset || 0) || 0));
     const where: string[] = [];
     const params: unknown[] = [];
     if (ownedOnly && viewer?.id) {
@@ -54020,8 +54022,8 @@ app.get("/api/actors", async (req, res) => {
              f2f_idle_url, f2f_talk_url                       -- W1830 面对面两态循环片(可为 NULL → 回落静态封面)
         FROM digital_actors
         WHERE ${where.join(" AND ")}
-        ORDER BY (curation_tier='S') DESC, popularity_score DESC, name_en ASC
-        LIMIT $${params.length}`;
+        ORDER BY (curation_tier='S') DESC, popularity_score DESC, name_en ASC, actor_id ASC   -- W2480 actor_id 兜底: 分页时同分同名不跳不重
+        LIMIT $${params.length} OFFSET ${offset}`;
     const r = await withClient((c) => c.query(sql, params));
     return res.json({ ok: true, data: { actors: r.rows } });
   } catch (err) {

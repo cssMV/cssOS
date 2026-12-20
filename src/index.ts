@@ -55466,6 +55466,13 @@ async function readSse(r: Response, onEvent: (ev: any) => void): Promise<void> {
 app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res) => {
   noStore(res);
   try {
+    // W2472 — 成本闸(照 /say 的 W1587 写法): 每 IP 每小时 ASK_CAP_PER_HOUR 次, 超出 → 429。
+    // 开场白(messages 为空)不走额度、匿名计数又存在 session 里, 不带 cookie 就能无限调 LLM —— 这道闸兜住两条路。
+    const rk = String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const nowMs = Date.now();
+    const rec = _askRate.get(rk);
+    if (!rec || nowMs - rec.t > 3600000) _askRate.set(rk, { n: 1, t: nowMs });
+    else if (++rec.n > ASK_CAP_PER_HOUR) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
@@ -55830,6 +55837,9 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
 // 《问道》W1587 — TTS 成本闸: 每 key(IP/用户) 每小时上限, 防一个人狂聊烧爆 ElevenLabs。
 const _sayRate = new Map<string, { n: number; t: number }>();
 const SAY_CAP_PER_HOUR = 40;
+// W2472 — /ask 的同款成本闸(每 IP 每小时上限)。
+const _askRate = new Map<string, { n: number; t: number }>();
+const ASK_CAP_PER_HOUR = 40;
 const ANON_VOICE_TASTE = 1;   // W1634 — 匿名访客每演员每会话免费语音尝鲜句数(之后提示登录)
 const ANON_ASK_TASTE = 3;     // W1804 — 匿名访客每演员每会话免费【问】句数(开场白之外; 1→3, 见 /ask)
 

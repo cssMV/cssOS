@@ -320,7 +320,7 @@
     "北美原住民·肖肖尼":     "Shoshone",
     /* W2476 — 第二批新文明标签 */
     "朱罗王朝": "Chola Empire", "马拉塔": "Maratha", "孟加拉": "Bengal", "威尼斯共和国": "Republic of Venice",
-    "中世纪意大利": "Medieval Italy", "德意志": "German Lands", "普鲁士": "Prussia", "德意志传说": "Germanic Legend",
+    "中世纪意大利": "Medieval Italy", "德意志": "Germany", "普鲁士": "Prussia", "德意志传说": "Germanic Legend",
     "爱尔兰": "Ireland", "苏格兰": "Scotland", "荷兰黄金时代": "Dutch Golden Age", "荷兰": "Netherlands",
     "古罗斯": "Kievan Rus'", "俄罗斯帝国": "Russian Empire", "波兰": "Poland", "波希米亚": "Bohemia",
     "库尔德": "Kurdish", "帕尔米拉": "Palmyra", "宿务": "Cebu",

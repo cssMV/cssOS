@@ -56032,7 +56032,7 @@ app.post("/api/actors/stt", express.raw({ type: () => true, limit: "12mb" }), as
     const exempt = !!(email && isCssosAdminEmail(email));
     if (!exempt && !userId) return res.status(401).json({ ok: false, code: "SIGN_IN_REQUIRED", hint: "Sign in to talk to the actor by voice." });
     // 成本闸: 每用户/IP 每小时 60 次转写。
-    const rk = userId || String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const rk = userId || rateLimitClientIp(req);   // W2473 — 原取第一段, 客户端可伪造
     const nowMs = Date.now();
     const rec = _sttRate.get(rk);
     if (!rec || nowMs - rec.t > 3600000) _sttRate.set(rk, { n: 1, t: nowMs });
@@ -56064,7 +56064,7 @@ app.post("/api/actors/stt", express.raw({ type: () => true, limit: "12mb" }), as
 const _teleRate = new Map<string, { n: number; t: number }>();
 app.post("/api/f2f-telemetry", express.json({ limit: "4kb", type: () => true }), (req, res) => {
   try {
-    const ip = String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const ip = rateLimitClientIp(req);   // W2473 — 原取第一段, 客户端可伪造
     const now = Date.now(); const r = _teleRate.get(ip);
     if (!r || now - r.t > 10000) _teleRate.set(ip, { n: 1, t: now });
     else if (++r.n > 6) return res.status(204).end();

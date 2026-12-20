@@ -24,6 +24,24 @@
     "美索不达米亚文明": "Mesopotamia", "美索不达米亚神话": "Mesopotamian Myth", "莫卧儿印度": "Mughal India", "藏文明": "Tibetan",
     "西方文明": "Western", "近代欧洲": "Early Modern Europe", "近现代北美": "Modern North America",
     "近现代欧洲": "Modern Europe", "近现代科学": "Modern Science", "斯拉夫神话": "Slavic Myth",
+    /* W2472 — 第一批 139 位新演员用到的文明标签。其中 阿散蒂/约鲁巴文明/马里帝国/埃塞俄比亚/阿拉伯文明/
+     * 安第斯/巴西/越南/蒙古/阿兹特克文明/玛雅文明/奥斯曼/毛利/凯尔特文明 是现有演员也在用的旧标签,
+     * 此前英文界面下显示中文原值; 补上后它们一并显示英文(只改显示, 存储值不动)。 */
+    "豪萨": "Hausa", "贝宁王国": "Kingdom of Benin", "阿散蒂": "Asante", "约鲁巴文明": "Yoruba",
+    "达荷美": "Dahomey", "松海帝国": "Songhai Empire", "马里帝国": "Mali Empire", "恩东戈": "Ndongo",
+    "刚果王国": "Kingdom of Kongo", "尼扬加": "Nyanga", "库施王国": "Kingdom of Kush", "埃塞俄比亚": "Ethiopia",
+    "吉里亚马": "Giriama", "卢旺达": "Rwanda", "绍纳": "Shona", "巴索托": "Basotho", "恩德贝莱": "Ndebele",
+    "马达加斯加": "Madagascar", "柏柏尔": "Amazigh", "阿拉伯文明": "Arab", "中世纪法兰西": "Medieval France",
+    "北美原住民·肖尼": "Shawnee", "北美原住民·切罗基": "Cherokee", "北美原住民·内兹佩尔塞": "Nez Perce",
+    "北美原住民·肖肖尼": "Shoshone", "北美原住民·豪德诺索尼": "Haudenosaunee", "北美原住民·渥太华族": "Odawa",
+    "北美原住民·拉科塔": "Lakota", "北美原住民·阿帕奇": "Apache", "北美原住民·普韦布洛": "Pueblo",
+    "西语美洲": "Spanish America", "海地": "Haiti", "泰诺": "Taíno", "安第斯": "Andean", "巴西": "Brazil",
+    "越南": "Vietnam", "蒙古": "Mongol", "帖木儿帝国": "Timurid Empire", "斯基泰": "Scythia", "匈人": "Huns",
+    "柯尔克孜": "Kyrgyz", "格鲁吉亚": "Georgia", "亚美尼亚": "Armenia", "阿兹特克文明": "Aztec",
+    "玛雅文明": "Maya", "奥斯曼": "Ottoman", "斯里兰卡": "Sri Lanka", "尼瓦尔": "Nepal (Newar)",
+    "夏威夷": "Hawaii", "毛利": "Māori", "萨摩亚": "Samoa", "斐济": "Fiji", "因纽特": "Inuit",
+    "迦太基": "Carthage", "法兰克": "Frankish Kingdom", "中世纪英格兰": "Medieval England",
+    "中世纪卡斯蒂利亚": "Medieval Castile", "西班牙黄金时代": "Spanish Golden Age", "凯尔特文明": "Celtic",
   };
 
   // 时代 zh→en (具名朝代 / 时期; 纯"N世纪"类由下方 eraPattern 处理)。

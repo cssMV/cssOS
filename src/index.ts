@@ -55763,6 +55763,16 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
      *   于是「三强优先」在数字演员这条链上从未真正生效过, 且 gemini 兜底是非流式的,
      *   连带把平台签名一「流流流」也一起关掉了(实测每次回复只有 1 个 delta)。 */
     const KIE_ASK_ATTEMPTS = 3;
+    /* W2476 — 身份泄漏 = 可重试的失败, 且【边流边查】。
+     * 2026-12-19 起 KIE 的 Claude 通道成批无视 system 字段(慢 20s+, 回 "I am Claude Opus 5.5 …")。
+     * 原来泄漏只在整段结束后由最末那道闸拦下 —— 那时三次重试与 GPT/Gemini 两棒都已跳过,
+     * 48h 241 次泄漏全部落成兜底话, 一次都没救回来; 且用户先看着「I am Claude…」逐字打 20 秒。
+     * 现在每来一个 delta 就对累计全文判一次, 命中立即擦屏、计为失败, 交给下一次/下一棒。 */
+    const _dropLeak = (src: string) => {
+      console.warn("[actor-ask] 身份泄漏, 计为失败并换下一次", { actor: id, src, got: full.slice(0, 80) });
+      if (emittedLen > 0) { try { send({ reset: true }); } catch { /* noop */ } }
+      full = ""; emittedLen = 0;
+    };
     const _kieAttempt = async (): Promise<void> => {
         const kr = await fetch("https://api.kie.ai/claude/v1/messages", {
           method: "POST",
@@ -55793,7 +55803,15 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
              * 所以在流里显式识别错误事件并抛出, 把控制权交给 catch 的兜底。 */
             if (ev?.type === "error") throw new Error("kie_stream_error_" + String(ev?.error?.message || "").slice(0, 80));
             const dt = ev?.delta?.text;
-            if (ev?.type === "content_block_delta" && typeof dt === "string" && dt) { full += dt; flush(); }
+            if (ev?.type === "content_block_delta" && typeof dt === "string" && dt) {
+              full += dt;
+              if (leaksModelIdentity(full)) {   // W2476 — 先判再推: 泄漏句不上屏
+                try { await reader.cancel(); } catch { /* noop */ }
+                _dropLeak("kie-claude");
+                throw new Error("kie_stream_identity_leak");
+              }
+              flush();
+            }
           }
         }
         /* 同一个洞的第二道闸: 上游可能既不给 delta 也不给 error 事件(纯静默)。
@@ -55849,7 +55867,16 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
         ]) {
           for (let attempt = 1; attempt <= STREAM_ATTEMPTS; attempt++) {
             try {
-              await step.run(step.model, sys, [...history, ...seed] as AskMsg[], 700, 0.9, (t) => { full += t; flush(); });
+              /* W2476 — 同一把尺子边流边量。readSse 会吞掉回调里的异常, 所以这里用标记:
+               * 命中后不再收字、不再上屏, 流结束后按失败抛出, 交给下一次/下一棒。 */
+              let leaked = false;
+              await step.run(step.model, sys, [...history, ...seed] as AskMsg[], 700, 0.9, (t) => {
+                if (leaked) return;
+                full += t;
+                if (leaksModelIdentity(full)) { leaked = true; _dropLeak(step.name); return; }
+                flush();
+              });
+              if (leaked) throw new Error(step.name + "_identity_leak");
               if (isDegenerateReply(full)) throw new Error(step.name + "_degenerate");
               console.warn(`[ask-stream] ${step.name}/${step.model} 接住了流式兜底(第 ${attempt} 次)`);
               break outer;

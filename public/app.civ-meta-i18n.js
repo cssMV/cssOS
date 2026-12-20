@@ -53,6 +53,8 @@
     "帕尔米拉": "Palmyra", "萨珊波斯": "Sasanian Persia", "希伯来文明": "Hebrew", "泰国": "Thailand",
     "印尼爪哇": "Java (Indonesia)", "高棉吴哥": "Khmer (Angkor)", "缅甸东吁": "Toungoo Burma", "宿务": "Cebu",
     "菲律宾": "Philippines", "马来": "Malay", "美国": "United States",
+    /* W2477 — 特斯拉的文明标签 */
+    "塞尔维亚": "Serbia",
   };
 
   // 时代 zh→en (具名朝代 / 时期; 纯"N世纪"类由下方 eraPattern 处理)。

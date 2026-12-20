@@ -6718,6 +6718,8 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   { match: ["俄罗斯", "古罗斯", "Russia", "Kievan Rus"],                       lang: "ru" },
   { match: ["波兰", "Poland", "Polish"],                                     lang: "pl" },
   { match: ["波希米亚", "捷克", "Bohemia", "Czech"],                           lang: "cs" },
+  // W2477 (Jing「修近现代欧洲那 7 位的文明映射」) —— 特斯拉的母语。前后端同号条目逐字同步。
+  { match: ["塞尔维亚", "Serbia", "Serbian"],                                 lang: "sr" },
   { match: ["荷兰", "Netherlands", "Dutch"],                                 lang: "nl" },
   { match: ["爱尔兰", "Ireland", "Irish"],                                   lang: "ga" },
   { match: ["苏格兰", "Scotland", "Scottish"],                               lang: "sco" },
@@ -6769,6 +6771,8 @@ const CIV_LANG_DISPLAY: Readonly<Record<string, string>> = {
   // W2476 — 第二批新文明的母语名
   pl: "Polish", cs: "Czech", nl: "Dutch", ga: "Irish", sco: "Scots", ku: "Kurdish",
   arc: "Aramaic", ta: "Tamil", mr: "Marathi", bn: "Bengali", ceb: "Cebuano",
+  // W2477
+  sr: "Serbian",
 };
 function civLangDisplay(code: string): string { return CIV_LANG_DISPLAY[String(code || "").toLowerCase()] || ""; }
 

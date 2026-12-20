@@ -190,6 +190,8 @@
     { match: ["俄罗斯", "古罗斯", "Russia", "Kievan Rus"],                       lang: "ru" },
     { match: ["波兰", "Poland", "Polish"],                                     lang: "pl" },
     { match: ["波希米亚", "捷克", "Bohemia", "Czech"],                           lang: "cs" },
+    // W2477 (Jing「修近现代欧洲那 7 位的文明映射」) —— 特斯拉的母语。前后端同号条目逐字同步。
+    { match: ["塞尔维亚", "Serbia", "Serbian"],                                 lang: "sr" },
     { match: ["荷兰", "Netherlands", "Dutch"],                                 lang: "nl" },
     { match: ["爱尔兰", "Ireland", "Irish"],                                   lang: "ga" },
     { match: ["苏格兰", "Scotland", "Scottish"],                               lang: "sco" },
@@ -322,6 +324,8 @@
     "爱尔兰": "Ireland", "苏格兰": "Scotland", "荷兰黄金时代": "Dutch Golden Age", "荷兰": "Netherlands",
     "古罗斯": "Kievan Rus'", "俄罗斯帝国": "Russian Empire", "波兰": "Poland", "波希米亚": "Bohemia",
     "库尔德": "Kurdish", "帕尔米拉": "Palmyra", "宿务": "Cebu",
+    /* W2477 — 近现代欧洲 7 位改文明后用到的标签 */
+    "近代法兰西": "Early Modern France", "塞尔维亚": "Serbia",
     "北美原住民·肖尼":       "Shawnee",
     "北美原住民·切罗基":     "Cherokee",
     "北美原住民·内兹佩尔塞": "Nez Perce",

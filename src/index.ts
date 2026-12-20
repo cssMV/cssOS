@@ -13747,40 +13747,48 @@ async function consumeActorVoiceFree(userId: string, actorId: string, quota: num
   return { consumed: false, remaining: 0 };
 }
 
-// W1636/B — 演员口吻的柔性提醒(第一人称; 中文走古风)。/ask 直接当回复推出; /say 附 nudge_text。
-//   locale 以 zh 开头 或 演员为中华文明 → 古风中文; 否则英文。v1 用通用古雅句(不逐 persona), 后续可升级。
-function actorNudgeReply(actor: any, code: string, locale: string): string {
-  const civ = String(actor?.civilization || "").toLowerCase();
-  const zh = /^zh/i.test(String(locale || "")) || /中|华|汉|唐|宋|明|清|殷|商|周|秦|楚|夏|元|晋/.test(civ);
-  const M: Record<string, { zh: string; en: string }> = {
-    signin: {
-      zh: "有缘千里来相会。你我若要长叙,先在门前留下名姓(登录)吧 —— 落座之后,我自与你说个不停。",
-      en: "Fate brought you to my door. To speak at length, first leave your name here — sign in — and I'll gladly talk on.",
-    },
-    balance_ask: {
-      zh: "我们的缘分,还差一炷香火续着(充值)。你我文字之交不断,添些香火,我便再与你细说。",
-      en: "Our thread needs a little kindling to go on — top up. Our words stay; add a little and I'll tell you more.",
-    },
-    last_free_ask: {
-      zh: "(这月你我免费之缘,到此一句了。添一炷香火,我们便可再叙个够。)",
-      en: "(That's the last of this month's free words between us. Add a little and we'll talk on.)",
-    },
-    balance: {
-      zh: "我的声音,需一炷香火(余额)方能再续 —— 充值即可听我说话;你我文字之交,从不断。",
-      en: "My voice needs a little credit to go on — top up to hear me; our written words never stop.",
-    },
-    last_free: {
-      zh: "(这月你我最后一句有声之言了 —— 添一炷香火,我便续说;文字之交不断。)",
-      en: "(That was our last free voice this month — add a little and I'll keep speaking; our words stay free.)",
-    },
-    // W2474 — /ask 每 IP 每小时限流触顶: 不提钱、不提登录, 只是请对方稍歇再来。
-    rate_limit: {
-      zh: "今日你我已谈了许多,容我歇一口气 —— 过些时候再来,我们接着说。",
-      en: "We have talked a great deal today — let me rest a while. Come back a little later and we'll talk on.",
-    },
-  };
-  const e = M[code] || M.signin!;
-  return zh ? e.zh : e.en;
+// W1636/B — 演员口吻的柔性提醒(第一人称)。/ask 直接当回复推出。
+/* W2475 — 改走 W210 翻译链(语言宪法 W2470)。原来是 zh/en 二选一: 中华文明或 zh 界面回中文,
+ *   其余一律英文 —— 贝多芬对德语访客也说英文, 日/法/西/阿……全部没有翻译。
+ * 现在源码只写英文, 其它语言查共享缓存 /srv/cssos/shared/i18n-cache/<locale>.json
+ *   (与前端 tr() 同一份, 英文原文即 key); 未命中当场批翻并落盘。
+ * 翻译最多等 ACTOR_NUDGE_TR_WAIT_MS: 超时先回英文, 翻译在后台继续写缓存, 下一次就是母语。
+ *   访客本来就在等演员回话, 等几秒可以接受; 无限等不行(翻译挂了 = 演员永远不说话)。 */
+const ACTOR_NUDGE_EN: Record<string, string> = {
+  signin: "Fate brought you to my door. To speak at length, first leave your name here — sign in — and I'll gladly talk on.",
+  balance_ask: "Our thread needs a little kindling to go on — top up. Our words stay; add a little and I'll tell you more.",
+  last_free_ask: "(That's the last of this month's free words between us. Add a little and we'll talk on.)",
+  balance: "My voice needs a little credit to go on — top up to hear me; our written words never stop.",
+  last_free: "(That was our last free voice this month — add a little and I'll keep speaking; our words stay free.)",
+  // W2474 — /ask 每 IP 每小时限流触顶: 不提钱、不提登录, 只是请对方稍歇再来。
+  rate_limit: "We have talked a great deal today — let me rest a while. Come back a little later and we'll talk on.",
+};
+const ACTOR_NUDGE_TR_WAIT_MS = 4000;
+const _actorNudgeTrInflight = new Map<string, Promise<string>>();   // 同语言同句只翻一次
+async function actorNudgeReply(_actor: any, code: string, locale: string): Promise<string> {
+  const en = ACTOR_NUDGE_EN[code] || ACTOR_NUDGE_EN.signin!;
+  const loc = i18nLocalePathSafe(locale);
+  if (!loc || loc === "en" || loc.startsWith("en-")) return en;
+  const hit = i18nReadCache(loc)[en];
+  if (typeof hit === "string" && hit) return hit;
+  /* 只给【已有缓存文件】的语言现翻 —— 那是真用户经前端激活过的语言(前端批翻自带限流)。
+   * locale 来自请求体, 不设这道闸 = 脚本每编一个合法的 BCP47 标签就逼我们烧一次 LLM,
+   * 而限流触顶那条路恰恰会走到这里: 限流本身反倒成了烧钱入口。 */
+  if (!fs.existsSync(i18nCacheFile(loc))) return en;
+  const key = loc + "\u0000" + en;
+  let job = _actorNudgeTrInflight.get(key);
+  if (!job) {
+    job = i18nTranslateBatchViaClaude([en], loc)
+      .then((m) => {
+        const t = m && typeof m[en] === "string" ? m[en]! : "";
+        if (t) i18nWriteCache(loc, { ...i18nReadCache(loc), [en]: t });   // 写前重读, 别盖掉别人刚写的
+        return t || en;
+      })
+      .catch(() => en)
+      .finally(() => { _actorNudgeTrInflight.delete(key); });
+    _actorNudgeTrInflight.set(key, job);
+  }
+  return Promise.race([job, new Promise<string>((r) => setTimeout(() => r(en), ACTOR_NUDGE_TR_WAIT_MS))]);
 }
 const ACTOR_ASK_FREE_PER_ACTOR: Record<string, number> = {
   // W1636 — 「问」额度很大(LLM 便宜, 普通用户碰不到)。开场问候永久免费, 不占额度。
@@ -55488,7 +55496,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
       const rlLocale = String(rlBody.mode || "").toLowerCase() === "modern"
         ? ((String(rlBody.uiLocale || "en").trim() || "en").slice(0, 12))
         : ((rlRow.origin_type === "civilization" && rlRow.civilization) ? civToLanguageServer(rlRow.civilization) : "en");
-      const rlLine = actorNudgeReply(rlRow, "rate_limit", rlLocale);
+      const rlLine = await actorNudgeReply(rlRow, "rate_limit", rlLocale);
       res.status(429);
       res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
       res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -55627,8 +55635,8 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     const askExempt = !!(askEmail && isCssosAdminEmail(askEmail));
     const askBilling: { mode: string; free_remaining: number; charged_cents: number; nudge: string | null } =
       { mode: isIntro ? "intro" : "free", free_remaining: -1, charged_cents: 0, nudge: null };
-    const _emitNudgeReply = (code: string) => {
-      const line = actorNudgeReply(actor, code, mode === "modern" ? uiLocale : (civLang || "en"));
+    const _emitNudgeReply = async (code: string) => {
+      const line = await actorNudgeReply(actor, code, mode === "modern" ? uiLocale : (civLang || "en"));
       res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
       res.setHeader("Cache-Control", "no-cache, no-transform");
       res.setHeader("Connection", "keep-alive");
@@ -55656,7 +55664,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
             if (askBilling.free_remaining <= 0) askBilling.nudge = "signin";   // 最后一句免费 → 演员口吻请他登录
           }
         } catch { /* session 不可用 → 按用完处理, 走登录提醒 */ }
-        if (!anonOk) { _emitNudgeReply("signin"); return; }
+        if (!anonOk) { await _emitNudgeReply("signin"); return; }
       } else {
       const askQuota = await actorAskFreeQuota(askUserId);
       const askUse = await consumeActorAskFree(askUserId, id, askQuota);
@@ -55667,7 +55675,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
         const askCost = estimateEngineCostCents("ask", "kie", 1);
         const askBal = await getCreditBalance(askUserId);
         if (askBal >= askCost) { askBilling.mode = "wallet"; askBilling.charged_cents = askCost; }
-        else { _emitNudgeReply("balance_ask"); return; }   // 钱包空 → 演员口吻提醒充值(即回复)
+        else { await _emitNudgeReply("balance_ask"); return; }   // 钱包空 → 演员口吻提醒充值(即回复)
       }
       }
     }

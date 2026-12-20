@@ -13773,6 +13773,11 @@ function actorNudgeReply(actor: any, code: string, locale: string): string {
       zh: "(这月你我最后一句有声之言了 —— 添一炷香火,我便续说;文字之交不断。)",
       en: "(That was our last free voice this month — add a little and I'll keep speaking; our words stay free.)",
     },
+    // W2474 — /ask 每 IP 每小时限流触顶: 不提钱、不提登录, 只是请对方稍歇再来。
+    rate_limit: {
+      zh: "今日你我已谈了许多,容我歇一口气 —— 过些时候再来,我们接着说。",
+      en: "We have talked a great deal today — let me rest a while. Come back a little later and we'll talk on.",
+    },
   };
   const e = M[code] || M.signin!;
   return zh ? e.zh : e.en;
@@ -55472,7 +55477,26 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     const nowMs = Date.now();
     const rec = _askRate.get(rk);
     if (!rec || nowMs - rec.t > 3600000) _askRate.set(rk, { n: 1, t: nowMs });
-    else if (++rec.n > ASK_CAP_PER_HOUR) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+    else if (++rec.n > ASK_CAP_PER_HOUR) {
+      /* W2474 — 超限不再回裸 JSON(前端只读 SSE, 演员会静默不回话), 改由演员本人口吻请对方稍后再来。
+       * 状态码仍是 429(方便监控); 前端不看 resp.ok, 照常读流。不附 billing.nudge ——
+       * 那会挂出「去充值/去登录」链接, 而这里既不是余额问题也不是登录问题。 */
+      const rlId = String(req.params.id || "").trim();
+      const rlRow = rlId ? (await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [rlId]))).rows[0] : null;
+      if (!rlRow) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+      const rlBody = req.body || {};
+      const rlLocale = String(rlBody.mode || "").toLowerCase() === "modern"
+        ? ((String(rlBody.uiLocale || "en").trim() || "en").slice(0, 12))
+        : ((rlRow.origin_type === "civilization" && rlRow.civilization) ? civToLanguageServer(rlRow.civilization) : "en");
+      const rlLine = actorNudgeReply(rlRow, "rate_limit", rlLocale);
+      res.status(429);
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      (res as any).flushHeaders?.();
+      try { res.write("data: " + JSON.stringify({ delta: rlLine }) + "\n\n"); } catch { /* client gone */ }
+      try { res.write("data: " + JSON.stringify({ done: true, full: rlLine, emotion: "tender", lang: rlLocale, name: rlRow.name_native || rlRow.name_zh || rlRow.name_en || "", billing: { mode: "none" } }) + "\n\n"); } catch { /* client gone */ }
+      return res.end();
+    }
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));

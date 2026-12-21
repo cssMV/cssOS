@@ -3210,6 +3210,12 @@
       if (full) { history.push({ role: "assistant", content: full }); lastA = full; }
       busy = false; sendBtn.disabled = false;
       if (!full) { micPaused = false; return; }
+      // W2485 — 页面还没被人点过/按过(爬虫、链接预览、刚打开的开场白)就不去合成语音:
+      //   浏览器本来就不让无手势的声音播放, 合成出来也没人听, 白烧一次 TTS。
+      //   Meta 链接预览会渲染页面 → 开场白 → 自动 /say, 换着 IP 每次白拿一句, 正是这条路。
+      //   文字照常逐字爆; 老浏览器没有 userActivation 时保持原行为。
+      var ua = navigator.userActivation;
+      if (ua && !ua.hasBeenActive) { micPaused = false; startSubtitle(full, [], null, emotion); return; }
       fetch("/api/actors/" + encodeURIComponent(actorId) + "/say", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: full, emotion: emotion || "" }) })
         .then(function (r) { return r.json(); }).then(function (j) {
           if (!j || j.code === "RATE_LIMIT") { micPaused = false; startSubtitle(full, [], null, emotion); return; }   // 无声也逐字爆(自计时)

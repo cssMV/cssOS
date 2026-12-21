@@ -56060,6 +56060,26 @@ function rateLimitClientIp(req: any): string {
   return parts[parts.length - 1] || String(req.socket?.remoteAddress || req.ip || "anon");
 }
 const ANON_VOICE_TASTE = 1;   // W1634 — 匿名访客每演员每会话免费语音尝鲜句数(之后提示登录)
+/* W2484 — 匿名尝鲜的第二本账: 按【IP + 演员】记, 24 小时内每位演员 ANON_VOICE_TASTE 句,
+ * 外加每 IP 每 24 小时最多 ANON_VOICE_TASTE_IP_DAY 句(跨所有演员)。会话那本账照旧保留 —— 两本都没用完才给。
+ * 记账即消费: 返回 true 时已经记上。 */
+const ANON_VOICE_TASTE_IP_DAY = 10;
+const _anonVoiceTasteIp = new Map<string, { t: number; total: number; per: Map<string, number> }>();
+function anonVoiceTasteByIp(ip: string, actorId: string): boolean {
+  const now = Date.now();
+  let rec = _anonVoiceTasteIp.get(ip);
+  if (!rec || now - rec.t > 86400000) {
+    rec = { t: now, total: 0, per: new Map() };
+    _anonVoiceTasteIp.set(ip, rec);
+    if (_anonVoiceTasteIp.size > 50000) {   // 防内存无限涨: 清掉过期的
+      for (const [k, v] of _anonVoiceTasteIp) if (now - v.t > 86400000) _anonVoiceTasteIp.delete(k);
+    }
+  }
+  const used = rec.per.get(actorId) || 0;
+  if (used >= ANON_VOICE_TASTE || rec.total >= ANON_VOICE_TASTE_IP_DAY) return false;
+  rec.per.set(actorId, used + 1); rec.total += 1;
+  return true;
+}
 const ANON_ASK_TASTE = 3;     // W1804 — 匿名访客每演员每会话免费【问】句数(开场白之外; 1→3, 见 /ask)
 
 /* CSSOS_WAVE_1806 (Jing) — 「空壳回复」闸。
@@ -56187,7 +56207,12 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
         const sess = req.session as any;
         sess.__actorVoiceTaste = sess.__actorVoiceTaste || {};
         const usedT = Number(sess.__actorVoiceTaste[id] || 0);
-        if (usedT < ANON_VOICE_TASTE) {
+        // W2484 — 尝鲜额度原来只记在会话里: 不带 cookie 的客户端(爬虫/脚本)每次请求都是新会话
+        //   → 每次都白拿 1 句。现在再按【IP + 演员】记一份(24h), 两份都没用过才给; 爬虫 UA 一律不给。
+        const ipKey = rateLimitClientIp(req);
+        const isBotUa = /bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i
+          .test(String(req.headers["user-agent"] || ""));
+        if (!isBotUa && usedT < ANON_VOICE_TASTE && anonVoiceTasteByIp(ipKey, id)) {
           sess.__actorVoiceTaste[id] = usedT + 1;
           mayVoice = true; billing.mode = "free"; billing.free_remaining = ANON_VOICE_TASTE - usedT - 1;
           if (billing.free_remaining <= 0) billing.nudge = "signin";

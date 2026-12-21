@@ -56238,8 +56238,9 @@ const _cloudV4: Array<[number, number]> = [];   // [网络号, 掩码], 已按 >
 function _ipv4ToInt(ip: string): number | null {
   const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/i.exec(ip.trim());
   if (!m) return null;
-  const p = m.slice(1).map(Number); if (p.some((x) => x > 255)) return null;
-  return ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0;
+  const [a = 0, b = 0, c = 0, d = 0] = m.slice(1).map(Number);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return null;
+  return ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
 }
 async function refreshCloudRanges(): Promise<void> {
   const cidrs: string[] = [];
@@ -56253,7 +56254,7 @@ async function refreshCloudRanges(): Promise<void> {
   } catch (e) { console.warn("[cloud-ranges] gcp fetch failed", String(e).slice(0, 120)); }
   const next: Array<[number, number]> = [];
   for (const c of cidrs) {
-    const [ip, bits] = c.split("/"); const n = _ipv4ToInt(ip); const b = Number(bits);
+    const [ip = "", bits = ""] = c.split("/"); const n = _ipv4ToInt(ip); const b = Number(bits);
     if (n == null || !(b >= 0 && b <= 32)) continue;
     const mask = b === 0 ? 0 : ((0xffffffff << (32 - b)) >>> 0);
     next.push([(n & mask) >>> 0, mask]);

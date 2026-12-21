@@ -56045,6 +56045,11 @@ const SAY_CAP_PER_HOUR = 40;
 // W2472 — /ask 的同款成本闸(每 IP 每小时上限)。
 const _askRate = new Map<string, { n: number; t: number }>();
 const ASK_CAP_PER_HOUR = 40;
+// W2483 — /showcase 的成本闸。原来零鉴权零限流: 每次【新生成】= 1 次 LLM + 3 段 TTS,
+//   且 ?regen=1 任何人都能逼它每次重来(还原地覆盖已完整的旧版)。只计【真生成】, 命中缓存不计。
+const _showcaseRate = new Map<string, { n: number; t: number }>();
+const SHOWCASE_GEN_CAP_PER_HOUR = 12;
+const _showcaseInflight = new Set<string>();
 /* W2473 — 限流用的客户端 IP: 取 X-Forwarded-For 的【最后一段】, 不是第一段。
  * nginx 是边缘(DNS 直指 api-vm, 前面没有 Cloudflare), 用 $proxy_add_x_forwarded_for
  * 把真实对端 IP【追加】在客户端自带的头后面 —— 第一段是客户端随便写的,
@@ -56449,6 +56454,30 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     // W1829 — 同上: 配音源已是 KIE。
     if (!(process.env.KIE_API_KEY || "").trim()) return res.status(503).json({ ok: false, code: "TTS_UNAVAILABLE" });
 
+    // W2483 — 成本闸(以下每一步都在花钱):
+    //   ① regen=1 只给管理员 / 内部 token(前端从不带它; 匿名能逼它无限重来)。
+    //   ② 爬虫 UA 不触发生成(有缓存照常给, 上面已返回)。
+    //   ③ 每 IP 每小时最多 SHOWCASE_GEN_CAP_PER_HOUR 次【真生成】。
+    //   ④ 同一演员同一时刻只生成一份(并发点击不重复烧)。
+    if (regen) {
+      const u = await getSessionUser(req).catch(() => null);
+      const internalOk = !!CSSOS_INTERNAL_TOKEN && String(req.headers["x-cssos-internal-token"] || "") === CSSOS_INTERNAL_TOKEN;
+      if (!internalOk && !(u && roleForEmail(u.email) === "admin")) return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    }
+    if (/bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i.test(String(req.headers["user-agent"] || ""))) {
+      return res.status(404).json({ ok: false, code: "NO_SHOWCASE" });
+    }
+    {
+      const rk = rateLimitClientIp(req);
+      const nowMs = Date.now();
+      const rec = _showcaseRate.get(rk);
+      if (!rec || nowMs - rec.t > 3600000) _showcaseRate.set(rk, { n: 1, t: nowMs });
+      else if (++rec.n > SHOWCASE_GEN_CAP_PER_HOUR) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+    }
+    if (_showcaseInflight.has(id)) return res.status(429).json({ ok: false, code: "IN_PROGRESS" });
+    _showcaseInflight.add(id);
+    try {
+
     // ① LLM 写 3 段台词(自我介绍 / 正派 / 反派), 该演员母语或英文, 绝不给非中文演员用中文。
     const persona = `${actor.name_en}${actor.name_zh && actor.name_zh !== actor.name_en ? " (" + actor.name_zh + ")" : ""}` +
       `, ${actor.origin_type === "civilization" ? "historical figure of " + (actor.civilization || "") : "an original digital actor"}` +
@@ -56516,7 +56545,9 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     await withClient((c) => c.query(
       `UPDATE digital_actors SET showcase=$2, gender=COALESCE(gender,$3), updated_at=now() WHERE actor_id=$1`,
       [id, JSON.stringify(showcase), persistGender]));
+    console.log(`[showcase-gen] ${id} regen=${regen ? 1 : 0} ip=${rateLimitClientIp(req)} ua=${String(req.headers["user-agent"] || "").slice(0, 80)}`);
     return res.json({ ok: true, data: { showcase, cached: false } });
+    } finally { _showcaseInflight.delete(id); }
   } catch (err) {
     console.warn("[actors] showcase failed:", (err as Error)?.message || err);
     return res.status(500).json({ ok: false, code: "SHOWCASE_FAILED" });

@@ -56230,6 +56230,43 @@ function rateLimitClientIp(req: any): string {
   const parts = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
   return parts[parts.length - 1] || String(req.socket?.remoteAddress || req.ip || "anon");
 }
+/* W2487 (Jing「两个办法各要做」) — 云服务器网段不给匿名试听。
+ * 12-21 实测: 一个跑在 AWS us-west-2 的爬虫冒充 Windows Chrome、每次换 IP, 把印度演员挨个打开、白拿语音。
+ * 按 IP 记账拦不住它(每个 IP 都是新的), 但真人几乎不会从 AWS / Google Cloud 的机房 IP 来(VPN 除外)。
+ * 网段表取官方公开清单, 启动时拉一次、之后每 24h 刷新; 拉失败就沿用上一份(初始为空 = 不拦, 不误伤)。 */
+const _cloudV4: Array<[number, number]> = [];   // [网络号, 掩码], 已按 >>> 0 规整
+function _ipv4ToInt(ip: string): number | null {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/i.exec(ip.trim());
+  if (!m) return null;
+  const p = m.slice(1).map(Number); if (p.some((x) => x > 255)) return null;
+  return ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0;
+}
+async function refreshCloudRanges(): Promise<void> {
+  const cidrs: string[] = [];
+  try {
+    const r = await fetch("https://ip-ranges.amazonaws.com/ip-ranges.json", { signal: AbortSignal.timeout(20000) });
+    const j: any = await r.json(); for (const p of j?.prefixes || []) if (p?.ip_prefix) cidrs.push(String(p.ip_prefix));
+  } catch (e) { console.warn("[cloud-ranges] aws fetch failed", String(e).slice(0, 120)); }
+  try {
+    const r = await fetch("https://www.gstatic.com/ipranges/cloud.json", { signal: AbortSignal.timeout(20000) });
+    const j: any = await r.json(); for (const p of j?.prefixes || []) if (p?.ipv4Prefix) cidrs.push(String(p.ipv4Prefix));
+  } catch (e) { console.warn("[cloud-ranges] gcp fetch failed", String(e).slice(0, 120)); }
+  const next: Array<[number, number]> = [];
+  for (const c of cidrs) {
+    const [ip, bits] = c.split("/"); const n = _ipv4ToInt(ip); const b = Number(bits);
+    if (n == null || !(b >= 0 && b <= 32)) continue;
+    const mask = b === 0 ? 0 : ((0xffffffff << (32 - b)) >>> 0);
+    next.push([(n & mask) >>> 0, mask]);
+  }
+  if (next.length > 1000) { _cloudV4.length = 0; _cloudV4.push(...next); console.log(`[cloud-ranges] loaded ${next.length} IPv4 prefixes`); }
+}
+function isCloudDatacenterIp(ip: string): boolean {
+  const n = _ipv4ToInt(String(ip || "")); if (n == null) return false;
+  for (const [net, mask] of _cloudV4) if (((n & mask) >>> 0) === net) return true;
+  return false;
+}
+setTimeout(() => { refreshCloudRanges().catch(() => {}); }, 15000);
+setInterval(() => { refreshCloudRanges().catch(() => {}); }, 86400000);
 const ANON_VOICE_TASTE = 1;   // W1634 — 匿名访客每演员每会话免费语音尝鲜句数(之后提示登录)
 /* W2484 — 匿名尝鲜的第二本账: 按【IP + 演员】记, 24 小时内每位演员 ANON_VOICE_TASTE 句,
  * 外加每 IP 每 24 小时最多 ANON_VOICE_TASTE_IP_DAY 句(跨所有演员)。会话那本账照旧保留 —— 两本都没用完才给。
@@ -56387,7 +56424,7 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
         //   (12-21 11:29–11:33 UTC 仍从 173.252/66.220 拿到整段语音)。按 Meta 自有网段直接不给尝鲜。
         const isMetaNet = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i
           .test(String(ipKey || ""));
-        if (!isBotUa && !isMetaNet && usedT < ANON_VOICE_TASTE && anonVoiceTasteByIp(ipKey, id)) {
+        if (!isBotUa && !isMetaNet && !isCloudDatacenterIp(ipKey) && usedT < ANON_VOICE_TASTE && anonVoiceTasteByIp(ipKey, id)) {
           sess.__actorVoiceTaste[id] = usedT + 1;
           mayVoice = true; billing.mode = "free"; billing.free_remaining = ANON_VOICE_TASTE - usedT - 1;
           if (billing.free_remaining <= 0) billing.nudge = "signin";

@@ -56212,7 +56212,11 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
         const ipKey = rateLimitClientIp(req);
         const isBotUa = /bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i
           .test(String(req.headers["user-agent"] || ""));
-        if (!isBotUa && usedT < ANON_VOICE_TASTE && anonVoiceTasteByIp(ipKey, id)) {
+        // W2486 — Meta 的链接预览渲染器冒充普通 Chrome UA, 且客户端手势闸(W2485)拦不住它
+        //   (12-21 11:29–11:33 UTC 仍从 173.252/66.220 拿到整段语音)。按 Meta 自有网段直接不给尝鲜。
+        const isMetaNet = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i
+          .test(String(ipKey || ""));
+        if (!isBotUa && !isMetaNet && usedT < ANON_VOICE_TASTE && anonVoiceTasteByIp(ipKey, id)) {
           sess.__actorVoiceTaste[id] = usedT + 1;
           mayVoice = true; billing.mode = "free"; billing.free_remaining = ANON_VOICE_TASTE - usedT - 1;
           if (billing.free_remaining <= 0) billing.nudge = "signin";

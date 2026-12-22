@@ -55831,6 +55831,35 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     const actor = ar.rows[0];
     if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
 
+    /* W2489 — 服务器端也要拦。前端手势闸(W2487)只管得住「渲染页面的爬虫」,
+     * 管不住直接 POST 本端点的脚本: 不登录、换 IP, 每个 IP 每小时仍能白调 40 次 LLM。
+     * 未登录 + (爬虫 UA / Meta 网段 / AWS·GCP 机房网段) → 不调 LLM, 演员口吻请对方登录
+     * (actorNudgeReply 只读翻译缓存, 零成本)。与 /say 的匿名尝鲜同一套判据。 */
+    {
+      const gs: any = (req as any).session;
+      const gLoggedIn = !!(gs && (String(gs.user_id || "").trim() || String(gs.email || "").trim()));
+      if (!gLoggedIn) {
+        const gIp = rateLimitClientIp(req);
+        const gUa = String(req.headers["user-agent"] || "");
+        const gBot = /bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i.test(gUa);
+        const gMeta = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i.test(String(gIp || ""));
+        if (gBot || gMeta || isCloudDatacenterIp(gIp)) {
+          const gb = req.body || {};
+          const gLocale = String(gb.mode || "").toLowerCase() === "modern"
+            ? ((String(gb.uiLocale || "en").trim() || "en").slice(0, 12))
+            : ((actor.origin_type === "civilization" && actor.civilization) ? civToLanguageServer(actor.civilization) : "en");
+          const gLine = await actorNudgeReply(actor, "signin", gLocale);
+          try { console.log("[ask-block]", JSON.stringify({ ip: gIp, ua: gUa.slice(0, 120), actor: id, why: gBot ? "ua" : gMeta ? "meta" : "cloud" })); } catch { /* noop */ }
+          res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+          res.setHeader("Cache-Control", "no-cache, no-transform");
+          (res as any).flushHeaders?.();
+          try { res.write("data: " + JSON.stringify({ delta: gLine }) + "\n\n"); } catch { /* client gone */ }
+          try { res.write("data: " + JSON.stringify({ done: true, full: gLine, emotion: "tender", lang: gLocale, name: actor.name_native || actor.name_zh || actor.name_en || "", billing: { mode: "none" } }) + "\n\n"); } catch { /* client gone */ }
+          return res.end();
+        }
+      }
+    }
+
     const body = req.body || {};
     const mode = String(body.mode || "native").toLowerCase() === "modern" ? "modern" : "native";
     const uiLocale = (String(body.uiLocale || "en").trim() || "en").slice(0, 12);
@@ -56707,6 +56736,19 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     }
     if (/bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i.test(String(req.headers["user-agent"] || ""))) {
       return res.status(404).json({ ok: false, code: "NO_SHOWCASE" });
+    }
+    /* W2489 — 爬虫 UA 会伪装(Meta 就冒充普通 Chrome), 只看 UA 拦不住。
+     * 未登录 + (Meta 网段 / AWS·GCP 机房网段) 同样不触发真生成; 已登录的人照常。 */
+    {
+      const sIp = String(rateLimitClientIp(req) || "");
+      const sMeta = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i.test(sIp);
+      if (sMeta || isCloudDatacenterIp(sIp)) {
+        const su = await getSessionUser(req).catch(() => null);
+        if (!su) {
+          try { console.log("[showcase-block]", JSON.stringify({ ip: sIp, actor: id, why: sMeta ? "meta" : "cloud" })); } catch { /* noop */ }
+          return res.status(404).json({ ok: false, code: "NO_SHOWCASE" });
+        }
+      }
     }
     {
       const rk = rateLimitClientIp(req);

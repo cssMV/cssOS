@@ -6764,6 +6764,216 @@ const SECTION_LABEL_ALIASES: Record<string, string> = {
  * wins (more specific keys ordered first). Unknown civ → "" so the
  * caller falls back to script-sniff / UI / "en". */
 const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: string }> = [
+  // W2488 第五批补遗(查证后补进的吉布提/圣卢西亚) —— 前后端逐字同步。
+  { match: ["吉布提·阿法尔"], lang: "aa" },
+  { match: ["圣卢西亚"], lang: "acf" },
+  // W2486 第五批(联合国成员国补齐) —— 标签一律「<国名>」或「<国名>·<民族>」, 母语按人物本人。
+  // 排在整张表最前、长标签在前: 「几内亚」是「赤道几内亚/几内亚比绍/巴布亚新几内亚」的子串, 「刚果(布)」是「刚果(布)·刚果」的子串。前后端逐字同步。
+  { match: ["毛里求斯·马达加斯加裔"], lang: "mg" },
+  { match: ["巴布亚新几内亚·基瓦伊"], lang: "kjd" },
+  { match: ["几内亚比绍·比热戈斯"], lang: "bjg" },
+  { match: ["巴布亚新几内亚·莫图"], lang: "meu" },
+  { match: ["圣文森特和格林纳丁斯"], lang: "cab" },
+  { match: ["几内亚比绍·曼丁卡"], lang: "mnk" },
+  { match: ["玻利维亚·艾马拉"], lang: "ay" },
+  { match: ["刚果(布)·刚果"], lang: "kg" },
+  { match: ["科特迪瓦·迪尤拉"], lang: "dyu" },
+  { match: ["刚果(金)·卢巴"], lang: "lu" },
+  { match: ["厄瓜多尔·克丘亚"], lang: "qu" },
+  { match: ["萨尔瓦多·皮皮尔"], lang: "ppl" },
+  { match: ["莫桑比克·马库阿"], lang: "vmw" },
+  { match: ["纳米比亚·赫雷罗"], lang: "hz" },
+  { match: ["尼日尔·图阿雷格"], lang: "taq" },
+  { match: ["巴基斯坦·旁遮普"], lang: "pa" },
+  { match: ["圣多美和普林西比"], lang: "pt" },
+  { match: ["特立尼达和多巴哥"], lang: "en" },
+  { match: ["阿富汗·普什图"], lang: "ps" },
+  { match: ["安提瓜和巴布达"], lang: "en" },
+  { match: ["比利时·佛兰德"], lang: "nl" },
+  { match: ["喀麦隆·杜阿拉"], lang: "dua" },
+  { match: ["加拿大·梅蒂斯"], lang: "fr" },
+  { match: ["乍得·巴吉尔米"], lang: "bmi" },
+  { match: ["赤道几内亚·芳"], lang: "fan" },
+  { match: ["格林纳达·法裔"], lang: "fr" },
+  { match: ["利比里亚·瓦伊"], lang: "vai" },
+  { match: ["巴基斯坦·信德"], lang: "sd" },
+  { match: ["巴拿马·恩戈贝"], lang: "gym" },
+  { match: ["巴布亚新几内亚"], lang: "tpi" },
+  { match: ["巴拉圭·瓜拉尼"], lang: "gn" },
+  { match: ["圣基茨和尼维斯"], lang: "en" },
+  { match: ["塞拉利昂·门德"], lang: "men" },
+  { match: ["塞拉利昂·滕内"], lang: "tem" },
+  { match: ["所罗门群岛·劳"], lang: "lgl" },
+  { match: ["南苏丹·希卢克"], lang: "shk" },
+  { match: ["乌干达·尼奥罗"], lang: "nyo" },
+  { match: ["赞比亚·恩戈尼"], lang: "ny" },
+  { match: ["比利时·瓦隆"], lang: "fr" },
+  { match: ["伯利兹·玛雅"], lang: "yua" },
+  { match: ["喀麦隆·巴蒙"], lang: "bax" },
+  { match: ["喀麦隆·布卢"], lang: "bum" },
+  { match: ["乍得·卡努里"], lang: "kr" },
+  { match: ["智利·马普切"], lang: "arn" },
+  { match: ["冈比亚·富拉"], lang: "ff" },
+  { match: ["几内亚·富塔"], lang: "fuf" },
+  { match: ["吉尔吉斯斯坦"], lang: "ky" },
+  { match: ["利比亚·罗马"], lang: "la" },
+  { match: ["利比亚·希腊"], lang: "el" },
+  { match: ["密克罗尼西亚"], lang: "pon" },
+  { match: ["塞舌尔·法裔"], lang: "fr" },
+  { match: ["新加坡·闽南"], lang: "nan" },
+  { match: ["南苏丹·丁卡"], lang: "din" },
+  { match: ["南苏丹·努尔"], lang: "nus" },
+  { match: ["苏里南·马龙"], lang: "srn" },
+  { match: ["赞比亚·本巴"], lang: "bem" },
+  { match: ["布基纳法索"], lang: "mos" },
+  { match: ["刚果(布)"], lang: "tek" },
+  { match: ["哥斯达黎加"], lang: "es" },
+  { match: ["赤道几内亚"], lang: "bvb" },
+  { match: ["厄立特里亚"], lang: "ti" },
+  { match: ["几内亚比绍"], lang: "pov" },
+  { match: ["哈萨克斯坦"], lang: "kk" },
+  { match: ["列支敦士登"], lang: "de" },
+  { match: ["马绍尔群岛"], lang: "mh" },
+  { match: ["毛里塔尼亚"], lang: "ar" },
+  { match: ["斯洛文尼亚"], lang: "sl" },
+  { match: ["所罗门群岛"], lang: "pis" },
+  { match: ["塔吉克斯坦"], lang: "tg" },
+  { match: ["土库曼斯坦"], lang: "tk" },
+  { match: ["中非·巴亚"], lang: "gba" },
+  { match: ["澳大利亚"], lang: "en" },
+  { match: ["孟加拉国"], lang: "bn" },
+  { match: ["巴巴多斯"], lang: "en" },
+  { match: ["白俄罗斯"], lang: "be" },
+  { match: ["博茨瓦纳"], lang: "tn" },
+  { match: ["保加利亚"], lang: "bg" },
+  { match: ["哥伦比亚"], lang: "es" },
+  { match: ["科特迪瓦"], lang: "bci" },
+  { match: ["克罗地亚"], lang: "hr" },
+  { match: ["塞浦路斯"], lang: "el" },
+  { match: ["多米尼克"], lang: "acf" },
+  { match: ["多米尼加"], lang: "es" },
+  { match: ["厄瓜多尔"], lang: "es" },
+  { match: ["萨尔瓦多"], lang: "es" },
+  { match: ["斯威士兰"], lang: "ss" },
+  { match: ["加蓬·芳"], lang: "fan" },
+  { match: ["格林纳达"], lang: "en" },
+  { match: ["危地马拉"], lang: "quc" },
+  { match: ["洪都拉斯"], lang: "es" },
+  { match: ["基里巴斯"], lang: "gil" },
+  { match: ["拉脱维亚"], lang: "lv" },
+  { match: ["利比里亚"], lang: "en" },
+  { match: ["马尔代夫"], lang: "dv" },
+  { match: ["毛里求斯"], lang: "fr" },
+  { match: ["莫桑比克"], lang: "ts" },
+  { match: ["纳米比亚"], lang: "naq" },
+  { match: ["尼加拉瓜"], lang: "es" },
+  { match: ["北马其顿"], lang: "mk" },
+  { match: ["摩尔多瓦"], lang: "ro" },
+  { match: ["罗马尼亚"], lang: "ro" },
+  { match: ["圣马力诺"], lang: "it" },
+  { match: ["塞内加尔"], lang: "wo" },
+  { match: ["斯洛伐克"], lang: "sk" },
+  { match: ["瓦努阿图"], lang: "bi" },
+  { match: ["委内瑞拉"], lang: "es" },
+  { match: ["坦桑尼亚"], lang: "sw" },
+  { match: ["阿富汗"], lang: "prs" },
+  { match: ["安道尔"], lang: "ca" },
+  { match: ["安哥拉"], lang: "kj" },
+  { match: ["阿根廷"], lang: "es" },
+  { match: ["巴哈马"], lang: "en" },
+  { match: ["伯利兹"], lang: "en" },
+  { match: ["布隆迪"], lang: "rn" },
+  { match: ["佛得角"], lang: "kea" },
+  { match: ["加拿大"], lang: "en" },
+  { match: ["科摩罗"], lang: "zdj" },
+  { match: ["冈比亚"], lang: "mnk" },
+  { match: ["几内亚"], lang: "emk" },
+  { match: ["圭亚那"], lang: "en" },
+  { match: ["匈牙利"], lang: "hu" },
+  { match: ["牙买加"], lang: "en" },
+  { match: ["科威特"], lang: "ar" },
+  { match: ["黎巴嫩"], lang: "ar" },
+  { match: ["莱索托"], lang: "st" },
+  { match: ["利比亚"], lang: "ar" },
+  { match: ["立陶宛"], lang: "lt" },
+  { match: ["卢森堡"], lang: "lb" },
+  { match: ["马拉维"], lang: "ny" },
+  { match: ["马耳他"], lang: "mt" },
+  { match: ["摩纳哥"], lang: "fr" },
+  { match: ["尼日尔"], lang: "ha" },
+  { match: ["巴拿马"], lang: "es" },
+  { match: ["巴拉圭"], lang: "es" },
+  { match: ["卡塔尔"], lang: "ar" },
+  { match: ["塞舌尔"], lang: "crs" },
+  { match: ["新加坡"], lang: "ms" },
+  { match: ["索马里"], lang: "so" },
+  { match: ["苏里南"], lang: "nl" },
+  { match: ["叙利亚"], lang: "ar" },
+  { match: ["东帝汶"], lang: "tet" },
+  { match: ["突尼斯"], lang: "ar" },
+  { match: ["图瓦卢"], lang: "tvl" },
+  { match: ["乌干达"], lang: "lg" },
+  { match: ["乌克兰"], lang: "uk" },
+  { match: ["阿联酋"], lang: "ar" },
+  { match: ["乌拉圭"], lang: "es" },
+  { match: ["赞比亚"], lang: "loz" },
+  { match: ["巴林"], lang: "ar" },
+  { match: ["不丹"], lang: "dz" },
+  { match: ["波黑"], lang: "bs" },
+  { match: ["文莱"], lang: "ms" },
+  { match: ["古巴"], lang: "es" },
+  { match: ["捷克"], lang: "cs" },
+  { match: ["加蓬"], lang: "mye" },
+  { match: ["冰岛"], lang: "is" },
+  { match: ["约旦"], lang: "ar" },
+  { match: ["黑山"], lang: "cnr" },
+  { match: ["瑙鲁"], lang: "na" },
+  { match: ["阿曼"], lang: "ar" },
+  { match: ["帕劳"], lang: "pau" },
+  { match: ["瑞典"], lang: "sv" },
+  { match: ["瑞士"], lang: "de" },
+  { match: ["多哥"], lang: "ee" },
+  { match: ["汤加"], lang: "to" },
+  { match: ["也门"], lang: "ar" },
+  { match: ["中非"], lang: "sg" },
+  // W2481 (Jing「可以分级标记『中华文明-民族名』」) —— 中国少数民族一律写「中华文明·<民族>」。
+  // 必须排在下面的 "中华" 之前, 否则整条被 "中华" 先吃掉成中文; 汉语为母语的民族(如土家族)不必列, 自然落到 zh。
+  { match: ["彝族", "Nuosu"], lang: "ii" },
+  { match: ["壮族", "Zhuang"], lang: "za" },
+  { match: ["蒙古族"], lang: "mn" },
+  // W2482 第四批: 其余有本族语的少数民族(回/畲/仡佬/土家 以汉语为通用语, 不列, 落到 zh)
+  { match: ["苗族"], lang: "hmn" },
+  { match: ["维吾尔族"], lang: "ug" },
+  { match: ["藏族"], lang: "bo" },
+  { match: ["满族"], lang: "mnc" },
+  { match: ["侗族"], lang: "kmc" },
+  { match: ["瑶族"], lang: "ium" },
+  { match: ["白族"], lang: "bca" },
+  { match: ["黎族"], lang: "lic" },
+  { match: ["哈萨克族"], lang: "kk" },
+  { match: ["傣族"], lang: "khb" },
+  { match: ["拉祜族"], lang: "lhu" },
+  { match: ["佤族"], lang: "wbm" },
+  { match: ["水族"], lang: "swi" },
+  { match: ["纳西族"], lang: "nxq" },
+  { match: ["羌族"], lang: "qxs" },
+  { match: ["土族"], lang: "mjg" },
+  { match: ["锡伯族"], lang: "sjo" },
+  { match: ["柯尔克孜族"], lang: "ky" },
+  { match: ["景颇族"], lang: "kac" },
+  { match: ["撒拉族"], lang: "slr" },
+  { match: ["布朗族"], lang: "blr" },
+  { match: ["塔吉克族"], lang: "srh" },
+  { match: ["阿昌族"], lang: "acn" },
+  { match: ["京族"], lang: "vi" },
+  { match: ["基诺族"], lang: "jiu" },
+  { match: ["裕固族"], lang: "ybe" },
+  { match: ["鄂伦春族"], lang: "orh" },
+  { match: ["赫哲族"], lang: "gld" },
+  { match: ["珞巴族"], lang: "adi" },
+  { match: ["东乡族"], lang: "sce" },
+  { match: ["鄂温克族"], lang: "evn" },
+  { match: ["独龙族"], lang: "duu" },
   { match: ["中华", "Chinese", "Confucian", "Daoist", "Taoist"],            lang: "zh" },
   { match: ["日本", "Japan", "Japanese"],                                    lang: "ja" },
   { match: ["朝鲜", "韩国", "高丽", "Korean", "Korea", "Goryeo", "Joseon"],   lang: "ko" },
@@ -6838,6 +7048,94 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   { match: ["腓尼基", "迦太基", "Phoenic", "Carthag"],                        lang: "he" },
   { match: ["蒙古", "Mongol"],                                               lang: "mn" },
   { match: ["安第斯", "Andean", "Quechua", "克丘亚"],                         lang: "qu" },
+  /* W2472 (Jing「请继续扩展数字演员」) —— 第一批 139 位新演员里有 30 多个文明此前没有母语映射。
+   * 照 W1868 的顺序: 先补映射、再上线演员, 否则新演员一上线就跟着界面语言走。语言给真母语(W360)。
+   * 前后端两份表必须同步改(public/app.civ-language-map.js)。 */
+  { match: ["豪萨", "Hausa", "扎扎乌", "Zazzau"],                              lang: "ha" },
+  // 不放 "Edo" / "Fon" / "Saka" / "Georgia": 子串匹配会误伤 Macedonia、Edo Period、Osaka、美国佐治亚州、英国乔治时代。
+  { match: ["贝宁王国", "Benin Kingdom"],                                     lang: "bin" },
+  { match: ["达荷美", "Dahomey"],                                             lang: "fon" },
+  { match: ["恩东戈", "Ndongo", "Matamba", "Mbundu"],                         lang: "kmb" },
+  { match: ["尼扬加", "Nyanga"],                                              lang: "sw" },
+  { match: ["刚果", "Kongo"],                                                 lang: "kg" },
+  { match: ["库施", "努比亚", "麦罗埃", "Kush", "Nubia", "Meroe"],              lang: "ar" },
+  { match: ["吉里亚马", "肯尼亚", "Giriama", "Kenya"],                         lang: "sw" },
+  { match: ["卢旺达", "Rwanda"],                                              lang: "rw" },
+  { match: ["绍纳", "津巴布韦", "Shona", "Zimbabwe"],                          lang: "sn" },
+  { match: ["巴索托", "莱索托", "Basotho", "Lesotho", "Sotho"],                lang: "st" },
+  { match: ["恩德贝莱", "Ndebele"],                                           lang: "nd" },
+  { match: ["马达加斯加", "梅里纳", "Madagascar", "Malagasy", "Merina"],       lang: "mg" },
+  { match: ["柏柏尔", "努米底亚", "Amazigh", "Berber", "Numidia"],             lang: "ber" },
+  { match: ["肖肖尼", "Shoshone"],                                            lang: "shh" },   // 必须在「肖尼」之前: 肖肖尼 含 肖尼
+  { match: ["肖尼", "Shawnee"],                                               lang: "sjw" },
+  { match: ["切罗基", "Cherokee"],                                            lang: "chr" },
+  { match: ["内兹佩尔塞", "Nez Perce", "Nimiipuu"],                            lang: "nez" },
+  { match: ["豪德诺索尼", "易洛魁", "Haudenosaunee", "Iroquois"],               lang: "moh" },
+  { match: ["渥太华族", "Odawa", "Ottawa people"],                             lang: "otw" },
+  { match: ["拉科塔", "Lakota"],                                              lang: "lkt" },
+  { match: ["阿帕奇", "Apache"],                                              lang: "apm" },
+  { match: ["普韦布洛", "Pueblo", "Tewa"],                                    lang: "tew" },
+  { match: ["海地", "Haiti", "Haitian"],                                      lang: "ht" },
+  { match: ["西语美洲", "泰诺", "卡斯蒂利亚", "西班牙", "Hispanic America", "Taino", "Castile", "Spain", "Spanish"], lang: "es" },
+  { match: ["法兰西", "法兰克", "France", "Frankish", "Francia"],              lang: "fr" },
+  { match: ["英格兰", "England", "English"],                                  lang: "en" },
+  { match: ["帖木儿", "察合台", "Timurid", "Chagatai"],                        lang: "uz" },
+  { match: ["斯基泰", "马萨革泰", "Scythia", "Massagetae"],                    lang: "fa" },
+  { match: ["匈人", "Hunnic", "Huns"],                                        lang: "hu" },
+  { match: ["柯尔克孜", "吉尔吉斯", "Kyrgyz"],                                 lang: "ky" },
+  { match: ["格鲁吉亚", "Kartli", "Sakartvelo"],                              lang: "ka" },
+  { match: ["亚美尼亚", "Armenia", "Armenian"],                               lang: "hy" },
+  { match: ["斯里兰卡", "僧伽罗", "Sri Lanka", "Sinhala", "Lanka"],             lang: "si" },
+  // 不放 "尼泊尔"/"Nepal": 会把地标「珠穆朗玛峰」(藏族/尼泊尔文明)从界面语言改成尼泊尔语, 不在本次范围。
+  { match: ["尼瓦尔", "Newar", "李查维", "Licchavi"],                         lang: "ne" },
+  { match: ["夏威夷"],                                                        lang: "haw" },
+  { match: ["萨摩亚", "Samoa"],                                               lang: "sm" },
+  { match: ["斐济", "Fiji"],                                                  lang: "fj" },
+  { match: ["因纽特", "Inuit", "Arctic"],                                     lang: "iu" },
+  /* W2476 (Jing「第二批约 250 位，现在可以开始」) —— 第二批 260 位用到的新文明标签。前后端同号条目逐字同步。
+   * 刻意避开的子串: "巴洛克"/"文艺复兴" 在上面已映射 de/it, 所以维瓦尔第写「威尼斯共和国」、丢勒写「德意志」,
+   * 不写「巴洛克意大利」「文艺复兴德意志」; 不放裸 "Rus"(会命中 Prussia)。 */
+  { match: ["意大利", "威尼斯", "Italy", "Venice", "Venetian"],                lang: "it" },
+  { match: ["德意志", "普鲁士", "Germany", "Prussia"],                        lang: "de" },
+  { match: ["俄罗斯", "古罗斯", "Russia", "Kievan Rus"],                       lang: "ru" },
+  { match: ["波兰", "Poland", "Polish"],                                     lang: "pl" },
+  { match: ["波希米亚", "捷克", "Bohemia", "Czech"],                           lang: "cs" },
+  // W2477 (Jing「修近现代欧洲那 7 位的文明映射」) —— 特斯拉的母语。前后端同号条目逐字同步。
+  { match: ["塞尔维亚", "Serbia", "Serbian"],                                 lang: "sr" },
+  { match: ["荷兰", "Netherlands", "Dutch"],                                 lang: "nl" },
+  { match: ["爱尔兰", "Ireland", "Irish"],                                   lang: "ga" },
+  { match: ["苏格兰", "Scotland", "Scottish"],                               lang: "sco" },
+  { match: ["维京", "Viking"],                                              lang: "is" },
+  { match: ["库尔德", "Kurd"],                                              lang: "ku" },
+  { match: ["帕尔米拉", "Palmyra"],                                          lang: "arc" },
+  { match: ["朱罗", "Chola"],                                               lang: "ta" },
+  { match: ["马拉塔", "Maratha"],                                            lang: "mr" },
+  { match: ["孟加拉", "Bengal"],                                             lang: "bn" },
+  // W2481 (Jing「上限 1,500 积分」第三批) —— 第三批新文明标签。前后端同号条目逐字同步。
+  // 英文子串一律写全称(不写裸 "Yi"/"Lao"/"Sami", 太短会误中别的标签)。
+  { match: ["毗奢耶那伽罗", "Vijayanagara"], lang: "te" },
+  { match: ["奥地利", "Austria"], lang: "de" },
+  { match: ["亚瑟王", "Arthurian"], lang: "en" },
+  { match: ["盎格鲁-撒克逊", "Anglo-Saxon"], lang: "en" },
+  { match: ["高卢", "Gaul"], lang: "fr" },
+  { match: ["丹麦", "Denmark", "Danish"], lang: "da" },
+  { match: ["芬兰", "Finland", "Finnish"], lang: "fi" },
+  { match: ["爱沙尼亚", "Estonia"], lang: "et" },
+  { match: ["阿尔巴尼亚", "Albania"], lang: "sq" },
+  { match: ["摩尔达维亚", "Moldavia"], lang: "ro" },
+  { match: ["阿塞拜疆", "Azerbaijan"], lang: "az" },
+  { match: ["卡涅姆", "博尔努", "Kanem", "Bornu"], lang: "kr" },
+  { match: ["老挝", "Laos", "Lan Xang"], lang: "lo" },
+  { match: ["拉帕努伊", "Rapa Nui"], lang: "rap" },
+  { match: ["切尔克斯", "Circassia", "Adyghe"], lang: "ady" },
+  { match: ["奥塞梯", "Ossetia"], lang: "os" },
+  { match: ["塔塔尔", "Tatar"], lang: "tt" },
+  { match: ["萨哈", "Sakha", "Yakut"], lang: "sah" },
+  { match: ["阿伊努", "Ainu"], lang: "ain" },
+  { match: ["巴斯克", "Basque"], lang: "eu" },
+  { match: ["萨米", "Sámi"], lang: "se" },
+  { match: ["布干达", "Buganda"], lang: "lg" },
+  { match: ["宿务", "Cebu"],                                                lang: "ceb" },
   { match: ["中土世界", "Middle-earth"],                                     lang: "en" },
   { match: ["欧洲", "European", "西方", "Western"],                          lang: "en" },
   { match: ["现代文学", "Modern Literature"],                               lang: "en" },
@@ -6950,6 +7248,26 @@ const CIV_LANG_DISPLAY: Readonly<Record<string, string>> = {
   yo: "Yoruba", yua: "Yucatec Maya", zh: "Chinese",
   th: "Thai", id: "Indonesian", km: "Khmer", my: "Burmese", tl: "Tagalog", ms: "Malay",
   am: "Amharic", zu: "Zulu", ak: "Akan", bm: "Bambara", mi: "Maori", mn: "Mongolian", qu: "Quechua",
+  // W2472 — 新文明的母语名(见 CIV_LANGUAGE_ENTRIES 同号注释)
+  ha: "Hausa", bin: "Edo", fon: "Fon", kmb: "Kimbundu", kg: "Kikongo", rw: "Kinyarwanda", sn: "Shona",
+  st: "Sesotho", nd: "Northern Ndebele", mg: "Malagasy", ber: "Tamazight (Berber)",
+  sjw: "Shawnee", chr: "Cherokee", nez: "Nez Perce", shh: "Shoshone", moh: "Mohawk", otw: "Odawa (Ottawa)",
+  lkt: "Lakota", apm: "Chiricahua Apache", tew: "Tewa", ht: "Haitian Creole",
+  uz: "Uzbek", hu: "Hungarian", ky: "Kyrgyz", ka: "Georgian", hy: "Armenian", si: "Sinhala", ne: "Nepali",
+  sm: "Samoan", fj: "Fijian", iu: "Inuktitut",
+  // W2476 — 第二批新文明的母语名
+  pl: "Polish", cs: "Czech", nl: "Dutch", ga: "Irish", sco: "Scots", ku: "Kurdish",
+  arc: "Aramaic", ta: "Tamil", mr: "Marathi", bn: "Bengali", ceb: "Cebuano",
+  // W2481 — 第三批新增母语
+  te: "Telugu", da: "Danish", fi: "Finnish", et: "Estonian", sq: "Albanian", ro: "Romanian", az: "Azerbaijani",
+  kr: "Kanuri", lo: "Lao", rap: "Rapa Nui", ii: "Nuosu (Yi)", za: "Zhuang", ady: "Adyghe", os: "Ossetian",
+  tt: "Tatar", sah: "Sakha (Yakut)", ain: "Ainu", eu: "Basque", se: "Northern Sámi", lg: "Luganda",
+  // W2482 — 第四批(中国少数民族)新增母语
+  hmn: "Hmong (Miao)", ug: "Uyghur", mnc: "Manchu", kmc: "Kam (Dong)", ium: "Iu Mien (Yao)", bca: "Bai", lic: "Hlai (Li)", kk: "Kazakh", khb: "Tai Lü (Dai)", lhu: "Lahu", wbm: "Wa", swi: "Sui (Shui)", nxq: "Naxi", qxs: "Qiang", mjg: "Monguor (Tu)", sjo: "Xibe", kac: "Jingpo", slr: "Salar", blr: "Blang", srh: "Sarikoli (Tajik)", acn: "Achang", jiu: "Jino", ybe: "Western Yugur", orh: "Oroqen", gld: "Nanai (Hezhen)", adi: "Adi (Lhoba)", sce: "Dongxiang", evn: "Evenki", duu: "Derung",
+  // W2486 — 第五批新增母语
+  aa: "Afar", acf: "Dominican Creole French", arn: "Mapudungun", ay: "Aymara", bax: "Bamum", bci: "Baoulé", be: "Belarusian", bem: "Bemba", bg: "Bulgarian", bi: "Bislama", bjg: "Bijago", bmi: "Bagirmi", bs: "Bosnian", bum: "Bulu", bvb: "Bubi", ca: "Catalan", cab: "Garifuna", cnr: "Montenegrin", crs: "Seychellois Creole", din: "Dinka", dua: "Duala", dv: "Dhivehi", dyu: "Dyula", dz: "Dzongkha", ee: "Ewe", emk: "Maninka", fan: "Fang", ff: "Fula", fuf: "Pular", gba: "Gbaya", gil: "Gilbertese", gn: "Guarani", gym: "Ngäbere", hr: "Croatian", hz: "Otjiherero", kea: "Cape Verdean Creole", kj: "Kwanyama", kjd: "Kiwai", lb: "Luxembourgish", lgl: "Lau", loz: "Silozi", lt: "Lithuanian", lu: "Tshiluba", lv: "Latvian", men: "Mende", meu: "Motu", mh: "Marshallese", mk: "Macedonian", mnk: "Mandinka", mos: "Mooré", mt: "Maltese", mye: "Myene", na: "Nauruan", nan: "Hokkien", naq: "Khoekhoe (Nama)", nus: "Nuer", ny: "Chichewa", nyo: "Runyoro", pa: "Punjabi", pau: "Palauan", pis: "Solomon Islands Pijin", pon: "Pohnpeian", pov: "Guinea-Bissau Creole", ppl: "Nawat (Pipil)", prs: "Dari Persian", ps: "Pashto", quc: "K'iche'", rn: "Kirundi", sd: "Sindhi", sg: "Sango", shk: "Shilluk", sk: "Slovak", sl: "Slovenian", so: "Somali", srn: "Sranan Tongo", ss: "siSwati", taq: "Tamasheq", tek: "Teke", tem: "Temne", tet: "Tetum", tg: "Tajik", ti: "Tigrinya", tk: "Turkmen", tn: "Setswana", to: "Tongan", tpi: "Tok Pisin", ts: "Xitsonga", tvl: "Tuvaluan", uk: "Ukrainian", vai: "Vai", vmw: "Makhuwa", wo: "Wolof", zdj: "Shingazidja (Comorian)",
+  // W2477
+  sr: "Serbian",
 };
 function civLangDisplay(code: string): string { return CIV_LANG_DISPLAY[String(code || "").toLowerCase()] || ""; }
 
@@ -14048,35 +14366,48 @@ async function consumeActorVoiceFree(userId: string, actorId: string, quota: num
   return { consumed: false, remaining: 0 };
 }
 
-// W1636/B — 演员口吻的柔性提醒(第一人称; 中文走古风)。/ask 直接当回复推出; /say 附 nudge_text。
-//   locale 以 zh 开头 或 演员为中华文明 → 古风中文; 否则英文。v1 用通用古雅句(不逐 persona), 后续可升级。
-function actorNudgeReply(actor: any, code: string, locale: string): string {
-  const civ = String(actor?.civilization || "").toLowerCase();
-  const zh = /^zh/i.test(String(locale || "")) || /中|华|汉|唐|宋|明|清|殷|商|周|秦|楚|夏|元|晋/.test(civ);
-  const M: Record<string, { zh: string; en: string }> = {
-    signin: {
-      zh: "有缘千里来相会。你我若要长叙,先在门前留下名姓(登录)吧 —— 落座之后,我自与你说个不停。",
-      en: "Fate brought you to my door. To speak at length, first leave your name here — sign in — and I'll gladly talk on.",
-    },
-    balance_ask: {
-      zh: "我们的缘分,还差一炷香火续着(充值)。你我文字之交不断,添些香火,我便再与你细说。",
-      en: "Our thread needs a little kindling to go on — top up. Our words stay; add a little and I'll tell you more.",
-    },
-    last_free_ask: {
-      zh: "(这月你我免费之缘,到此一句了。添一炷香火,我们便可再叙个够。)",
-      en: "(That's the last of this month's free words between us. Add a little and we'll talk on.)",
-    },
-    balance: {
-      zh: "我的声音,需一炷香火(余额)方能再续 —— 充值即可听我说话;你我文字之交,从不断。",
-      en: "My voice needs a little credit to go on — top up to hear me; our written words never stop.",
-    },
-    last_free: {
-      zh: "(这月你我最后一句有声之言了 —— 添一炷香火,我便续说;文字之交不断。)",
-      en: "(That was our last free voice this month — add a little and I'll keep speaking; our words stay free.)",
-    },
-  };
-  const e = M[code] || M.signin!;
-  return zh ? e.zh : e.en;
+// W1636/B — 演员口吻的柔性提醒(第一人称)。/ask 直接当回复推出。
+/* W2475 — 改走 W210 翻译链(语言宪法 W2470)。原来是 zh/en 二选一: 中华文明或 zh 界面回中文,
+ *   其余一律英文 —— 贝多芬对德语访客也说英文, 日/法/西/阿……全部没有翻译。
+ * 现在源码只写英文, 其它语言查共享缓存 /srv/cssos/shared/i18n-cache/<locale>.json
+ *   (与前端 tr() 同一份, 英文原文即 key); 未命中当场批翻并落盘。
+ * 翻译最多等 ACTOR_NUDGE_TR_WAIT_MS: 超时先回英文, 翻译在后台继续写缓存, 下一次就是母语。
+ *   访客本来就在等演员回话, 等几秒可以接受; 无限等不行(翻译挂了 = 演员永远不说话)。 */
+const ACTOR_NUDGE_EN: Record<string, string> = {
+  signin: "Fate brought you to my door. To speak at length, first leave your name here — sign in — and I'll gladly talk on.",
+  balance_ask: "Our thread needs a little kindling to go on — top up. Our words stay; add a little and I'll tell you more.",
+  last_free_ask: "(That's the last of this month's free words between us. Add a little and we'll talk on.)",
+  balance: "My voice needs a little credit to go on — top up to hear me; our written words never stop.",
+  last_free: "(That was our last free voice this month — add a little and I'll keep speaking; our words stay free.)",
+  // W2474 — /ask 每 IP 每小时限流触顶: 不提钱、不提登录, 只是请对方稍歇再来。
+  rate_limit: "We have talked a great deal today — let me rest a while. Come back a little later and we'll talk on.",
+};
+const ACTOR_NUDGE_TR_WAIT_MS = 4000;
+const _actorNudgeTrInflight = new Map<string, Promise<string>>();   // 同语言同句只翻一次
+async function actorNudgeReply(_actor: any, code: string, locale: string): Promise<string> {
+  const en = ACTOR_NUDGE_EN[code] || ACTOR_NUDGE_EN.signin!;
+  const loc = i18nLocalePathSafe(locale);
+  if (!loc || loc === "en" || loc.startsWith("en-")) return en;
+  const hit = i18nReadCache(loc)[en];
+  if (typeof hit === "string" && hit) return hit;
+  /* 只给【已有缓存文件】的语言现翻 —— 那是真用户经前端激活过的语言(前端批翻自带限流)。
+   * locale 来自请求体, 不设这道闸 = 脚本每编一个合法的 BCP47 标签就逼我们烧一次 LLM,
+   * 而限流触顶那条路恰恰会走到这里: 限流本身反倒成了烧钱入口。 */
+  if (!fs.existsSync(i18nCacheFile(loc))) return en;
+  const key = loc + "\u0000" + en;
+  let job = _actorNudgeTrInflight.get(key);
+  if (!job) {
+    job = i18nTranslateBatchViaClaude([en], loc)
+      .then((m) => {
+        const t = m && typeof m[en] === "string" ? m[en]! : "";
+        if (t) i18nWriteCache(loc, { ...i18nReadCache(loc), [en]: t });   // 写前重读, 别盖掉别人刚写的
+        return t || en;
+      })
+      .catch(() => en)
+      .finally(() => { _actorNudgeTrInflight.delete(key); });
+    _actorNudgeTrInflight.set(key, job);
+  }
+  return Promise.race([job, new Promise<string>((r) => setTimeout(() => r(en), ACTOR_NUDGE_TR_WAIT_MS))]);
 }
 const ACTOR_ASK_FREE_PER_ACTOR: Record<string, number> = {
   // W1636 — 「问」额度很大(LLM 便宜, 普通用户碰不到)。开场问候永久免费, 不占额度。
@@ -53904,22 +54235,22 @@ const SEED_DIGITAL_ACTORS: Array<Record<string, unknown>> = [
     civilization: "East Asian", persona: "Classical Jiangnan talented beauty, gentle as flowing water", gender: "female", age_range: "young_adult",
     appearance_tags: ["black hair","almond eyes","hanfu"], voice_style: "gentle guzheng-toned mezzo",
     face_prompt: "an elegant original synthetic East Asian woman, long straight black hair, gentle almond eyes, soft refined features, classical grace, consistent identity across shots",
-    style_descriptor: "classical Chinese guofeng", tags: ["guofeng","female","classical"], is_premium: true, cast_price_cents: 149, curation_tier: "A" },
+    style_descriptor: "classical Chinese guofeng", tags: ["guofeng","female","classical"], is_premium: true, cast_price_cents: 199, curation_tier: "A" },
   { actor_id: "act-tariq-sol", name_zh: "塔里克·索尔", name_en: "Tariq Sol", origin_type: "synthetic",
     civilization: "Afro-Futurist", persona: "Soulful funk dance king, radiant and blazing with sunlight", gender: "male", age_range: "adult",
     appearance_tags: ["dark skin","short curls","bright smile"], voice_style: "silky soulful tenor",
     face_prompt: "a charismatic original synthetic man with rich dark skin, short curly hair, bright confident smile, warm expressive eyes, consistent identity across shots",
-    style_descriptor: "soul funk afrobeat", tags: ["soul","funk","male"], is_premium: true, cast_price_cents: 149, curation_tier: "A" },
+    style_descriptor: "soul funk afrobeat", tags: ["soul","funk","male"], is_premium: true, cast_price_cents: 199, curation_tier: "A" },
   { actor_id: "act-mira-frost", name_zh: "米拉·霜", name_en: "Mira Frost", origin_type: "synthetic",
     civilization: "Nordic", persona: "A cold, haunting Nordic folk bard", gender: "female", age_range: "adult",
     appearance_tags: ["platinum braid","pale grey eyes","freckles"], voice_style: "haunting folk alto",
     face_prompt: "a serene original synthetic Nordic woman, platinum blonde braided hair, pale grey eyes, light freckles, calm ethereal beauty, consistent identity across shots",
-    style_descriptor: "nordic folk noir", tags: ["folk","female","nordic"], is_premium: false, cast_price_cents: 0, curation_tier: "B" },
+    style_descriptor: "nordic folk noir", tags: ["folk","female","nordic"], is_premium: true, cast_price_cents: 199, curation_tier: "B" },
   { actor_id: "act-rafa-luz", name_zh: "拉法·卢兹", name_en: "Rafa Luz", origin_type: "synthetic",
     civilization: "Latin", persona: "A passionate Latin pop prince", gender: "male", age_range: "young_adult",
     appearance_tags: ["wavy brown hair","hazel eyes","olive skin"], voice_style: "bright passionate tenor",
     face_prompt: "a handsome original synthetic Latin man, wavy dark brown hair, warm hazel eyes, olive skin, radiant smile, consistent identity across shots",
-    style_descriptor: "latin pop reggaeton", tags: ["latin","pop","male"], is_premium: false, cast_price_cents: 0, curation_tier: "B" },
+    style_descriptor: "latin pop reggaeton", tags: ["latin","pop","male"], is_premium: true, cast_price_cents: 199, curation_tier: "B" },
 ];
 
 // CSSOS_WAVE_116 — 经典历史/神话名角(带戏路)。马克思=思想家(sage); 反派全部取公认历史/神话人物,
@@ -54383,6 +54714,24 @@ async function seedDigitalActorsOnce() {
   }
 }
 
+/* W2460 — 下架(visibility ≠ public)的演员, 直接链接也打不开。
+ *   列表早就只给公开的; 但 /api/actors/:id 等按 id 取的端点从来不查 visibility,
+ *   下架后知道 id 的人照样能打开(实测爱因斯坦可直开)。
+ *   本人(owner)与官方账号仍可打开 —— 下架是可恢复的, 得留一条看得见的路。 */
+async function actorHiddenFromViewer(req: express.Request, row: { visibility?: string | null; owner_user_id?: string | null }): Promise<boolean> {
+  if (!row.visibility || row.visibility === "public") return false;
+  const viewer = await getSessionUser(req).catch(() => null);
+  if (!viewer?.id) return true;
+  if (row.owner_user_id && String(row.owner_user_id) === String(viewer.id)) return false;
+  if (isCssosAdminEmail(viewer.email)) return false;
+  return true;
+}
+/* W2460 — 庄重演员(solemn_only)不演反派。判据: 槽位 alignment=evil, 或角色名是反派类。 */
+const SOLEMN_VILLAIN_ROLE_RE = /villain|antagonist|evil|反派|反角|恶人|坏人/i;
+function isVillainCasting(alignment: unknown, roleName: unknown): boolean {
+  return String(alignment || "").trim().toLowerCase() === "evil" || SOLEMN_VILLAIN_ROLE_RE.test(String(roleName || ""));
+}
+
 app.get("/api/actors", async (req, res) => {
   noStore(res);
   try {
@@ -54396,6 +54745,8 @@ app.get("/api/actors", async (req, res) => {
     const explicitTier = String(req.query.curation_tier ?? "").trim().toUpperCase();
     const tier = ["S", "A", "B"].includes(explicitTier) ? explicitTier : null;
     const limit = Math.max(10, Math.min(1000, Number(req.query.limit || 200) || 200));
+    // W2480 — 演员已超 500(图鉴写死 limit=500 → 246 位永远进不来)。加 offset 让前端分页拉全, 不再撞上限。
+    const offset = Math.max(0, Math.floor(Number(req.query.offset || 0) || 0));
     const where: string[] = [];
     const params: unknown[] = [];
     if (ownedOnly && viewer?.id) {
@@ -54427,12 +54778,12 @@ app.get("/api/actors", async (req, res) => {
              gender, age_range, appearance_tags, voice_style, style_descriptor, tags,
              model_3d_url, is_premium, cast_price_cents, license_model, curation_tier,
              popularity_score, cast_count, owner_user_id::text AS owner_user_id, creator_royalty,
-             visibility, role_range, archetypes, sub_roles,
+             visibility, role_range, archetypes, sub_roles, solemn_only,   -- W2460 庄重演员: 前端据此把反派按钮变灰
              f2f_idle_url, f2f_talk_url                       -- W1830 面对面两态循环片(可为 NULL → 回落静态封面)
         FROM digital_actors
         WHERE ${where.join(" AND ")}
-        ORDER BY (curation_tier='S') DESC, popularity_score DESC, name_en ASC
-        LIMIT $${params.length}`;
+        ORDER BY (curation_tier='S') DESC, popularity_score DESC, name_en ASC, actor_id ASC   -- W2480 actor_id 兜底: 分页时同分同名不跳不重
+        LIMIT $${params.length} OFFSET ${offset}`;
     const r = await withClient((c) => c.query(sql, params));
     return res.json({ ok: true, data: { actors: r.rows } });
   } catch (err) {
@@ -54448,7 +54799,7 @@ app.get("/api/actors/:id", async (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const r = await withClient((c) => c.query(`SELECT * FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
-    if (!r.rows[0]) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!r.rows[0] || await actorHiddenFromViewer(req, r.rows[0])) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     return res.json({ ok: true, data: { actor: r.rows[0] } });
   } catch (err) {
     console.warn("[actors] get failed:", (err as Error)?.message || err);
@@ -54464,7 +54815,7 @@ app.get("/api/actors/:id/codex", async (req, res) => {
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query(`SELECT * FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     // 该演员出演过的作品(选角记录 JOIN 作品)。
     const mvsR = await withClient((c) =>
       c.query(
@@ -54544,9 +54895,9 @@ app.get("/api/actors/:id/stage", async (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const r = await withClient((c) => c.query(
-      `SELECT actor_id, civilization, archetypes FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
+      `SELECT actor_id, civilization, archetypes, visibility, owner_user_id::text AS owner_user_id FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
     const a = r.rows[0];
-    if (!a) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!a || await actorHiddenFromViewer(req, a)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     const rig = stageRigFor(a as { actor_id?: string; civilization?: string | null; archetypes?: unknown });
     if (!rig) return res.status(503).json({ ok: false, code: "STAGE_UNAVAILABLE" });
     res.setHeader("Cache-Control", "public, max-age=300");
@@ -54585,10 +54936,14 @@ app.post("/api/actors/:id/cast", express.json({ limit: "4kb" }), async (req, res
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     if (!/^[0-9a-f-]{8,40}$/i.test(workId)) return res.status(400).json({ ok: false, code: "INVALID_WORK_ID" });
     const ar = await withClient((c) =>
-      c.query<{ cast_price_cents: number; is_premium: boolean; name_en: string }>(
-        `SELECT cast_price_cents, is_premium, name_en FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
+      c.query<{ cast_price_cents: number; is_premium: boolean; name_en: string; solemn_only: boolean; visibility: string; owner_user_id: string | null }>(
+        `SELECT cast_price_cents, is_premium, name_en, solemn_only, visibility, owner_user_id::text AS owner_user_id FROM digital_actors WHERE actor_id = $1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "ACTOR_NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "ACTOR_NOT_FOUND" });
+    // W2460 — 庄重演员不演反派(前端按钮已变灰, 这里是后端那一道闸)。
+    if (actor.solemn_only && isVillainCasting(body.alignment, roleName)) {
+      return res.status(422).json({ ok: false, code: "SOLEMN_NO_VILLAIN", error: "This actor does not play villains." });
+    }
     const priceSnapshot = actor.is_premium ? Number(actor.cast_price_cents || 0) : 0;
     const ins = await withClient((c) =>
       c.query<{ casting_id: string }>(
@@ -54904,13 +55259,14 @@ app.post("/api/cast/recommend", express.json({ limit: "4kb" }), async (req, res)
         `SELECT actor_id, name_en, name_zh, civilization, cover_image, is_premium, cast_price_cents, gender, archetypes
            FROM digital_actors
           WHERE visibility = 'public'
+            AND NOT ($3::boolean AND solemn_only)     -- W2460 庄重演员不进反派槽
           ORDER BY
             ($1 <> '' AND civilization = $1) DESC,   -- 同文明优先
             (archetypes && $2::text[]) DESC,         -- 戏路/正反匹配
             popularity_score DESC, cast_count DESC,
             is_premium ASC                           -- 平手时免费优先
           LIMIT 12`,
-        [civ, arche]));
+        [civ, arche, isVillainCasting(slot.alignment, slot.role)]));
       results.push({
         role: slot.role,
         alignment: slot.alignment,
@@ -55078,9 +55434,11 @@ app.post("/api/actors", express.json({ limit: "8kb" }), async (req, res) => {
     if (!gender) gender = "neutral";   // 智能联动没定出来时兜底
     if (nameEn.length < 2) return res.status(400).json({ ok: false, code: "NAME_REQUIRED", hint: "给个艺名, 或选文明/戏路让系统一键生成" });
     if (desc.length < 10) return res.status(400).json({ ok: false, code: "DESCRIPTION_TOO_SHORT", hint: "描述外貌, 或选文明/戏路让系统智能生成" });
-    // CSSOS_WAVE_118 禁止裁判员当运动员: 官方账号(@cssstudio.app / jingdudc)的数字演员强制免费, 不与用户抢选角生意。
-    //   可以贡献肖像/声音供平台免费用, 但不设选角价、不赚版税(与官方作品必免费同规)。工作人员私人账号不受此限。
-    const priceCents = isCssosAdminEmail(user.email) ? 0 : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents || 0)) || 0));
+    // (CSSOS_WAVE_118 的「官方账号演员强制免费」已于 W2460 按 Jing 12-19 决定取消: 平台演员一律不免费。)
+    // W2460(Jing 12-19 撤下清单第八节「平台演员一律不免费」): 官方账号不再强制 0, 改为默认 199(填了>0 的价就按填的)。
+    const priceCents = isCssosAdminEmail(user.email)
+      ? (Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents || 0)) || 0)) || 199)
+      : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents || 0)) || 0));
     // 每人最多创建 20 个(防刷)。
     const cnt = await withClient((c) => c.query<{ n: string }>(`SELECT count(*) n FROM digital_actors WHERE owner_user_id=$1::uuid`, [user.id]));
     if (Number(cnt.rows[0]?.n || 0) >= 20) return res.status(429).json({ ok: false, code: "ACTOR_LIMIT", hint: "每人最多 20 个演员" });
@@ -55194,8 +55552,10 @@ app.post("/api/actors/real-person", express.json({ limit: "16kb" }), async (req,
     if (!rights.likeness) return res.status(400).json({ ok: false, code: "CONSENT_REQUIRED", hint: "必须勾选授权本人肖像用于数字演员" });
     const roleRange = String(b.role_range || "").trim().slice(0, 300) || null;
     const archetypes = parseArchetypes(b.archetypes), subRoles = parseSubRoles(b.sub_roles);
-    // 官方账号真人演员也强制免费(裁判员不当运动员); 工作人员私人账号不受此限。
-    const priceCents = isCssosAdminEmail(user.email) ? 0 : Math.max(0, Math.min(9999, Math.round(Number(b.cast_price_cents || 0)) || 0));
+    // W2460: 官方账号默认 199, 不再强制 0(平台演员一律不免费)。
+    const priceCents = isCssosAdminEmail(user.email)
+      ? (Math.max(0, Math.min(9999, Math.round(Number(b.cast_price_cents || 0)) || 0)) || 199)
+      : Math.max(0, Math.min(9999, Math.round(Number(b.cast_price_cents || 0)) || 0));
     const isPublicFigure = !!b.is_public_figure;
     const agency = String(b.agency_name || "").trim().slice(0, 120) || null;
     const gender = ["female", "male", "androgynous", "neutral"].includes(String(b.gender || "").toLowerCase()) ? String(b.gender).toLowerCase() : "neutral";
@@ -55574,8 +55934,10 @@ app.patch("/api/actors/:id", express.json({ limit: "4kb" }), async (req, res) =>
     if (body.name_en !== undefined) { params.push(String(body.name_en).slice(0, 60)); sets.push(`name_en=$${params.length}`); }
     if (body.name_zh !== undefined) { params.push(String(body.name_zh).slice(0, 60)); sets.push(`name_zh=$${params.length}`); }
     if (body.cast_price_cents !== undefined) {
-      // 官方账号强制免费, 不得后设选角价(裁判员不当运动员)。
-      const p = isCssosAdminEmail(user.email) ? 0 : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents)) || 0));
+      // W2460: 官方账号不得设成免费(平台演员一律不免费), 填 0 → 199。
+      const p = isCssosAdminEmail(user.email)
+        ? (Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents)) || 0)) || 199)
+        : Math.max(0, Math.min(500, Math.round(Number(body.cast_price_cents)) || 0));
       params.push(p); sets.push(`cast_price_cents=$${params.length}`);
       params.push(p > 0); sets.push(`is_premium=$${params.length}`);
       params.push(p > 0 ? "per_cast" : "free"); sets.push(`license_model=$${params.length}`);
@@ -55976,6 +56338,32 @@ function knownCrawlerToken(ua: string): string {
 app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res) => {
   noStore(res);
   try {
+    // W2472 — 成本闸(照 /say 的 W1587 写法): 每 IP 每小时 ASK_CAP_PER_HOUR 次, 超出 → 429。
+    // 开场白(messages 为空)不走额度、匿名计数又存在 session 里, 不带 cookie 就能无限调 LLM —— 这道闸兜住两条路。
+    const rk = rateLimitClientIp(req);
+    const nowMs = Date.now();
+    const rec = _askRate.get(rk);
+    if (!rec || nowMs - rec.t > 3600000) _askRate.set(rk, { n: 1, t: nowMs });
+    else if (++rec.n > ASK_CAP_PER_HOUR) {
+      /* W2474 — 超限不再回裸 JSON(前端只读 SSE, 演员会静默不回话), 改由演员本人口吻请对方稍后再来。
+       * 状态码仍是 429(方便监控); 前端不看 resp.ok, 照常读流。不附 billing.nudge ——
+       * 那会挂出「去充值/去登录」链接, 而这里既不是余额问题也不是登录问题。 */
+      const rlId = String(req.params.id || "").trim();
+      const rlRow = rlId ? (await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [rlId]))).rows[0] : null;
+      if (!rlRow) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+      const rlBody = req.body || {};
+      const rlLocale = String(rlBody.mode || "").toLowerCase() === "modern"
+        ? ((String(rlBody.uiLocale || "en").trim() || "en").slice(0, 12))
+        : ((rlRow.origin_type === "civilization" && rlRow.civilization) ? civToLanguageServer(rlRow.civilization) : "en");
+      const rlLine = await actorNudgeReply(rlRow, "rate_limit", rlLocale);
+      res.status(429);
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      (res as any).flushHeaders?.();
+      try { res.write("data: " + JSON.stringify({ delta: rlLine }) + "\n\n"); } catch { /* client gone */ }
+      try { res.write("data: " + JSON.stringify({ done: true, full: rlLine, emotion: "tender", lang: rlLocale, name: rlRow.name_native || rlRow.name_zh || rlRow.name_en || "", billing: { mode: "none" } }) + "\n\n"); } catch { /* client gone */ }
+      return res.end();
+    }
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
@@ -56002,6 +56390,39 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
      * 零 LLM、零积分, 而且对 SEO 更好 —— 爬虫索引到的是这位演员真实的身份描述,
      * 而不是一段每次都不同的随机生成文本。 */
     const askCrawlerToken = knownCrawlerToken(String(req.get("user-agent") || ""));
+
+    /* W2489 — 服务器端也要拦。前端手势闸(W2487)只管得住「渲染页面的爬虫」,
+     * 管不住直接 POST 本端点的脚本: 不登录、换 IP, 每个 IP 每小时仍能白调 40 次 LLM。
+     * 未登录 + (爬虫 UA / Meta 网段 / AWS·GCP 机房网段) → 不调 LLM, 演员口吻请对方登录
+     * (actorNudgeReply 只读翻译缓存, 零成本)。与 /say 的匿名尝鲜同一套判据。 */
+    {
+      const gs: any = (req as any).session;
+      const gLoggedIn = !!(gs && (String(gs.user_id || "").trim() || String(gs.email || "").trim()));
+      if (!gLoggedIn) {
+        const gIp = rateLimitClientIp(req);
+        const gUa = String(req.headers["user-agent"] || "");
+        const gBot = /bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i.test(gUa);
+        const gMeta = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i.test(String(gIp || ""));
+        /* W2490 (Jing 2026-12-22) — 开场白只给已登录的人生成。未登录 + 空历史(= 开场白 / 衔接语)
+         * 一律不调 LLM。未登录访客打字提问照旧走下面的匿名免费额度。 */
+        const gMsgs = Array.isArray((req.body || {}).messages) ? (req.body || {}).messages : [];
+        const gIntro = !gMsgs.some((m: any) => m && m.role === "user" && String(m.content || "").trim());
+        if (gBot || gMeta || isCloudDatacenterIp(gIp) || gIntro) {
+          const gb = req.body || {};
+          const gLocale = String(gb.mode || "").toLowerCase() === "modern"
+            ? ((String(gb.uiLocale || "en").trim() || "en").slice(0, 12))
+            : ((actor.origin_type === "civilization" && actor.civilization) ? civToLanguageServer(actor.civilization) : "en");
+          const gLine = await actorNudgeReply(actor, "signin", gLocale);
+          try { console.log("[ask-block]", JSON.stringify({ ip: gIp, ua: gUa.slice(0, 120), actor: id, why: gBot ? "ua" : gMeta ? "meta" : isCloudDatacenterIp(gIp) ? "cloud" : "intro-anon" })); } catch { /* noop */ }
+          res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+          res.setHeader("Cache-Control", "no-cache, no-transform");
+          (res as any).flushHeaders?.();
+          try { res.write("data: " + JSON.stringify({ delta: gLine }) + "\n\n"); } catch { /* client gone */ }
+          try { res.write("data: " + JSON.stringify({ done: true, full: gLine, emotion: "tender", lang: gLocale, name: actor.name_native || actor.name_zh || actor.name_en || "", billing: { mode: "none" } }) + "\n\n"); } catch { /* client gone */ }
+          return res.end();
+        }
+      }
+    }
 
     const body = req.body || {};
     const mode = String(body.mode || "native").toLowerCase() === "modern" ? "modern" : "native";
@@ -56169,8 +56590,8 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     const askExempt = !!(askEmail && isCssosAdminEmail(askEmail));
     const askBilling: { mode: string; free_remaining: number; charged_cents: number; nudge: string | null } =
       { mode: isIntro ? "intro" : "free", free_remaining: -1, charged_cents: 0, nudge: null };
-    const _emitNudgeReply = (code: string) => {
-      const line = actorNudgeReply(actor, code, mode === "modern" ? uiLocale : (civLang || "en"));
+    const _emitNudgeReply = async (code: string) => {
+      const line = await actorNudgeReply(actor, code, mode === "modern" ? uiLocale : (civLang || "en"));
       res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
       res.setHeader("Cache-Control", "no-cache, no-transform");
       res.setHeader("Connection", "keep-alive");
@@ -56198,7 +56619,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
             if (askBilling.free_remaining <= 0) askBilling.nudge = "signin";   // 最后一句免费 → 演员口吻请他登录
           }
         } catch { /* session 不可用 → 按用完处理, 走登录提醒 */ }
-        if (!anonOk) { _emitNudgeReply("signin"); return; }
+        if (!anonOk) { await _emitNudgeReply("signin"); return; }
       } else {
       const askQuota = await actorAskFreeQuota(askUserId);
       const askUse = await consumeActorAskFree(askUserId, id, askQuota);
@@ -56209,7 +56630,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
         const askCost = estimateEngineCostCents("ask", "kie", 1);
         const askBal = await getCreditBalance(askUserId);
         if (askBal >= askCost) { askBilling.mode = "wallet"; askBilling.charged_cents = askCost; }
-        else { _emitNudgeReply("balance_ask"); return; }   // 钱包空 → 演员口吻提醒充值(即回复)
+        else { await _emitNudgeReply("balance_ask"); return; }   // 钱包空 → 演员口吻提醒充值(即回复)
       }
       }
     }
@@ -56246,6 +56667,16 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
      *   于是「三强优先」在数字演员这条链上从未真正生效过, 且 gemini 兜底是非流式的,
      *   连带把平台签名一「流流流」也一起关掉了(实测每次回复只有 1 个 delta)。 */
     const KIE_ASK_ATTEMPTS = 3;
+    /* W2476 — 身份泄漏 = 可重试的失败, 且【边流边查】。
+     * 2026-12-19 起 KIE 的 Claude 通道成批无视 system 字段(慢 20s+, 回 "I am Claude Opus 5.5 …")。
+     * 原来泄漏只在整段结束后由最末那道闸拦下 —— 那时三次重试与 GPT/Gemini 两棒都已跳过,
+     * 48h 241 次泄漏全部落成兜底话, 一次都没救回来; 且用户先看着「I am Claude…」逐字打 20 秒。
+     * 现在每来一个 delta 就对累计全文判一次, 命中立即擦屏、计为失败, 交给下一次/下一棒。 */
+    const _dropLeak = (src: string) => {
+      console.warn("[actor-ask] 身份泄漏, 计为失败并换下一次", { actor: id, src, got: full.slice(0, 80) });
+      if (emittedLen > 0) { try { send({ reset: true }); } catch { /* noop */ } }
+      full = ""; emittedLen = 0;
+    };
     const _kieAttempt = async (): Promise<void> => {
         const kr = await fetch("https://api.kie.ai/claude/v1/messages", {
           method: "POST",
@@ -56276,7 +56707,15 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
              * 所以在流里显式识别错误事件并抛出, 把控制权交给 catch 的兜底。 */
             if (ev?.type === "error") throw new Error("kie_stream_error_" + String(ev?.error?.message || "").slice(0, 80));
             const dt = ev?.delta?.text;
-            if (ev?.type === "content_block_delta" && typeof dt === "string" && dt) { full += dt; flush(); }
+            if (ev?.type === "content_block_delta" && typeof dt === "string" && dt) {
+              full += dt;
+              if (leaksModelIdentity(full)) {   // W2476 — 先判再推: 泄漏句不上屏
+                try { await reader.cancel(); } catch { /* noop */ }
+                _dropLeak("kie-claude");
+                throw new Error("kie_stream_identity_leak");
+              }
+              flush();
+            }
           }
         }
         /* 同一个洞的第二道闸: 上游可能既不给 delta 也不给 error 事件(纯静默)。
@@ -56332,7 +56771,16 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
         ]) {
           for (let attempt = 1; attempt <= STREAM_ATTEMPTS; attempt++) {
             try {
-              await step.run(step.model, sys, [...history, ...seed] as AskMsg[], 700, 0.9, (t) => { full += t; flush(); });
+              /* W2476 — 同一把尺子边流边量。readSse 会吞掉回调里的异常, 所以这里用标记:
+               * 命中后不再收字、不再上屏, 流结束后按失败抛出, 交给下一次/下一棒。 */
+              let leaked = false;
+              await step.run(step.model, sys, [...history, ...seed] as AskMsg[], 700, 0.9, (t) => {
+                if (leaked) return;
+                full += t;
+                if (leaksModelIdentity(full)) { leaked = true; _dropLeak(step.name); return; }
+                flush();
+              });
+              if (leaked) throw new Error(step.name + "_identity_leak");
               if (isDegenerateReply(full)) throw new Error(step.name + "_degenerate");
               console.warn(`[ask-stream] ${step.name}/${step.model} 接住了流式兜底(第 ${attempt} 次)`);
               break outer;
@@ -56403,7 +56851,82 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
 // 《问道》W1587 — TTS 成本闸: 每 key(IP/用户) 每小时上限, 防一个人狂聊烧爆 ElevenLabs。
 const _sayRate = new Map<string, { n: number; t: number }>();
 const SAY_CAP_PER_HOUR = 40;
+// W2472 — /ask 的同款成本闸(每 IP 每小时上限)。
+const _askRate = new Map<string, { n: number; t: number }>();
+const ASK_CAP_PER_HOUR = 40;
+// W2483 — /showcase 的成本闸。原来零鉴权零限流: 每次【新生成】= 1 次 LLM + 3 段 TTS,
+//   且 ?regen=1 任何人都能逼它每次重来(还原地覆盖已完整的旧版)。只计【真生成】, 命中缓存不计。
+const _showcaseRate = new Map<string, { n: number; t: number }>();
+const SHOWCASE_GEN_CAP_PER_HOUR = 12;
+const _showcaseInflight = new Set<string>();
+/* W2473 — 限流用的客户端 IP: 取 X-Forwarded-For 的【最后一段】, 不是第一段。
+ * nginx 是边缘(DNS 直指 api-vm, 前面没有 Cloudflare), 用 $proxy_add_x_forwarded_for
+ * 把真实对端 IP【追加】在客户端自带的头后面 —— 第一段是客户端随便写的,
+ * 脚本每次换一个假值就能无限绕过限流; 最后一段才是 nginx 亲眼看到的 $remote_addr。
+ * 将来若在 nginx 前面加 CDN, 最后一段会变成 CDN 节点 IP, 这里要跟着改。 */
+function rateLimitClientIp(req: any): string {
+  const parts = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return parts[parts.length - 1] || String(req.socket?.remoteAddress || req.ip || "anon");
+}
+/* W2487 (Jing「两个办法各要做」) — 云服务器网段不给匿名试听。
+ * 12-21 实测: 一个跑在 AWS us-west-2 的爬虫冒充 Windows Chrome、每次换 IP, 把印度演员挨个打开、白拿语音。
+ * 按 IP 记账拦不住它(每个 IP 都是新的), 但真人几乎不会从 AWS / Google Cloud 的机房 IP 来(VPN 除外)。
+ * 网段表取官方公开清单, 启动时拉一次、之后每 24h 刷新; 拉失败就沿用上一份(初始为空 = 不拦, 不误伤)。 */
+const _cloudV4: Array<[number, number]> = [];   // [网络号, 掩码], 已按 >>> 0 规整
+function _ipv4ToInt(ip: string): number | null {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/i.exec(ip.trim());
+  if (!m) return null;
+  const [a = 0, b = 0, c = 0, d = 0] = m.slice(1).map(Number);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return null;
+  return ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
+}
+async function refreshCloudRanges(): Promise<void> {
+  const cidrs: string[] = [];
+  try {
+    const r = await fetch("https://ip-ranges.amazonaws.com/ip-ranges.json", { signal: AbortSignal.timeout(20000) });
+    const j: any = await r.json(); for (const p of j?.prefixes || []) if (p?.ip_prefix) cidrs.push(String(p.ip_prefix));
+  } catch (e) { console.warn("[cloud-ranges] aws fetch failed", String(e).slice(0, 120)); }
+  try {
+    const r = await fetch("https://www.gstatic.com/ipranges/cloud.json", { signal: AbortSignal.timeout(20000) });
+    const j: any = await r.json(); for (const p of j?.prefixes || []) if (p?.ipv4Prefix) cidrs.push(String(p.ipv4Prefix));
+  } catch (e) { console.warn("[cloud-ranges] gcp fetch failed", String(e).slice(0, 120)); }
+  const next: Array<[number, number]> = [];
+  for (const c of cidrs) {
+    const [ip = "", bits = ""] = c.split("/"); const n = _ipv4ToInt(ip); const b = Number(bits);
+    if (n == null || !(b >= 0 && b <= 32)) continue;
+    const mask = b === 0 ? 0 : ((0xffffffff << (32 - b)) >>> 0);
+    next.push([(n & mask) >>> 0, mask]);
+  }
+  if (next.length > 1000) { _cloudV4.length = 0; _cloudV4.push(...next); console.log(`[cloud-ranges] loaded ${next.length} IPv4 prefixes`); }
+}
+function isCloudDatacenterIp(ip: string): boolean {
+  const n = _ipv4ToInt(String(ip || "")); if (n == null) return false;
+  for (const [net, mask] of _cloudV4) if (((n & mask) >>> 0) === net) return true;
+  return false;
+}
+setTimeout(() => { refreshCloudRanges().catch(() => {}); }, 15000);
+setInterval(() => { refreshCloudRanges().catch(() => {}); }, 86400000);
 const ANON_VOICE_TASTE = 1;   // W1634 — 匿名访客每演员每会话免费语音尝鲜句数(之后提示登录)
+/* W2484 — 匿名尝鲜的第二本账: 按【IP + 演员】记, 24 小时内每位演员 ANON_VOICE_TASTE 句,
+ * 外加每 IP 每 24 小时最多 ANON_VOICE_TASTE_IP_DAY 句(跨所有演员)。会话那本账照旧保留 —— 两本都没用完才给。
+ * 记账即消费: 返回 true 时已经记上。 */
+const ANON_VOICE_TASTE_IP_DAY = 10;
+const _anonVoiceTasteIp = new Map<string, { t: number; total: number; per: Map<string, number> }>();
+function anonVoiceTasteByIp(ip: string, actorId: string): boolean {
+  const now = Date.now();
+  let rec = _anonVoiceTasteIp.get(ip);
+  if (!rec || now - rec.t > 86400000) {
+    rec = { t: now, total: 0, per: new Map() };
+    _anonVoiceTasteIp.set(ip, rec);
+    if (_anonVoiceTasteIp.size > 50000) {   // 防内存无限涨: 清掉过期的
+      for (const [k, v] of _anonVoiceTasteIp) if (now - v.t > 86400000) _anonVoiceTasteIp.delete(k);
+    }
+  }
+  const used = rec.per.get(actorId) || 0;
+  if (used >= ANON_VOICE_TASTE || rec.total >= ANON_VOICE_TASTE_IP_DAY) return false;
+  rec.per.set(actorId, used + 1); rec.total += 1;
+  return true;
+}
 const ANON_ASK_TASTE = 3;     // W1804 — 匿名访客每演员每会话免费【问】句数(开场白之外; 1→3, 见 /ask)
 
 /* CSSOS_WAVE_1806 (Jing) — 「空壳回复」闸。
@@ -56501,7 +57024,7 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
     // 继续查 ELEVENLABS_API_KEY 会在那把 key 被清掉后, 把一个能用的功能 503 掉。
     if (!(process.env.KIE_API_KEY || "").trim()) return res.status(503).json({ ok: false, code: "TTS_UNAVAILABLE" });
     // 成本闸: 每 IP 每小时 SAY_CAP_PER_HOUR 次, 超出 → 429(前端转手动 + 提示)。
-    const rk = String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const rk = rateLimitClientIp(req);   // W2473 — 原取第一段, 客户端可伪造
     const nowMs = Date.now();
     const rec = _sayRate.get(rk);
     if (!rec || nowMs - rec.t > 3600000) _sayRate.set(rk, { n: 1, t: nowMs });
@@ -56541,7 +57064,16 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
         const sess = req.session as any;
         sess.__actorVoiceTaste = sess.__actorVoiceTaste || {};
         const usedT = Number(sess.__actorVoiceTaste[id] || 0);
-        if (usedT < ANON_VOICE_TASTE) {
+        // W2484 — 尝鲜额度原来只记在会话里: 不带 cookie 的客户端(爬虫/脚本)每次请求都是新会话
+        //   → 每次都白拿 1 句。现在再按【IP + 演员】记一份(24h), 两份都没用过才给; 爬虫 UA 一律不给。
+        const ipKey = rateLimitClientIp(req);
+        const isBotUa = /bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i
+          .test(String(req.headers["user-agent"] || ""));
+        // W2486 — Meta 的链接预览渲染器冒充普通 Chrome UA, 且客户端手势闸(W2485)拦不住它
+        //   (12-21 11:29–11:33 UTC 仍从 173.252/66.220 拿到整段语音)。按 Meta 自有网段直接不给尝鲜。
+        const isMetaNet = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i
+          .test(String(ipKey || ""));
+        if (!isBotUa && !isMetaNet && !isCloudDatacenterIp(ipKey) && usedT < ANON_VOICE_TASTE && anonVoiceTasteByIp(ipKey, id)) {
           sess.__actorVoiceTaste[id] = usedT + 1;
           mayVoice = true; billing.mode = "free"; billing.free_remaining = ANON_VOICE_TASTE - usedT - 1;
           if (billing.free_remaining <= 0) billing.nudge = "signin";
@@ -56596,7 +57128,7 @@ app.post("/api/actors/stt", express.raw({ type: () => true, limit: "12mb" }), as
     const exempt = !!(email && isCssosAdminEmail(email));
     if (!exempt && !userId) return res.status(401).json({ ok: false, code: "SIGN_IN_REQUIRED", hint: "Sign in to talk to the actor by voice." });
     // 成本闸: 每用户/IP 每小时 60 次转写。
-    const rk = userId || String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const rk = userId || rateLimitClientIp(req);   // W2473 — 原取第一段, 客户端可伪造
     const nowMs = Date.now();
     const rec = _sttRate.get(rk);
     if (!rec || nowMs - rec.t > 3600000) _sttRate.set(rk, { n: 1, t: nowMs });
@@ -56628,7 +57160,7 @@ app.post("/api/actors/stt", express.raw({ type: () => true, limit: "12mb" }), as
 const _teleRate = new Map<string, { n: number; t: number }>();
 app.post("/api/f2f-telemetry", express.json({ limit: "4kb", type: () => true }), (req, res) => {
   try {
-    const ip = String((req.headers["x-forwarded-for"] || (req as any).ip || "anon")).split(",")[0]!.trim();
+    const ip = rateLimitClientIp(req);   // W2473 — 原取第一段, 客户端可伪造
     const now = Date.now(); const r = _teleRate.get(ip);
     if (!r || now - r.t > 10000) _teleRate.set(ip, { n: 1, t: now });
     else if (++r.n > 6) return res.status(204).end();
@@ -56796,10 +57328,54 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     const regen = String(req.query.regen || "") === "1";
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
-    if (actor.showcase && !regen) return res.json({ ok: true, data: { showcase: actor.showcase, cached: true } });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    // W2460 — 庄重演员不演反派: 旧缓存里已有的反派片段也不放出去(字节留在库里, 不删)。
+    if (actor.showcase && !regen) {
+      let sc = actor.showcase;
+      if (actor.solemn_only && sc && typeof sc === "object" && sc.clips && sc.clips.villain) {
+        const { villain: _v, ...rest } = sc.clips; sc = { ...sc, clips: rest };
+      }
+      return res.json({ ok: true, data: { showcase: sc, cached: true } });
+    }
     // W1829 — 同上: 配音源已是 KIE。
     if (!(process.env.KIE_API_KEY || "").trim()) return res.status(503).json({ ok: false, code: "TTS_UNAVAILABLE" });
+
+    // W2483 — 成本闸(以下每一步都在花钱):
+    //   ① regen=1 只给管理员 / 内部 token(前端从不带它; 匿名能逼它无限重来)。
+    //   ② 爬虫 UA 不触发生成(有缓存照常给, 上面已返回)。
+    //   ③ 每 IP 每小时最多 SHOWCASE_GEN_CAP_PER_HOUR 次【真生成】。
+    //   ④ 同一演员同一时刻只生成一份(并发点击不重复烧)。
+    if (regen) {
+      const u = await getSessionUser(req).catch(() => null);
+      const internalOk = !!CSSOS_INTERNAL_TOKEN && String(req.headers["x-cssos-internal-token"] || "") === CSSOS_INTERNAL_TOKEN;
+      if (!internalOk && !(u && roleForEmail(u.email) === "admin")) return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    }
+    if (/bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i.test(String(req.headers["user-agent"] || ""))) {
+      return res.status(404).json({ ok: false, code: "NO_SHOWCASE" });
+    }
+    /* W2489 — 爬虫 UA 会伪装(Meta 就冒充普通 Chrome), 只看 UA 拦不住。
+     * 未登录 + (Meta 网段 / AWS·GCP 机房网段) 同样不触发真生成; 已登录的人照常。 */
+    {
+      const sIp = String(rateLimitClientIp(req) || "");
+      const sMeta = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i.test(sIp);
+      if (sMeta || isCloudDatacenterIp(sIp)) {
+        const su = await getSessionUser(req).catch(() => null);
+        if (!su) {
+          try { console.log("[showcase-block]", JSON.stringify({ ip: sIp, actor: id, why: sMeta ? "meta" : "cloud" })); } catch { /* noop */ }
+          return res.status(404).json({ ok: false, code: "NO_SHOWCASE" });
+        }
+      }
+    }
+    {
+      const rk = rateLimitClientIp(req);
+      const nowMs = Date.now();
+      const rec = _showcaseRate.get(rk);
+      if (!rec || nowMs - rec.t > 3600000) _showcaseRate.set(rk, { n: 1, t: nowMs });
+      else if (++rec.n > SHOWCASE_GEN_CAP_PER_HOUR) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+    }
+    if (_showcaseInflight.has(id)) return res.status(429).json({ ok: false, code: "IN_PROGRESS" });
+    _showcaseInflight.add(id);
+    try {
 
     // ① LLM 写 3 段台词(自我介绍 / 正派 / 反派), 该演员母语或英文, 绝不给非中文演员用中文。
     const persona = `${actor.name_en}${actor.name_zh && actor.name_zh !== actor.name_en ? " (" + actor.name_zh + ")" : ""}` +
@@ -56853,6 +57429,7 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     const isEnglish = langCode.startsWith("en");
     const clips: Record<string, unknown> = {};
     for (const seg of [["intro", 0.3], ["hero", 0.5], ["villain", 0.78]] as Array<[string, number]>) {
+      if (seg[0] === "villain" && actor.solemn_only) continue;   // W2460 庄重演员不生成反派片段
       const text = String(script[seg[0]] || "").trim();
       if (!text) continue;
       // 非英文母语 → 带上英文翻译供字幕显示; 英文本身则不重复。
@@ -56867,7 +57444,9 @@ app.get("/api/actors/:id/showcase", async (req, res) => {
     await withClient((c) => c.query(
       `UPDATE digital_actors SET showcase=$2, gender=COALESCE(gender,$3), updated_at=now() WHERE actor_id=$1`,
       [id, JSON.stringify(showcase), persistGender]));
+    console.log(`[showcase-gen] ${id} regen=${regen ? 1 : 0} ip=${rateLimitClientIp(req)} ua=${String(req.headers["user-agent"] || "").slice(0, 80)}`);
     return res.json({ ok: true, data: { showcase, cached: false } });
+    } finally { _showcaseInflight.delete(id); }
   } catch (err) {
     console.warn("[actors] showcase failed:", (err as Error)?.message || err);
     return res.status(500).json({ ok: false, code: "SHOWCASE_FAILED" });
@@ -72781,9 +73360,15 @@ async function fetchEngineHealth(): Promise<EngineHealthRow[]> {
 app.get("/api/admin/engine-health", async (req, res) => {
   noStore(res);
   try {
-    const user = await getSessionUser(req).catch(() => null);
-    if (!user || roleForEmail(user.email) !== "admin") {
-      return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    // W2485 — 健康探针(health-probes.ts)带 X-Admin-Token 来查, 这里原来只认会话 →
+    // 探针每次 403, 日报 http_health 永远 3/4。照 voice-tracks 等管理路由的同一写法认令牌。
+    const _engTok = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+    const _engIsTok = !!_engTok && String(req.headers["x-admin-token"] || "").trim() === _engTok;
+    if (!_engIsTok) {
+      const user = await getSessionUser(req).catch(() => null);
+      if (!user || roleForEmail(user.email) !== "admin") {
+        return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+      }
     }
     const rows = await fetchEngineHealth();
     return res.json(okData({ entries: rows, probed_engines: HEALTH_PROBE_ENGINES }));

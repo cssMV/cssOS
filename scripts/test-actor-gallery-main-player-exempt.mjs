@@ -96,7 +96,8 @@ ok("⑨ 豁免在 _agPauseBgMedia 【函数体内】, 不是全局乱加的",
 /* ---- 缓存版本必须 bump(独立 script 改内容不 bump = 浏览器照用旧文件) ---- */
 const tag = /app\.actor-gallery\.js\?v=([^"']+)/.exec(HTML);
 ok("⑩ index.html 的 actor-gallery 带 ?v= 版本号", !!tag, tag ? `v=${tag[1]}` : "没有版本号");
-ok("⑪ 版本号已推到 w2442", !!tag && /w2442/.test(tag[1]),
+// W2460: 原判据写死 /w2442/, 之后任何正常的版本号推进都会把它判红; 改为「日期不早于 W2442 那次(20261203)」, 本意不变。
+ok("⑪ 版本号不早于 w2442(20261203)", !!tag && /^(\d{8})/.test(tag[1]) && +tag[1].slice(0, 8) >= 20261203,
    tag ? `实测 v=${tag[1]}` : "");
 
 console.log(`\n${fail ? "❌" : "✅"} ${pass} 过 / ${fail} 红${CAL ? `   (CALIBRATE=1 读 ${REF}, 正向那几条【应该】是红的)` : ""}`);

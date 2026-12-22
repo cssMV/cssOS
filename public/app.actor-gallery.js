@@ -7,6 +7,31 @@
   "use strict";
   var GREEN = "#00F5A0", INK = "#04120C";
   var ROOT_ID = "cssos-actor-gallery";
+  /* W2487 (Jing「两个办法各要做」) — 演员开场白(/ask 调 LLM, 每次都扣 KIE)只在【真人动过页面】之后才发。
+   * 爬虫/链接预览渲染页面 → 自动开场白 → 每打开一页扣一次, 换着 IP 拦不住。
+   * 不信 navigator.userActivation.hasBeenActive(W2485 实测 Meta 渲染器照样放行), 只认页面加载后
+   * 自己监听到的一次 pointerdown / keydown / touchstart。真人打开分享链接 = 多点一下, 演员才开口。 */
+  var _agGestured = false, _agGestureQ = [];
+  function _agOnGesture(e) {
+    if (e && e.isTrusted === false) return;
+    if (_agGestured) return; _agGestured = true;
+    ["pointerdown", "keydown", "touchstart"].forEach(function (t) { try { document.removeEventListener(t, _agOnGesture, true); } catch (_e) {} });
+    var q = _agGestureQ; _agGestureQ = []; q.forEach(function (fn) { try { fn(); } catch (_e) {} });
+  }
+  try { ["pointerdown", "keydown", "touchstart"].forEach(function (t) { document.addEventListener(t, _agOnGesture, true); }); } catch (_e) {}
+  function agAfterGesture(fn) { if (_agGestured) fn(); else _agGestureQ.push(fn); }
+  /* W2490 (Jing 2026-12-22) — 开场白【只给已登录的人】生成: 一个积分都不浪费。
+   * 未登录访客第一眼看不到演员打招呼(Jing 认可的代价), 但照样可以直接打字提问。
+   * 服务器端 /ask 也有同一道闸(未登录 + 空历史 → 不调 LLM), 前端这道只是省掉一次请求。 */
+  var _agAuthP = null;
+  function agSignedIn() {
+    if (!_agAuthP) _agAuthP = fetch("/api/me", { credentials: "include" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { var d = (j && j.data) || j || {}; return !!(d.authenticated || d.user || (j && j.user)); })
+      .catch(function () { return false; });
+    return _agAuthP;
+  }
+  function agGreetAfterGesture(fn) { agAfterGesture(function () { agSignedIn().then(function (ok) { if (ok) fn(); }); }); }
   // W1647 — 分享链接 /?actor=<id> 进来 → 立刻钉下"分享会话"旗标, 抑制 10s 自动进 MV 连播的倒计时
   //   (autoplay-feed 的守卫优先看此旗标)。在模块解析时(远早于 1500ms 倒计时)就设, 不怕 URL 被清空。
   try { if (/[?&]actor=/.test(location.search || "")) globalThis.__cssosShareLinkActive = true; } catch (_e) {}
@@ -642,6 +667,8 @@
       "#" + ROOT_ID + " .ag-showcase{display:flex;align-items:stretch;height:46px;margin-top:14px;border:1px solid rgba(0,245,160,.35);border-radius:999px;overflow:hidden;background:rgba(0,245,160,.05);}" +
       "#" + ROOT_ID + " .ag-sc-btn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:transparent;color:#d6ffee;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;position:relative;box-sizing:border-box;}" +
       /* 激活(playing)= 凸: 两头圆全 pill 绿填充 */
+      // W2460 — 庄重演员的反派按钮: 变灰 + 禁止手势(只动这一个按钮的颜色, 胶囊几何不变)。
+      "#" + ROOT_ID + " .ag-showcase .ag-sc-btn.ag-sc-solemn{opacity:.38;filter:grayscale(1);cursor:not-allowed}" +
       "#" + ROOT_ID + " .ag-showcase .ag-sc-btn.playing{background:" + GREEN + ";color:" + INK + ";border-radius:999px;z-index:2;box-shadow:0 4px 18px rgba(0,0,0,.28);}" +
       /* 激活【右侧】未激活: 凹在左, 咬合激活右圆头 */
       "#" + ROOT_ID + " .ag-showcase .ag-sc-btn.playing ~ .ag-sc-btn{margin-left:-23px;border-radius:0 999px 999px 0;z-index:1;-webkit-mask:radial-gradient(circle 23px at 0 50%,transparent 22.5px,#000 23px);mask:radial-gradient(circle 23px at 0 50%,transparent 22.5px,#000 23px);}" +
@@ -911,13 +938,28 @@
     scroll.innerHTML = '<div class="ag-grid">' + s + '</div>';
   }
 
+  // W2480 — 分页拉全部演员(原 limit=500 写死, 演员过 500 后多出来的那些在图鉴里永远看不到、也搜不到)。
+  //   每页 500, 不满一页即到底; 后端 offset + actor_id 兜底排序保证不跳不重。上限 40 页防死循环。
+  function fetchAllActors() {
+    var PAGE = 500, all = [];
+    function page(off) {
+      return fetch("/api/actors?limit=" + PAGE + "&offset=" + off, { credentials: "include" })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var rows = (j && j.data && j.data.actors) || [];
+          all = all.concat(rows);
+          return (rows.length < PAGE || off / PAGE >= 39) ? all : page(off + PAGE);
+        });
+    }
+    return page(0);
+  }
+
   function loadActors() {
     var scroll = document.querySelector("#" + ROOT_ID + " .ag-scroll");
     if (scroll) skeleton(scroll);
-    fetch("/api/actors?limit=500", { credentials: "include" })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        state.actors = (j && j.data && j.data.actors) || [];
+    fetchAllActors()
+      .then(function (rows) {
+        state.actors = rows;
         renderGrid();
       })
       .catch(function () {
@@ -1015,7 +1057,10 @@
   function civDisplay(civ) {
     var c = String(civ || "");
     try { if (typeof window.loginCopy === "function" && window.loginCopy("en", "zh") === "zh") return c; } catch (_e) {}
-    return CIV_EN[c] || c;
+    if (CIV_EN[c]) return CIV_EN[c];
+    // W2478 — 本表只是早期子集; 新文明统一记在 app.civ-meta-i18n.js(先于本文件加载), 落空时回落到那份共享表。
+    try { if (typeof globalThis.cssosCivDisplay === "function") return globalThis.cssosCivDisplay(c); } catch (_e) {}
+    return c;
   }
   function archLabel(key) { for (var i = 0; i < ROLE_TAXONOMY.length; i++) if (ROLE_TAXONOMY[i].key === key) return ROLE_TAXONOMY[i]; return null; }
   // 图鉴筛选/卡片用的 en→本地化短标签。
@@ -1117,8 +1162,8 @@
           if (j && j.ok) {
             state.ownedSet[j.actor_id] = true;
             // 静默刷新演员列表(让新演员出现在图鉴), 不打断详情展示。
-            fetch("/api/actors?limit=500", { credentials: "include" }).then(function (r) { return r.json(); })
-              .then(function (jj) { state.actors = (jj && jj.data && jj.data.actors) || state.actors; }).catch(function () {});
+            fetchAllActors()
+              .then(function (rows) { if (rows.length) state.actors = rows; }).catch(function () {});
             renderDetail(j.actor_id);
           }
           else { msg.textContent = (j && j.hint) || T("Creation failed, please retry.", "创建失败,请重试。"); }
@@ -1824,7 +1869,7 @@
       var ml = a ? esc(a.mother_tongue || "") : "";
       return '<div class="ag-cs-slot" data-slot="' + i + '">' +
         '<div class="ag-cs-role">' + (i === 0
-          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + CAST_ROLE_OPTS.map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
+          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + CAST_ROLE_OPTS.filter(function (o) { return !(a && a.solemn_only && o.r === "antagonist"); }).map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
           : slot.emoji + ' ' + esc(T(slot.en, slot.zh))) + '</div>' +
         '<div class="ag-cs-pick">' + slotThumb(a) +
           '<div class="ag-cs-info"><div class="ag-cs-name">' + (a ? esc(a.name_en || a.name_zh) : esc(T("Recommending…", "推荐中…"))) + '</div>' +
@@ -1873,7 +1918,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (j && j.ok && Array.isArray(j.results)) {
-            j.results.forEach(function (res, k) { pools[need[k].i] = res.candidates || []; });
+            j.results.forEach(function (res, k) { pools[need[k].i] = agSolemnFilter(res.candidates || [], need[k]); });
             if (Array.isArray(j.extras)) extrasPool = j.extras;   // 自愿群演池
             need.forEach(function (n) { autoFillSlot(n.i); });   // 顺序填, 去重
           } else { throw new Error("fallback"); }
@@ -1882,7 +1927,7 @@
         .catch(function () {
           // 回退: 用已加载演员池(排除主角)按顺序填。
           var fb = (state.actors || []).filter(function (a) { return a.actor_id !== seedActor.actor_id; });
-          need.forEach(function (n, k) { pools[n.i] = fb.slice(k * 8, k * 8 + 8); });
+          need.forEach(function (n, k) { pools[n.i] = agSolemnFilter(fb, n).slice(k * 8, k * 8 + 8); });
           need.forEach(function (n) { autoFillSlot(n.i); });   // 顺序填, 去重
           render();
         });
@@ -1931,6 +1976,12 @@
     { en: "Roman", zh: "罗马", v: "古罗马文明", ic: "🦅" }, { en: "Mesopotamian", zh: "美索", v: "美索不达米亚神话", ic: "🏺" },
   ];
   // 导演入口 seed 演员可出演的角色(影响 role/alignment/分层计费)。
+  // W2460 — 反派槽(evil / antagonist)的候选里剔除 solemn_only 演员(仍被信奉的神灵/圣徒/民族英雄不演反派)。
+  //   后端 /api/cast/recommend 与选角接口也要拒绝; 这里是前端那一半, 防止候选里出现、被自动填进反派槽。
+  function agSolemnFilter(list, slot) {
+    if (!slot || !(slot.alignment === "evil" || slot.role === "antagonist")) return list;
+    return (list || []).filter(function (c) { return !(c && c.solemn_only); });
+  }
   var DG_ROLE_OPTS = [{ r: "protagonist", a: "good", en: "Lead", zh: "主角" }, { r: "antagonist", a: "evil", en: "Villain", zh: "反派" }, { r: "supporting", a: "neutral", en: "Support", zh: "配角" }];
   // 文明智能联动: 从标题(用户输入或系统推荐)推断文明 → 联动选角/风格/歌词语言。
   // 命中即回库里原生 civilization 字符串(供 recommend 精确匹配 + 后端 civToLanguageServer)。
@@ -1950,7 +2001,7 @@
     for (var i = 0; i < DG_CIV_KEYWORDS.length; i++) { if (DG_CIV_KEYWORDS[i].re.test(s)) return DG_CIV_KEYWORDS[i].v; }
     return "";
   }
-  // 可搜索选角器: 从全量已加载演员(state.actors, /api/actors?limit=500)按 名字/文明 即时搜索,
+  // 可搜索选角器: 从全量已加载演员(state.actors, fetchAllActors 分页拉全)按 名字/文明 即时搜索,
   //   点选即回调替换该角色(旧的取消)。替代"点一下随机换一个"的盲切。opts: {title, excludeIds, onPick}。
   function openActorPicker(opts) {
     opts = opts || {};
@@ -2021,7 +2072,7 @@
       var isSeed = !!(seedActor && i === 0);
       return '<div class="ag-cs-slot" data-slot="' + i + '">' +
         '<div class="ag-cs-role">' + (isSeed
-          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + DG_ROLE_OPTS.map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
+          ? esc(T("Your pick plays", "你选的出演")) + ' <select class="ag-cs-roled" data-seedrole>' + DG_ROLE_OPTS.filter(function (o) { return !(a && a.solemn_only && o.r === "antagonist"); }).map(function (o) { return '<option value="' + o.r + '"' + (o.r === seedRole ? " selected" : "") + '>' + esc(T(o.en, o.zh)) + '</option>'; }).join("") + '</select>'
           : slot.emoji + ' ' + esc(T(slot.en, slot.zh))) + '</div>' +
         '<div class="ag-cs-pick">' + slotThumb(a) +
           '<div class="ag-cs-info"><div class="ag-cs-name">' + (a ? esc(a.name_en || a.name_zh) : esc(T("Recommending…", "推荐中…"))) + '</div>' +
@@ -2081,12 +2132,12 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (j && j.ok && Array.isArray(j.results)) {
-            j.results.forEach(function (res, k) { if (need[k]) pools[need[k].i] = res.candidates || []; });
+            j.results.forEach(function (res, k) { if (need[k]) pools[need[k].i] = agSolemnFilter(res.candidates || [], need[k]); });
             if (Array.isArray(j.extras)) extrasPool = j.extras;
             autoPick();
           } else { throw new Error("fb"); }
         })
-        .catch(function () { var fb = (state.actors || []).filter(function (a) { return !seedActor || a.actor_id !== seedActor.actor_id; }); need.forEach(function (n, k) { pools[n.i] = fb.slice(k * 8, k * 8 + 8); }); autoPick(); });
+        .catch(function () { var fb = (state.actors || []).filter(function (a) { return !seedActor || a.actor_id !== seedActor.actor_id; }); need.forEach(function (n, k) { pools[n.i] = agSolemnFilter(fb, n).slice(k * 8, k * 8 + 8); }); autoPick(); });
     }
     function action() {
       if (started) return; var proto = picked[0]; if (!proto) return; started = true; stopCd();
@@ -2441,7 +2492,10 @@
           '<div class="ag-showcase">' +
             '<button class="ag-sc-btn" data-seg="intro">▶ ' + esc(T("Intro", "自我介绍")) + '</button>' +
             '<button class="ag-sc-btn" data-seg="hero">😇 ' + esc(T("Hero", "正派")) + '</button>' +
-            '<button class="ag-sc-btn" data-seg="villain">😈 ' + esc(T("Villain", "反派")) + '</button>' +
+            // W2460 — solemn_only(仍被信奉的神灵/圣徒/民族英雄): 反派按钮变灰不可点, 悬停说明原因。
+            (a.solemn_only
+              ? '<button class="ag-sc-btn ag-sc-solemn" data-seg="villain" disabled aria-disabled="true" title="' + esc(T("This figure is for dignified roles only — not available as a villain.", "此人物仅限庄重用途,不演反派。")) + '">😈 ' + esc(T("Villain", "反派")) + '</button>'
+              : '<button class="ag-sc-btn" data-seg="villain">😈 ' + esc(T("Villain", "反派")) + '</button>') +
             '<button class="ag-sc-btn" data-seg="extra">👥 ' + esc(T("Extra", "群演")) + '</button>' +
           '</div>' +
           '<div class="ag-stage" aria-live="polite"></div>' +
@@ -2480,7 +2534,8 @@
           cov0.appendChild(track);   // W1619 — 恢复旧短覆盖胶囊(叠封面左下角)
           // W1619 — 封面左上一行信息(名字 + Legend + 文明 + 价 + 播放数), 取代下方旧 meta 详情。
           var _orig = a.origin_type === "civilization";
-          var _priceTxt = a.is_premium ? (" · 😇 " + cents(a.cast_price_cents) + " · 😈 " + cents(Math.round((a.cast_price_cents || 0) * 1.3))) : (" · " + T("Free", "免费"));
+          // W2460 — 庄重演员不演反派, 不显示 😈 反派价。
+          var _priceTxt = a.is_premium ? (" · 😇 " + cents(a.cast_price_cents) + (a.solemn_only ? "" : " · 😈 " + cents(Math.round((a.cast_price_cents || 0) * 1.3)))) : (" · " + T("Free", "免费"));
           var head = document.createElement("div"); head.className = "ag-cover-head";
           // W1620 — 平时只显"🏛 名字"; 每 10 秒亮出完整信息一次(纯 CSS 动画, 无 JS 定时器 → 零内存/零泄漏)。
           head.innerHTML = (_orig ? "🏛" : "✨") + ' <span class="ag-ch-name">' + esc(a.name_en || a.name_zh || "") + '</span>' +
@@ -3180,6 +3235,12 @@
       if (full) { history.push({ role: "assistant", content: full }); lastA = full; }
       busy = false; sendBtn.disabled = false;
       if (!full) { micPaused = false; return; }
+      // W2485 — 页面还没被人点过/按过(爬虫、链接预览、刚打开的开场白)就不去合成语音:
+      //   浏览器本来就不让无手势的声音播放, 合成出来也没人听, 白烧一次 TTS。
+      //   Meta 链接预览会渲染页面 → 开场白 → 自动 /say, 换着 IP 每次白拿一句, 正是这条路。
+      //   文字照常逐字爆; 老浏览器没有 userActivation 时保持原行为。
+      var ua = navigator.userActivation;
+      if (ua && !ua.hasBeenActive) { micPaused = false; startSubtitle(full, [], null, emotion); return; }
       fetch("/api/actors/" + encodeURIComponent(actorId) + "/say", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: full, emotion: emotion || "" }) })
         .then(function (r) { return r.json(); }).then(function (j) {
           if (!j || j.code === "RATE_LIMIT") { micPaused = false; startSubtitle(full, [], null, emotion); return; }   // 无声也逐字爆(自计时)
@@ -3508,7 +3569,7 @@
     }, 1000);
 
     try { setTimeout(function () { if (input) input.focus({ preventScroll: true }); }, 120); } catch (e) {}   // 输入框默认焦点(进来即可打字)
-    ask("");   // 首条: 演员打招呼
+    agGreetAfterGesture(function () { ask(""); });   // 首条: 演员打招呼 —— W2487 真人动过页面才发
   }
 
   // 《问道》W1582 — 与本演员第一人称对话。母语·古(默认)/ 现代 胶囊切换; 逐字流式(流流流); 语音输入(Web Speech)。
@@ -3812,9 +3873,9 @@
       // W1803 — 隔了 ≥7 天才回来 → 让演员先说一句衔接语(具体点出上次聊到哪儿), 而不是干接上文。
       //   门槛 7 天(Jing): 当天/几天内回来还寒暄反而生分, 直接续更自然。
       var gapDays = lastSeen ? Math.floor((Date.now() - lastSeen) / 86400000) : 0;
-      if (gapDays >= 7) { pendingBridgeDays = gapDays; ask(""); }
+      if (gapDays >= 7) { pendingBridgeDays = gapDays; agGreetAfterGesture(function () { ask(""); }); }
     }
-    else { ask(""); }
+    else { agGreetAfterGesture(function () { ask(""); }); }   // W2487 真人动过页面才发开场白
     // 进演员专页 → 焦点自动落到问道输入框(打字即问)。preventScroll: 不跳动页面。
     if (input) { try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} } }
   }
@@ -3824,7 +3885,9 @@
     var scF2f = scroll.querySelector(".ag-sc-f2f");   // #1 — 内容框下方的 Face on Face 入口
     if (scF2f) scF2f.addEventListener("click", function (ev) { ev.stopPropagation(); openFaceToFace(actorId, a); });
     var segBtns = scroll.querySelectorAll(".ag-sc-btn[data-seg]");
-    function busy(on) { segBtns.forEach(function (b) { b.disabled = on; }); }
+    // W2460 — 庄重演员的反派段永远保持禁用(busy 结束时不能把它重新打开)。
+    var solemnSeg = function (b) { return !!(a && a.solemn_only) && b.getAttribute("data-seg") === "villain"; };
+    function busy(on) { segBtns.forEach(function (b) { b.disabled = on || solemnSeg(b); }); }
     // 群演段: 按规则说明该演员当群众演员时的表现(不占用会说话视频)。
     //   系统随机群演=路人甲(无台词/无特写); 大牌(premium/高人气)愿演群演→偶尔特写或一句台词。
     function extraText() {
@@ -3855,6 +3918,7 @@
         .catch(function () { wcb.disabled = false; wcb.checked = !on; });
     });
     function trigger(btn, seg) {
+      if (seg === "villain" && a && a.solemn_only) { stage.textContent = "🙏 " + T("This figure is for dignified roles only — not available as a villain.", "此人物仅限庄重用途,不演反派。"); return; }   // W2460
       if (seg === "extra") { playSeg(btn, seg); return; }   // 群演不需要拉 showcase 台词
       if (scCache[actorId]) { playSeg(btn, seg); return; }
       stage.textContent = "⏳ " + T("The actor is preparing…", "演员正在准备…");

@@ -20,6 +20,18 @@
   }
   try { ["pointerdown", "keydown", "touchstart"].forEach(function (t) { document.addEventListener(t, _agOnGesture, true); }); } catch (_e) {}
   function agAfterGesture(fn) { if (_agGestured) fn(); else _agGestureQ.push(fn); }
+  /* W2490 (Jing 2026-12-22) — 开场白【只给已登录的人】生成: 一个积分都不浪费。
+   * 未登录访客第一眼看不到演员打招呼(Jing 认可的代价), 但照样可以直接打字提问。
+   * 服务器端 /ask 也有同一道闸(未登录 + 空历史 → 不调 LLM), 前端这道只是省掉一次请求。 */
+  var _agAuthP = null;
+  function agSignedIn() {
+    if (!_agAuthP) _agAuthP = fetch("/api/me", { credentials: "include" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { var d = (j && j.data) || j || {}; return !!(d.authenticated || d.user || (j && j.user)); })
+      .catch(function () { return false; });
+    return _agAuthP;
+  }
+  function agGreetAfterGesture(fn) { agAfterGesture(function () { agSignedIn().then(function (ok) { if (ok) fn(); }); }); }
   // W1647 — 分享链接 /?actor=<id> 进来 → 立刻钉下"分享会话"旗标, 抑制 10s 自动进 MV 连播的倒计时
   //   (autoplay-feed 的守卫优先看此旗标)。在模块解析时(远早于 1500ms 倒计时)就设, 不怕 URL 被清空。
   try { if (/[?&]actor=/.test(location.search || "")) globalThis.__cssosShareLinkActive = true; } catch (_e) {}
@@ -3557,7 +3569,7 @@
     }, 1000);
 
     try { setTimeout(function () { if (input) input.focus({ preventScroll: true }); }, 120); } catch (e) {}   // 输入框默认焦点(进来即可打字)
-    agAfterGesture(function () { ask(""); });   // 首条: 演员打招呼 —— W2487 真人动过页面才发
+    agGreetAfterGesture(function () { ask(""); });   // 首条: 演员打招呼 —— W2487 真人动过页面才发
   }
 
   // 《问道》W1582 — 与本演员第一人称对话。母语·古(默认)/ 现代 胶囊切换; 逐字流式(流流流); 语音输入(Web Speech)。
@@ -3861,9 +3873,9 @@
       // W1803 — 隔了 ≥7 天才回来 → 让演员先说一句衔接语(具体点出上次聊到哪儿), 而不是干接上文。
       //   门槛 7 天(Jing): 当天/几天内回来还寒暄反而生分, 直接续更自然。
       var gapDays = lastSeen ? Math.floor((Date.now() - lastSeen) / 86400000) : 0;
-      if (gapDays >= 7) { pendingBridgeDays = gapDays; agAfterGesture(function () { ask(""); }); }
+      if (gapDays >= 7) { pendingBridgeDays = gapDays; agGreetAfterGesture(function () { ask(""); }); }
     }
-    else { agAfterGesture(function () { ask(""); }); }   // W2487 真人动过页面才发开场白
+    else { agGreetAfterGesture(function () { ask(""); }); }   // W2487 真人动过页面才发开场白
     // 进演员专页 → 焦点自动落到问道输入框(打字即问)。preventScroll: 不跳动页面。
     if (input) { try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} } }
   }

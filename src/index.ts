@@ -55843,13 +55843,17 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
         const gUa = String(req.headers["user-agent"] || "");
         const gBot = /bot|crawl|spider|slurp|facebookexternalhit|bytespider|gptbot|claudebot|headless|python-requests|curl|wget/i.test(gUa);
         const gMeta = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i.test(String(gIp || ""));
-        if (gBot || gMeta || isCloudDatacenterIp(gIp)) {
+        /* W2490 (Jing 2026-12-22) — 开场白只给已登录的人生成。未登录 + 空历史(= 开场白 / 衔接语)
+         * 一律不调 LLM。未登录访客打字提问照旧走下面的匿名免费额度。 */
+        const gMsgs = Array.isArray((req.body || {}).messages) ? (req.body || {}).messages : [];
+        const gIntro = !gMsgs.some((m: any) => m && m.role === "user" && String(m.content || "").trim());
+        if (gBot || gMeta || isCloudDatacenterIp(gIp) || gIntro) {
           const gb = req.body || {};
           const gLocale = String(gb.mode || "").toLowerCase() === "modern"
             ? ((String(gb.uiLocale || "en").trim() || "en").slice(0, 12))
             : ((actor.origin_type === "civilization" && actor.civilization) ? civToLanguageServer(actor.civilization) : "en");
           const gLine = await actorNudgeReply(actor, "signin", gLocale);
-          try { console.log("[ask-block]", JSON.stringify({ ip: gIp, ua: gUa.slice(0, 120), actor: id, why: gBot ? "ua" : gMeta ? "meta" : "cloud" })); } catch { /* noop */ }
+          try { console.log("[ask-block]", JSON.stringify({ ip: gIp, ua: gUa.slice(0, 120), actor: id, why: gBot ? "ua" : gMeta ? "meta" : isCloudDatacenterIp(gIp) ? "cloud" : "intro-anon" })); } catch { /* noop */ }
           res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
           res.setHeader("Cache-Control", "no-cache, no-transform");
           (res as any).flushHeaders?.();

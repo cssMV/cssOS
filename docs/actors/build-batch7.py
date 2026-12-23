@@ -4,6 +4,31 @@
 import collections, json, os, re, sys, unicodedata
 D = os.path.dirname(os.path.abspath(__file__))
 ASK = set()  # 太上老君/元始天尊/通天教主/九天玄女/法海/洪秀全: Jing 2026-12-23 已同意做
+# 出处作品: 对照表 > 依据栏里的书名(出处栏没写死单一作品时) > 出处栏第一个书名。史实人物不填。
+WORK = {}
+for l in open(f"{D}/actor-source-works.psv", encoding="utf-8"):
+    if l[0] != "#" and l.strip():
+        w, _en, ids = l.rstrip("\n").split("|")
+        for k in ids.split():
+            k = k if k.startswith("act-") else "act-ext-" + k
+            assert k not in WORK, ("一人两部作品", k)
+            WORK[k] = w
+MIXED = ("上古神话与", "《吉尔伽美什史诗》等", "阮攸《金云翘传》等")   # 出处栏书名不能当默认
+
+
+def work_of(aid, source, kind, basis):
+    if aid in WORK:
+        return WORK[aid]
+    if kind == "历史":
+        return None
+    src, bas = re.findall("《[^》]+》", source), re.findall("《[^》]+》", basis)
+    if (not src or "等" in source or "隋唐" in source) and bas:
+        return bas[0]
+    if source.startswith("杨家将"):
+        return "《杨家将演义》"
+    return src[0] if src and not source.startswith(MIXED) else None
+
+
 rows, hd = [], None
 for f in ("china", "china2", "folk", "china3", "world"):
     for l in open(f"{D}/batch7-{f}.psv", encoding="utf-8"):
@@ -21,6 +46,7 @@ for f in ("china", "china2", "folk", "china3", "world"):
             name_en=p[2] or " ".join(w.capitalize() for w in p[0].split("-")),
             gender="male" if p[3][0] == "m" else "female", villain=p[3].endswith("v"),
             civilization=hd[0], source=hd[1], kind=hd[2], basis_zh=p[4],
+            source_work=work_of("act-ext-" + p[0], hd[1], hd[2], p[4]),
             needs_jing_decision=p[0] in ASK or hd[0] == "印度教神话"))
 for k in ("actor_id", "name_zh", "name_en"):
     d = [x for x, c in collections.Counter(r[k] for r in rows).items() if c > 1]

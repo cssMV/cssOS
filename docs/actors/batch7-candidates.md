@@ -1,4 +1,4 @@
-# 第七批演员候选名单(1568 位)
+# 第七批演员候选名单(1629 位)
 
 只是名单:未生成封面,未写资料卡,未入库。依据一栏凭已有知识撰写,没有逐条对照原书;写资料卡后仍要通读核对。
 
@@ -1284,6 +1284,77 @@
 | 岳胜 | Yue Sheng | 男 | 杨延昭麾下二十四将之首,花刀 |
 | 穆瓜 | Mu Gua | 男 | 穆柯寨家丁,诙谐忠心 |
 | 双阳公主 | Princess Shuangyang | 女 | 狄青故事中的鄯善国公主 |
+
+## 中华文明 · 清·石玉昆《三侠五义》(补收)(26)
+
+| 人物 | 英文名 | 性别 | 依据 |
+|---|---|---|---|
+| 丁兆兰 | Ding Zhaolan | 男 | 双侠之兄,沉稳持重,茉花村 |
+| 智化 | Zhi Hua | 男 | 黑妖狐,盗珠冠、入冲霄楼 |
+| 艾虎 | Ai Hu | 男 | 小侠,欧阳春义子、智化弟子 |
+| 沈仲元 | Shen Zhongyuan | 男 | 小诸葛,身在王府心存侠义 |
+| 王朝 | Wang Chao of Kaifeng | 男 | 开封府四校尉之首,原土龙岗好汉 |
+| 马汉 | Ma Han | 男 | 开封府四校尉之一 |
+| 张龙 | Zhang Long of Kaifeng | 男 | 开封府四校尉之一 |
+| 赵虎 | Zhao Hu | 男 | 开封府四校尉之一,莽撞爱酒 |
+| 包兴 | Bao Xing | 男 | 包公的忠仆书童 |
+| 颜查散 | Yan Chasan | 男 | 白玉堂义结金兰的书生,后任巡按 |
+| 雨墨 | Yumo | 男 | 颜查散的机灵书童 |
+| 柳金蝉 | Liu Jinchan | 女 | 与颜查散有婚约,被害后还魂 |
+| 陈琳(狸猫换太子) | Chen Lin the Loyal Eunuch | 男 | 救太子出宫的忠义老太监 |
+| 寇珠 | Kou Zhu | 女 | 舍命救太子的宫女 |
+| 李宸妃 | Consort Li | 女 | 狸猫换太子中蒙冤流落破窑的皇帝生母 |
+| 刘后刘娥(戏曲) | Empress Liu of the Leopard Cat Tale | 女 · 反派 | 狸猫换太子中的加害者,史实中的刘太后为能臣 |
+| 郭槐 | Guo Huai | 男 · 反派 | 狸猫换太子的主谋太监 |
+| 宋仁宗赵祯 | Emperor Renzong of Song | 男 | 仁厚之君,戏曲中认母 |
+| 庞太师庞吉 | Grand Preceptor Pang Ji | 男 · 反派 | 小说中与包公作对的权臣,原型庞籍并非奸臣 |
+| 庞昱 | Pang Yu | 男 · 反派 | 安乐侯,克扣赈粮,被铡 |
+| 花冲(花蝴蝶) | Hua Chong the Flower Butterfly | 男 · 反派 | 作恶多端的采花大盗,被众侠擒获 |
+| 襄阳王赵爵 | Zhao Jue, Prince of Xiangyang | 男 · 反派 | 谋反,建冲霄楼铜网阵 |
+| 邓车 | Deng Che | 男 · 反派 | 神手大圣,善连珠弹弓 |
+| 柳青 | Liu Qing the White-Faced Judge | 男 | 白面判官柳青,白玉堂之友,与蒋平斗智 |
+| 乌盆鬼刘世昌 | Liu Shichang, the Ghost in the Black Bowl | 男 | 被害烧入乌盆,向包公诉冤 |
+| 张别古 | Zhang Biegu | 男 | 替乌盆诉冤的倔老汉 |
+
+## 中华文明 · 岳飞故事与《说岳全传》(补收)(35)
+
+| 人物 | 英文名 | 性别 | 依据 |
+|---|---|---|---|
+| 岳母姚氏 | Lady Yao, Mother of Yue Fei | 女 | 教子“尽忠报国” |
+| 岳夫人李氏 | Lady Li, Wife of Yue Fei | 女 | 岳飞之妻李娃,流放岭南后还 |
+| 周侗 | Zhou Tong Archer | 男 | 岳飞的射箭师父 |
+| 宗泽 | Zong Ze | 男 | 东京留守,临终三呼渡河 |
+| 张宪 | Zhang Xian | 男 | 岳飞部将,同时遇害 |
+| 杨再兴 | Yang Zaixing | 男 | 小商桥陷阵殉国 |
+| 高宠 | Gao Chong | 男 | 《说岳》枪挑滑车 |
+| 何元庆 | He Yuanqing | 男 | 《说岳》使双锤的猛将,感义归岳 |
+| 余化龙 | Yu Hualong | 男 | 《说岳》善金镖,归岳飞 |
+| 汤怀 | Tang Huai | 男 | 《说岳》岳飞结义兄弟,护送使臣殉国 |
+| 张显 | Zhang Xian the Sworn Brother | 男 | 《说岳》岳飞结义兄弟,使钩连枪 |
+| 王贵 | Wang Gui | 男 | 岳飞同乡部将,结局各本不同 |
+| 吉青 | Ji Qing | 男 | 《说岳》好汉,使狼牙棒,好酒 |
+| 施全 | Shi Quan | 男 | 刺杀秦桧未遂的义士 |
+| 关铃 | Guan Ling | 男 | 《说岳》关胜之子,小将 |
+| 狄雷 | Di Lei | 男 | 《说岳》使双锤小将 |
+| 严成方 | Yan Chengfang | 男 | 《说岳》“八大锤”之一,使金锤 |
+| 岳雷 | Yue Lei | 男 | 《说岳》岳飞次子,扫北 |
+| 岳银瓶 | Yue Yinping | 女 | 传说中的岳飞之女,抱瓶投井 |
+| 牛通 | Niu Tong | 男 | 《说岳》牛皋之子 |
+| 隗顺 | Wei Shun | 男 | 冒死背出岳飞遗体安葬的狱卒 |
+| 疯僧 | The Mad Monk of Lingyin | 男 | 《说岳》灵隐寺扫秦的疯僧 |
+| 张俊 | Zhang Jun Traitor | 男 · 反派 | 附和秦桧陷害岳飞的将领 |
+| 万俟卨 | Moqi Xie | 男 · 反派 | 罗织“莫须有”罪名的审官 |
+| 宋高宗赵构 | Emperor Gaozong of Song | 男 | 偏安临安,主和 |
+| 宋钦宗赵桓 | Emperor Qinzong of Song | 男 | 靖康之变被掳 |
+| 张邦昌 | Zhang Bangchang | 男 · 反派 | 金人所立“大楚”伪帝 |
+| 刘豫 | Liu Yu Puppet | 男 · 反派 | 金人所立“大齐”伪帝 |
+| 李纲 | Li Gang | 男 | 靖康守卫东京的名相 |
+| 曹宁 | Cao Ning | 男 | 《说岳》金营勇将,归宋,身世悲剧 |
+| 粘罕(完颜宗翰) | Nianhan (Wanyan Zonghan) | 男 · 反派 | 灭北宋的金军统帅 |
+| 金太祖完颜阿骨打 | Wanyan Aguda, Emperor Taizu of Jin | 男 | 女真首领,建立金朝 |
+| 哈迷蚩 | Hamichi | 男 · 反派 | 《说岳》金军军师,被割去鼻子 |
+| 吴玠 | Wu Jie | 男 | 和尚原、仙人关大败金军 |
+| 刘锜 | Liu Qi Shunchang | 男 | 顺昌大捷 |
 
 ## 古希腊神话 · 荷马《伊利亚特》《奥德赛》及特洛伊传说(21)
 

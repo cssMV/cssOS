@@ -741,7 +741,7 @@
   "source": "民间戏曲",
   "kind": "文学",
   "basis_zh": "镇白素贞于雷峰塔的和尚",
-  "needs_jing_decision": true
+  "needs_jing_decision": false
  },
  {
   "actor_id": "act-ext-chenxiang",
@@ -2937,7 +2937,7 @@
   "source": "明·施耐庵《水浒传》(其他人物)",
   "kind": "文学",
   "basis_zh": "授宋江天书的女神",
-  "needs_jing_decision": true
+  "needs_jing_decision": false
  },
  {
   "actor_id": "act-ext-lv-bu",
@@ -4053,7 +4053,7 @@
   "source": "明·吴承恩《西游记》",
   "kind": "文学",
   "basis_zh": "炼丹炉中炼孙悟空",
-  "needs_jing_decision": true
+  "needs_jing_decision": false
  },
  {
   "actor_id": "act-ext-gao-cuilan",
@@ -4341,7 +4341,7 @@
   "source": "明·《封神演义》",
   "kind": "文学",
   "basis_zh": "阐教教主",
-  "needs_jing_decision": true
+  "needs_jing_decision": false
  },
  {
   "actor_id": "act-ext-tongtian-jiaozhu",
@@ -4353,7 +4353,7 @@
   "source": "明·《封神演义》",
   "kind": "文学",
   "basis_zh": "截教教主,设诛仙阵",
-  "needs_jing_decision": true
+  "needs_jing_decision": false
  },
  {
   "actor_id": "act-ext-pipa-jing",
@@ -7953,7 +7953,7 @@
   "source": "元明清",
   "kind": "历史",
   "basis_zh": "太平天国领袖",
-  "needs_jing_decision": true
+  "needs_jing_decision": false
  },
  {
   "actor_id": "act-ext-zeng-guofan",

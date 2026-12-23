@@ -3,7 +3,7 @@
 用法: python3 build-batch7.py [现有演员名册.json]   名册 = GET /api/actors 各页 actors 合并成的数组"""
 import collections, json, os, re, sys, unicodedata
 D = os.path.dirname(os.path.abspath(__file__))
-ASK = {"yuanshi-tianzun", "taishang-laojun", "tongtian-jiaozhu", "jiutian-xuannv", "fahai", "hong-xiuquan"}
+ASK = set()  # 太上老君/元始天尊/通天教主/九天玄女/法海/洪秀全: Jing 2026-12-23 已同意做
 rows, hd = [], None
 for f in ("china", "china2", "world"):
     for l in open(f"{D}/batch7-{f}.psv", encoding="utf-8"):
@@ -39,7 +39,7 @@ for r in rows:
 ask = sum(r["needs_jing_decision"] for r in rows)
 o = [f"# 第七批演员候选名单({len(rows)} 位)", "",
      "只是名单:未生成封面,未写资料卡,未入库。依据一栏凭已有知识撰写,没有逐条对照原书;写资料卡后仍要通读核对。", "",
-     f"标 ⚠ 的 {ask} 位涉及宗教人物或宗教史诗,要 Jing 先定做不做。标「反派」的只用于定价和选角。", ""]
+     f"标 ⚠ 的 {ask} 位是印度宗教史诗人物,要 Jing 先定做不做。标「反派」的只用于定价和选角。", ""]
 for (c, s), v in g.items():
     o += [f"## {c} · {s}({len(v)})", "", "| 人物 | 英文名 | 性别 | 依据 |", "|---|---|---|---|"]
     o += [f"| {'⚠ ' if r['needs_jing_decision'] else ''}{r['name_zh']} | {r['name_en']} | {'男' if r['gender']=='male' else '女'}{' · 反派' if r['villain'] else ''} | {r['basis_zh']} |" for r in v] + [""]

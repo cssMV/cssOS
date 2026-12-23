@@ -2,7 +2,7 @@
 
 只是名单:未生成封面,未写资料卡,未入库。依据一栏凭已有知识撰写,没有逐条对照原书;写资料卡后仍要通读核对。
 
-标 ⚠ 的 35 位涉及宗教人物或宗教史诗,要 Jing 先定做不做。标「反派」的只用于定价和选角。
+标 ⚠ 的 29 位是印度宗教史诗人物,要 Jing 先定做不做。标「反派」的只用于定价和选角。
 
 ## 中华文明 · 明·冯梦龙《警世通言》卷三十二《杜十娘怒沉百宝箱》(4)
 
@@ -119,7 +119,7 @@
 | 薛平贵 | Xue Pinggui | 男 | 王宝钏之夫,从军西凉 |
 | 董永 | Dong Yong | 男 | 卖身葬父,与七仙女相遇的孝子 |
 | 许仙 | Xu Xian | 男 | 白素贞之夫 |
-| ⚠ 法海 | Fahai | 男 · 反派 | 镇白素贞于雷峰塔的和尚 |
+| 法海 | Fahai | 男 · 反派 | 镇白素贞于雷峰塔的和尚 |
 | 沉香 | Chenxiang | 男 | 《宝莲灯》中劈山救母的少年 |
 | 三圣母 | The Third Holy Mother | 女 | 《宝莲灯》中被压华山下的华山女神 |
 | 冯素珍 | Feng Suzhen | 女 | 黄梅戏《女驸马》中冒名中状元救夫的女子 |
@@ -322,7 +322,7 @@
 | 史文恭 | Shi Wengong | 男 · 反派 | 曾头市教师,药箭射死晁盖 |
 | 方腊 | Fang La | 男 · 反派 | 江南起义首领 |
 | 栾廷玉 | Luan Tingyu | 男 | 祝家庄教师铁棒 |
-| ⚠ 九天玄女 | The Dark Lady of the Ninth Heaven | 女 | 授宋江天书的女神 |
+| 九天玄女 | The Dark Lady of the Ninth Heaven | 女 | 授宋江天书的女神 |
 
 ## 中华文明 · 三国史事与明·罗贯中《三国演义》(70)
 
@@ -425,7 +425,7 @@
 | 玉面公主 | Jade-Faced Princess | 女 · 反派 | 牛魔王之妾,玉面狐狸 |
 | 黄眉大王 | Yellow Brow King | 男 · 反派 | 假设小雷音寺 |
 | 东海龙王敖广 | Ao Guang, Dragon King of the East Sea | 男 | 被孙悟空借走金箍棒 |
-| ⚠ 太上老君 | Taishang Laojun | 男 | 炼丹炉中炼孙悟空 |
+| 太上老君 | Taishang Laojun | 男 | 炼丹炉中炼孙悟空 |
 | 高翠兰 | Gao Cuilan | 女 | 高老庄高太公之女 |
 | 镇元大仙 | Zhenyuan Zi | 男 | 五庄观主,人参果树主人 |
 | 哮天犬 | Howling Celestial Dog | 男 | 二郎神的神犬 |
@@ -454,8 +454,8 @@
 | 琼霄 | Qiongxiao | 女 | 三霄之一 |
 | 碧霄 | Bixiao | 女 | 三霄之一 |
 | 赵公明 | Zhao Gongming | 男 | 峨眉山道人,民间奉为财神 |
-| ⚠ 元始天尊 | Yuanshi Tianzun | 男 | 阐教教主 |
-| ⚠ 通天教主 | Tongtian Jiaozhu | 男 | 截教教主,设诛仙阵 |
+| 元始天尊 | Yuanshi Tianzun | 男 | 阐教教主 |
+| 通天教主 | Tongtian Jiaozhu | 男 | 截教教主,设诛仙阵 |
 | 玉石琵琶精 | Jade Pipa Spirit | 女 · 反派 | 轩辕坟三妖之一,被姜子牙所炼 |
 | 九头雉鸡精胡喜媚 | Hu Ximei, the Pheasant Spirit | 女 · 反派 | 轩辕坟三妖之一 |
 | 姜皇后 | Queen Jiang | 女 | 纣王正宫,被妲己陷害 |
@@ -820,7 +820,7 @@
 | 袁枚 | Yuan Mei | 男 | 《随园诗话》《子不语》 |
 | 孔尚任 | Kong Shangren | 男 | 《桃花扇》作者 |
 | 龚自珍 | Gong Zizhen | 男 | 《己亥杂诗》 |
-| ⚠ 洪秀全 | Hong Xiuquan | 男 | 太平天国领袖 |
+| 洪秀全 | Hong Xiuquan | 男 | 太平天国领袖 |
 | 曾国藩 | Zeng Guofan | 男 | 湘军统帅 |
 | 慈禧太后 | Empress Dowager Cixi | 女 | 晚清实际掌权者 |
 | 光绪皇帝 | Guangxu Emperor | 男 | 戊戌变法 |

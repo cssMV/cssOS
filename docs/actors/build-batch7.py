@@ -3,7 +3,7 @@
 用法: python3 build-batch7.py [现有演员名册.json]   名册 = GET /api/actors 各页 actors 合并成的数组"""
 import collections, json, os, re, sys, unicodedata
 D = os.path.dirname(os.path.abspath(__file__))
-ASK = set()  # 太上老君/元始天尊/通天教主/九天玄女/法海/洪秀全: Jing 2026-12-23 已同意做
+ASK = set()  # 需要 Jing 先定的 key。印度史诗 29 位: Jing 2026-12-23 已同意做; 太上老君/元始天尊/通天教主/九天玄女/法海/洪秀全: Jing 2026-12-23 已同意做
 # 出处作品: 对照表 > 依据栏里的书名(出处栏没写死单一作品时) > 出处栏第一个书名。史实人物不填。
 WORK = {}
 for l in open(f"{D}/actor-source-works.psv", encoding="utf-8"):
@@ -47,7 +47,8 @@ for f in ("china", "china2", "folk", "china3", "world"):
             gender="male" if p[3][0] == "m" else "female", villain=p[3].endswith("v"),
             civilization=hd[0], source=hd[1], kind=hd[2], basis_zh=p[4],
             source_work=work_of("act-ext-" + p[0], hd[1], hd[2], p[4]),
-            needs_jing_decision=p[0] in ASK or hd[0] == "印度教神话"))
+            needs_jing_decision=p[0] in ASK,
+            solemn_only=hd[0] == "印度教神话"))   # 今人仍在信奉: 入库时标庄重, 禁演反派
 for k in ("actor_id", "name_zh", "name_en"):
     d = [x for x, c in collections.Counter(r[k] for r in rows).items() if c > 1]
     print("批内重复", k, d)
@@ -65,7 +66,7 @@ for r in rows:
 ask = sum(r["needs_jing_decision"] for r in rows)
 o = [f"# 第七批演员候选名单({len(rows)} 位)", "",
      "只是名单:未生成封面,未写资料卡,未入库。依据一栏凭已有知识撰写,没有逐条对照原书;写资料卡后仍要通读核对。", "",
-     f"标 ⚠ 的 {ask} 位是印度宗教史诗人物,要 Jing 先定做不做。标「反派」的只用于定价和选角。", ""]
+     (f"标 ⚠ 的 {ask} 位要 Jing 先定做不做。" if ask else "") + "印度史诗 29 位 Jing 已同意做, 入库时标 solemn_only(庄重, 不能选作反派)。标「反派」的只用于定价和选角。", ""]
 for (c, s), v in g.items():
     o += [f"## {c} · {s}({len(v)})", "", "| 人物 | 英文名 | 性别 | 依据 |", "|---|---|---|---|"]
     o += [f"| {'⚠ ' if r['needs_jing_decision'] else ''}{r['name_zh']} | {r['name_en']} | {'男' if r['gender']=='male' else '女'}{' · 反派' if r['villain'] else ''} | {r['basis_zh']} |" for r in v] + [""]

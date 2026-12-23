@@ -18,11 +18,13 @@ const jobs = fs.readFileSync(arg("looks"), "utf8").split("\n").filter(Boolean).m
   const i = l.indexOf("|"), id = "act-ext-" + l.slice(0, i), c = cands.get(id);
   if (!c) throw new Error("名单里没有 " + id);
   if (c.needs_jing_decision) throw new Error("待 Jing 决定, 不能生成 " + id);
+  // 中国人物沿用原句; 外国人物不能穿成中式
+  const dress = c.civilization.startsWith("中华") ? "Chinese clothing" : "clothing true to the character's own culture and period";
   return { id, name: c.name_zh, prompt:
     `Cinematic photorealistic character portrait, waist-up, facing the camera with a direct gaze: ${l.slice(i + 1)}. ` +
     "Exactly one person. Original face and costume design based only on the period and the character, " +
     "not resembling any real person, actor, film, television, painting or illustration. Historically plausible " +
-    "Chinese clothing, natural skin texture, soft directional light, shallow depth of field, muted rich colours. " +
+    `${dress}, natural skin texture, soft directional light, shallow depth of field, muted rich colours. ` +
     "Fully clothed, dignified. Full-bleed scene, no text, no writing, no watermark, no border." };
 });
 const rows = fs.existsSync(LOG) ? fs.readFileSync(LOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];

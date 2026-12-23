@@ -1,4 +1,4 @@
-# 第七批演员候选名单(1497 位)
+# 第七批演员候选名单(1568 位)
 
 只是名单:未生成封面,未写资料卡,未入库。依据一栏凭已有知识撰写,没有逐条对照原书;写资料卡后仍要通读核对。
 
@@ -1203,6 +1203,87 @@
 | 辛环 | Xin Huan | 男 | 黄花山将,肉翅能飞,从闻仲 |
 | 卞吉 | Bian Ji | 男 | 临潼关少年将,白骨幡 |
 | 秦完(秦天君) | Lord Qin Wan | 男 · 反派 | 十天君之首,主天绝阵 |
+
+## 中华文明 · 隋唐故事与《隋唐演义》《说唐》(补收)(45)
+
+| 人物 | 英文名 | 性别 | 依据 |
+|---|---|---|---|
+| 唐高祖李渊 | Li Yuan, Emperor Gaozu of Tang | 男 | 晋阳起兵,建立唐朝 |
+| 卫国公李靖 | Li Jing, Duke of Wei | 男 | 唐初名将,灭东突厥 |
+| 李建成 | Li Jiancheng | 男 | 唐高祖太子,玄武门之变被杀 |
+| 李元吉 | Li Yuanji | 男 | 齐王,与太子同死玄武门 |
+| 长孙皇后 | Empress Zhangsun | 女 | 唐太宗之贤后 |
+| 房玄龄 | Fang Xuanling | 男 | 贞观名相,善谋 |
+| 杜如晦 | Du Ruhui | 男 | 贞观名相,善断 |
+| 隋文帝杨坚 | Emperor Wen of Sui | 男 | 结束南北分裂,统一天下 |
+| 独孤皇后 | Empress Dugu | 女 | 隋文帝皇后独孤伽罗,参预朝政 |
+| 萧皇后 | Empress Xiao of Sui | 女 | 隋炀帝皇后,历经离乱 |
+| 宇文化及 | Yuwen Huaji | 男 · 反派 | 江都弑隋炀帝 |
+| 靠山王杨林 | Yang Lin, Prince of Kaoshan | 男 | 说唐中的隋室老王,使囚龙棒 |
+| 罗艺 | Luo Yi | 男 | 北平王,罗成之父 |
+| 秦母宁氏 | Lady Ning, Mother of Qin Qiong | 女 | 秦琼之母,贤德持家 |
+| 王伯当 | Wang Bodang | 男 | 瓦岗神箭手,与李密同死 |
+| 李密 | Li Mi | 男 | 瓦岗军首领,牛角挂书 |
+| 翟让 | Zhai Rang | 男 | 瓦岗寨首创者,让位被害 |
+| 窦建德 | Dou Jiande | 男 | 夏王,仁义得众,虎牢关兵败 |
+| 王世充 | Wang Shichong | 男 · 反派 | 郑帝,据洛阳 |
+| 窦线娘 | Dou Xianniang | 女 | 《隋唐演义》中窦建德之女,与罗成相恋 |
+| 花又兰 | Hua Youlan | 女 | 《隋唐演义》中花木兰之妹,代姐送书 |
+| 裴元庆 | Pei Yuanqing | 男 | 说唐第三条好汉,使银锤 |
+| 伍云召 | Wu Yunzhao | 男 | 说唐南阳侯,为父起兵反隋 |
+| 雄阔海 | Xiong Kuohai | 男 | 说唐好汉,力托千斤闸 |
+| 伍天锡 | Wu Tianxi | 男 | 说唐好汉,使混金镋 |
+| 尚师徒 | Shang Shitu | 男 | 说唐临潼关守将,宝马呼雷豹 |
+| 新文礼 | Xin Wenli | 男 · 反派 | 说唐红泥关守将,使铁方槊 |
+| 魏文通 | Wei Wentong | 男 | 说唐潼关守将,貌似关公 |
+| 尤俊达 | You Junda | 男 | 程咬金伙伴,劫皇杠 |
+| 罗士信 | Luo Shixin | 男 | 隋末少年猛将 |
+| 王君可 | Wang Junke | 男 | 瓦岗好汉,红脸长髯使大刀 |
+| 史大奈 | Shi Danai | 男 | 突厥裔武将,归唐 |
+| 秦怀玉 | Qin Huaiyu | 男 | 秦琼之子,驸马 |
+| 罗通 | Luo Tong | 男 | 罗成之子,扫北少年元帅,盘肠大战 |
+| 尉迟宝林 | Yuchi Baolin | 男 | 尉迟恭之子 |
+| 屠炉公主 | Princess Tulu | 女 | 《罗通扫北》中北番公主 |
+| 盖苏文 | Gai Suwen (Yeon Gaesomun) | 男 | 高句丽权臣名将,小说中使飞刀 |
+| 张士贵(小说) | Zhang Shigui of the Romance | 男 · 反派 | 演义中冒功陷害薛仁贵的奸臣,史实并非如此 |
+| 柳迎春 | Liu Yingchun | 女 | 薛仁贵之妻,寒窑苦守 |
+| 薛金莲 | Xue Jinlian | 女 | 薛仁贵之女,随军征西 |
+| 窦仙童 | Dou Xiantong | 女 | 薛丁山之妻,棋盘山女将 |
+| 陈金定 | Chen Jinding | 女 | 薛丁山之妻,力大无穷 |
+| 苏宝同 | Su Baotong | 男 · 反派 | 《薛丁山征西》中西凉元帅,飞刀 |
+| 杨藩 | Yang Fan of White Tiger Pass | 男 · 反派 | 樊梨花的丑陋旧婚约者,白虎关守将 |
+| 薛刚 | Xue Gang | 男 | 《薛刚反唐》,闯祸又起兵的薛家子 |
+
+## 中华文明 · 杨家将故事(补收)(26)
+
+| 人物 | 英文名 | 性别 | 依据 |
+|---|---|---|---|
+| 杨大郎杨延平 | Yang Yanping, the First Son | 男 | 金沙滩扮宋帝替死 |
+| 杨二郎杨延定 | Yang Yanding, the Second Son | 男 | 金沙滩扮八王阵亡(各本名字不一) |
+| 杨三郎杨延安 | Yang Yan'an, the Third Son | 男 | 金沙滩马踏殉国(各本名字不一) |
+| 杨七郎杨延嗣 | Yang Yansi, the Seventh Son | 男 | 突围求援,被潘仁美乱箭射死 |
+| 杨八郎杨延顺 | Yang Yanshun, the Eighth Son | 男 | 杨家义子,流落辽邦 |
+| 杨八妹 | Yang Bamei | 女 | 杨家女将,游春、闯幽州 |
+| 杨九妹 | Yang Jiumei | 女 | 杨家女将 |
+| 柴郡主 | Princess Chai | 女 | 柴世宗后裔,杨延昭之妻 |
+| 杜金娥 | Du Jin'e | 女 | 杨七郎之妻,寡妇征西 |
+| 张金定 | Zhang Jinding | 女 | 杨大郎之妻(各本名字不一) |
+| 杨文广 | Yang Wenguang | 男 | 杨门后代,历史上为宋代将领 |
+| 杨金花 | Yang Jinhua | 女 | 杨宗保、穆桂英之女,校场夺印 |
+| 呼延赞 | Huyan Zan | 男 | 宋初猛将,铁鞭 |
+| 呼延丕显 | Huyan Pixian | 男 | 少年智擒潘仁美 |
+| 八贤王赵德芳 | The Eighth Virtuous Prince Zhao Defang | 男 | 戏曲中手持金锏护忠良 |
+| 宋太宗赵光义 | Emperor Taizong of Song | 男 | 高梁河兵败,杨家将故事中的宋帝 |
+| 宋真宗赵恒 | Emperor Zhenzong of Song | 男 | 澶渊之盟 |
+| 王强(王钦若) | Wang Qiang the Spy Minister | 男 · 反派 | 杨家将中潜伏宋廷的辽国奸细,影射王钦若 |
+| 谢金吾 | Xie Jinwu | 男 · 反派 | 拆天波楼的权臣党羽 |
+| 韩德让 | Han Derang | 男 | 辽国汉人重臣,辅佐萧太后 |
+| 耶律休哥 | Yelv Xiuge | 男 | 辽国名将,高梁河大胜 |
+| 韩昌(韩延寿) | Han Chang | 男 · 反派 | 杨家将中的辽军元帅,杨延昭劲敌 |
+| 萧天佐 | Xiao Tianzuo | 男 · 反派 | 杨家将中摆天门阵的辽将 |
+| 岳胜 | Yue Sheng | 男 | 杨延昭麾下二十四将之首,花刀 |
+| 穆瓜 | Mu Gua | 男 | 穆柯寨家丁,诙谐忠心 |
+| 双阳公主 | Princess Shuangyang | 女 | 狄青故事中的鄯善国公主 |
 
 ## 古希腊神话 · 荷马《伊利亚特》《奥德赛》及特洛伊传说(21)
 

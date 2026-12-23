@@ -1,4 +1,4 @@
-# 第七批演员候选名单(1362 位)
+# 第七批演员候选名单(1497 位)
 
 只是名单:未生成封面,未写资料卡,未入库。依据一栏凭已有知识撰写,没有逐条对照原书;写资料卡后仍要通读核对。
 
@@ -1058,6 +1058,151 @@
 | 钟小妹 | Zhong Kui's Sister | 女 | 民间与戏曲“钟馗嫁妹” |
 | 望夫石女 | The Wife of Wangfu Rock | 女 | 《幽明录》等,望夫化石的贞妇 |
 | 狼外婆 | Grandmother Wolf | 女 · 反派 | 民间童话,扮外婆骗孩子的狼(各地亦作虎) |
+
+## 中华神话 · 明·吴承恩《西游记》(次要人物补收)(66)
+
+| 人物 | 英文名 | 性别 | 依据 |
+|---|---|---|---|
+| 九头虫(九头驸马) | The Nine-Headed Bird Demon | 男 · 反派 | 碧波潭驸马,盗佛宝舍利,被哮天犬咬去一头 |
+| 万圣公主 | Princess Wansheng | 女 · 反派 | 万圣龙王之女,盗九叶灵芝草 |
+| 万圣龙王 | Dragon King Wansheng | 男 · 反派 | 乱石山碧波潭老龙 |
+| 奔波儿灞 | Benbo'erba | 男 · 反派 | 碧波潭小妖,鲇鱼怪 |
+| 灞波儿奔 | Babo'erben | 男 · 反派 | 碧波潭小妖,黑鱼精 |
+| 百眼魔君(多目怪) | The Hundred-Eyed Demon Lord | 男 · 反派 | 黄花观道士,蜈蚣精,胁下千眼放金光 |
+| 灵感大王 | The King of Miraculous Response | 男 · 反派 | 通天河金鱼精,岁索童男女 |
+| 黄狮精 | The Tawny Lion Spirit | 男 · 反派 | 豹头山虎口洞,盗三般兵器设钉钯会 |
+| 九灵元圣 | The Nine-Spirit Primal Sage | 男 | 太乙天尊坐骑九头狮 |
+| 南山大王 | The Great King of South Mountain | 男 · 反派 | 隐雾山艾叶花皮豹子精 |
+| 寅将军 | General Yin the Tiger | 男 · 反派 | 双叉岭虎精,唐僧出长安后首难 |
+| 熊山君 | Lord Bear Mountain | 男 · 反派 | 双叉岭熊罴精,寅将军之客 |
+| 特处士 | The Ox Recluse | 男 · 反派 | 双叉岭野牛精,寅将军之客 |
+| 虎先锋 | The Tiger Vanguard | 男 · 反派 | 黄风岭先锋,金蝉脱壳摄走唐僧 |
+| 凌虚子 | Master Lingxu | 男 · 反派 | 黑熊精之友,苍狼精所扮道士 |
+| 白衣秀士 | The White-Robed Scholar | 男 · 反派 | 黑熊精之友,白花蛇精 |
+| 鼍洁(鼍龙) | Tuojie the Alligator Dragon | 男 · 反派 | 黑水河妖,泾河龙王第九子 |
+| 虎力大仙 | The Tiger-Strength Immortal | 男 · 反派 | 车迟国三国师之首,善求雨 |
+| 鹿力大仙 | The Deer-Strength Immortal | 男 · 反派 | 车迟国二国师 |
+| 羊力大仙 | The Goat-Strength Immortal | 男 · 反派 | 车迟国三国师,油锅洗澡 |
+| 车迟国国王 | The King of Chechi | 男 | 崇道抑僧,被三妖蒙蔽 |
+| 如意真仙 | The Ruyi Immortal | 男 · 反派 | 牛魔王之弟,霸占落胎泉 |
+| 十八公(劲节) | Elder Eighteen the Pine | 男 | 荆棘岭松树精,与唐僧谈诗 |
+| 孤直公 | The Lone Upright Elder | 男 | 荆棘岭柏树精 |
+| 凌空子 | Master Lingkong | 男 | 荆棘岭桧树精 |
+| 拂云叟 | The Cloud-Brushing Elder | 男 | 荆棘岭竹精 |
+| 杏仙 | The Apricot Immortal | 女 | 荆棘岭杏树精,倾慕唐僧 |
+| 辟寒大王 | King Cold-Averter | 男 · 反派 | 青龙山玄英洞犀牛精之首 |
+| 辟暑大王 | King Heat-Averter | 男 · 反派 | 青龙山玄英洞犀牛精 |
+| 辟尘大王 | King Dust-Averter | 男 · 反派 | 青龙山玄英洞犀牛精 |
+| 比丘国丈(白鹿精) | The Royal Father-in-Law of Biqiu | 男 · 反派 | 寿星坐骑白鹿所化,欲取小儿心肝 |
+| 比丘国美后(白面狐狸) | The White-Faced Fox Queen | 女 · 反派 | 白鹿精所献的狐妃 |
+| 乌鸡国国王 | The King of Wuji | 男 | 被推入井中三年,魂求唐僧 |
+| 乌鸡国太子 | The Crown Prince of Wuji | 男 | 识破假父王 |
+| 朱紫国国王 | The King of Zhuzi | 男 | 思念金圣宫成疾,悟空悬丝诊脉 |
+| 金圣宫娘娘 | Lady Jinsheng | 女 | 朱紫国王后,被赛太岁掳去,身着五彩霞衣 |
+| 宝象国国王 | The King of Baoxiang | 男 | 百花羞之父 |
+| 高太公 | Gao Taigong | 男 | 高老庄主,高翠兰之父 |
+| 陈光蕊 | Chen Guangrui | 男 | 唐僧之父,赴任途中被害,后还魂 |
+| 殷温娇(满堂娇) | Yin Wenjiao | 女 | 唐僧之母,忍辱存子 |
+| 刘洪 | Liu Hong the Ferryman | 男 · 反派 | 杀陈光蕊冒官的水贼 |
+| 袁守诚 | Yuan Shoucheng | 男 | 长安神算,泾河龙王与之赌雨 |
+| 泾河龙王 | The Dragon King of the Jing River | 男 | 赌气改雨数,犯天条被魏徵梦斩 |
+| 刘伯钦 | Liu Boqin | 男 | 双叉岭“镇山太保”猎户 |
+| 寇洪(寇员外) | Squire Kou | 男 | 铜台府斋僧万人的善士 |
+| 天竺国公主 | The True Princess of Tianzhu | 女 | 被玉兔精摄走,在布金寺装疯自保 |
+| 摩昂太子 | Prince Mo'ang | 男 | 西海龙王太子,擒鼍龙 |
+| 敖钦 | Ao Qin, Dragon King of the South Sea | 男 | 四海龙王之一,赠凤翅紫金冠 |
+| 敖闰 | Ao Run, Dragon King of the West Sea | 男 | 四海龙王之一,白龙马之父 |
+| 敖顺 | Ao Shun, Dragon King of the North Sea | 男 | 四海龙王之一,赠藕丝步云履 |
+| 精细鬼 | Sly Devil | 男 · 反派 | 平顶山小妖,被悟空骗走宝贝 |
+| 伶俐虫 | Wily Worm | 男 · 反派 | 平顶山小妖,被悟空骗走宝贝 |
+| 小钻风 | Little Wind-Cutter | 男 · 反派 | 狮驼岭巡山小妖 |
+| 有来有去 | Come-and-Go | 男 · 反派 | 赛太岁帐前送战书的小妖 |
+| 刁钻古怪 | Tricky and Quirky | 男 · 反派 | 黄狮精手下买办小妖 |
+| 通臂猿猴 | The Long-Armed Gibbon | 男 | 花果山老猿,指点悟空求仙 |
+| 混世魔王 | The Demon King of Confusion | 男 · 反派 | 水脏洞妖王,悟空学成后首战 |
+| 巨灵神 | The Mighty Miracle God | 男 | 托塔天王先锋,持宣花斧 |
+| 赤脚大仙 | The Barefoot Immortal | 男 | 赴蟠桃会被悟空所骗 |
+| 千里眼 | Thousand-Mile Eye | 男 | 天庭神将,能观千里 |
+| 顺风耳 | Wind-Following Ear | 男 | 天庭神将,能听八方 |
+| 昴日星官 | The Star Lord Mao, the Rooster | 男 | 双冠子大公鸡,降蝎子精 |
+| 压龙洞九尾狐狸 | The Old Fox of Yalong Cave | 女 · 反派 | 金角、银角的干娘 |
+| 狐阿七 | Hu Aqi | 男 · 反派 | 金角银角的舅父,狐精 |
+| 清风(五庄观) | Clear Breeze of Wuzhuang Temple | 男 | 镇元大仙弟子,一千三百余岁而貌少年 |
+| 明月(五庄观) | Bright Moon of Wuzhuang Temple | 男 | 镇元大仙弟子,一千二百岁而貌少年 |
+
+## 中华神话 · 明·《封神演义》(次要人物补收)(69)
+
+| 人物 | 英文名 | 性别 | 依据 |
+|---|---|---|---|
+| 魔礼青 | Mo Liqing | 男 | 魔家四将之长,青云剑 |
+| 魔礼红 | Mo Lihong | 男 | 魔家四将之一,混元伞 |
+| 魔礼海 | Mo Lihai | 男 | 魔家四将之一,持枪、背琵琶 |
+| 魔礼寿 | Mo Lishou | 男 | 魔家四将之一,花狐貂 |
+| 孔宣 | Kong Xuan | 男 | 金鸡岭守将,五色神光,本相孔雀 |
+| 黄天化 | Huang Tianhua | 男 | 黄飞虎长子,清虚道德真君弟子,双锤、攒心钉 |
+| 黄天祥 | Huang Tianxiang | 男 | 黄飞虎幼子,青龙关殉国 |
+| 龙吉公主 | Princess Longji | 女 | 昊天上帝之女,助周灭火,嫁洪锦 |
+| 洪锦 | Hong Jin | 男 | 商将归周,娶龙吉公主 |
+| 费仲 | Fei Zhong | 男 · 反派 | 纣王宠臣,谗害忠良 |
+| 尤浑 | You Hun | 男 · 反派 | 纣王宠臣,与费仲狼狈为奸 |
+| 苏护 | Su Hu | 男 | 冀州侯,题诗反商,妲己之父 |
+| 苏全忠 | Su Quanzhong | 男 | 苏护之子,少年勇将 |
+| 崇侯虎 | Chong Houhu | 男 · 反派 | 北伯侯,督造鹿台,助纣为虐 |
+| 崇黑虎 | Chong Heihu | 男 | 崇侯虎之弟,葫芦放铁嘴神鹰 |
+| 姜桓楚 | Jiang Huanchu | 男 | 东伯侯,姜皇后之父,入朝被害 |
+| 姜文焕 | Jiang Wenhuan | 男 | 姜桓楚之子,起兵攻游魂关 |
+| 鄂崇禹 | E Chongyu | 男 | 南伯侯,直谏被杀 |
+| 商容 | Shang Rong | 男 | 商朝老丞相,撞柱死谏 |
+| 梅伯 | Mei Bo | 男 | 上大夫,受炮烙之刑 |
+| 杜元铣 | Du Yuanxian | 男 | 司天台官,奏妖气被斩 |
+| 箕子 | Jizi | 男 | 商朝宗室贤臣,佯狂为奴 |
+| 微子启 | Weizi Qi | 男 | 纣王庶兄,抱祭器离朝 |
+| 飞廉(商臣) | Feilian of Shang | 男 · 反派 | 纣王佞臣,献玺投周后被封神所斩 |
+| 恶来 | Elai | 男 · 反派 | 纣王佞臣,以力闻名 |
+| 贾氏 | Lady Jia | 女 | 黄飞虎之妻,坠摘星楼守节 |
+| 黄贵妃 | Consort Huang | 女 | 黄飞虎之妹,怒斥纣王被掷下楼 |
+| 马氏 | Lady Ma, Jiang Ziya's Wife | 女 | 姜子牙之妻,嫌贫离去 |
+| 宋异人 | Song Yiren | 男 | 姜子牙义兄,慷慨相助 |
+| 武吉 | Wu Ji | 男 | 渭水樵夫,姜子牙弟子 |
+| 南宫适 | Nangong Kuo | 男 | 西岐大将 |
+| 散宜生 | San Yisheng | 男 | 西岐上大夫,献宝赎文王 |
+| 伯夷 | Boyi | 男 | 叩马谏武王,不食周粟 |
+| 叔齐 | Shuqi | 男 | 与兄伯夷饿死首阳山 |
+| 柏鉴 | Bai Jian | 男 | 轩辕黄帝旧将,守封神台的清福神 |
+| 方弼 | Fang Bi | 男 | 镇殿将军,背太子出逃 |
+| 方相 | Fang Xiang | 男 | 镇殿将军,方弼之弟 |
+| 袁洪 | Yuan Hong | 男 · 反派 | 梅山七怪之首,白猿精,通八九玄功 |
+| 邬文化 | Wu Wenhua | 男 | 身高数丈的巨人,以排扒木劫营 |
+| 高明 | Gao Ming the Far-Seer | 男 · 反派 | 棋盘山桃精,目见千里 |
+| 高觉 | Gao Jue the Far-Hearer | 男 · 反派 | 棋盘山柳鬼,耳听千里 |
+| 张奎 | Zhang Kui | 男 | 渑池守将,善地行术,独角乌烟兽 |
+| 高兰英 | Gao Lanying | 女 | 张奎之妻,太阳神针 |
+| 余化 | Yu Hua the Seven-Headed General | 男 · 反派 | 汜水关“七首将军”,化血神刀 |
+| 张桂芳 | Zhang Guifang | 男 | 青龙关守将,呼名落马之术 |
+| 王魔 | Wang Mo | 男 · 反派 | 九龙岛四圣之首,开天珠 |
+| 罗宣 | Luo Xuan | 男 · 反派 | 火龙岛焰中仙,火烧西岐 |
+| 吕岳 | Lü Yue | 男 · 反派 | 九龙岛散瘟之仙 |
+| 邓九公 | Deng Jiugong | 男 | 三山关总兵,邓婵玉之父,归周 |
+| 玉鼎真人 | Master Yuding | 男 | 玉泉山金霞洞,杨戬之师 |
+| 广成子 | Guangchengzi | 男 | 九仙山桃源洞,殷郊之师,番天印 |
+| 赤精子 | Chijingzi | 男 | 太华山云霄洞,殷洪之师,阴阳镜 |
+| 云中子 | Yunzhongzi | 男 | 终南山炼气士,献木剑除妖 |
+| 惧留孙 | Juliusun | 男 | 夹龙山飞云洞,土行孙之师,捆仙绳 |
+| 陆压 | Lu Ya | 男 | 西昆仑闲人,斩仙飞刀 |
+| 度厄真人 | Master Du'e | 男 | 九鼎铁叉山,李靖之师,定风珠 |
+| 多宝道人 | Taoist Duobao | 男 | 通天教主首徒,主诛仙阵 |
+| 金灵圣母 | Holy Mother Jinling | 女 | 闻仲之师,通天教主弟子 |
+| 火灵圣母 | Holy Mother Huoling | 女 | 多宝道人门人,金霞冠 |
+| 龟灵圣母 | Holy Mother Guiling | 女 | 通天教主弟子,本相大龟 |
+| 无当圣母 | Holy Mother Wudang | 女 | 通天教主弟子,万仙阵中脱身 |
+| 菡芝仙 | The Lotus-Fungus Immortal | 女 | 助三霄布黄河阵,风袋 |
+| 彩云仙子 | The Coloured Cloud Fairy | 女 | 助三霄布黄河阵,戮目珠 |
+| 余元 | Yu Yuan | 男 · 反派 | 蓬莱岛一气仙,余化之师 |
+| 丘引 | Qiu Yin | 男 · 反派 | 青龙关守将,本相蚯蚓 |
+| 龙须虎 | Dragon-Whiskered Tiger | 男 | 姜子牙弟子,独足,发手有石 |
+| 辛环 | Xin Huan | 男 | 黄花山将,肉翅能飞,从闻仲 |
+| 卞吉 | Bian Ji | 男 | 临潼关少年将,白骨幡 |
+| 秦完(秦天君) | Lord Qin Wan | 男 · 反派 | 十天君之首,主天绝阵 |
 
 ## 古希腊神话 · 荷马《伊利亚特》《奥德赛》及特洛伊传说(21)
 

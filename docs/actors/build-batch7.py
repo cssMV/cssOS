@@ -5,7 +5,7 @@ import collections, json, os, re, sys, unicodedata
 D = os.path.dirname(os.path.abspath(__file__))
 ASK = set()  # 太上老君/元始天尊/通天教主/九天玄女/法海/洪秀全: Jing 2026-12-23 已同意做
 rows, hd = [], None
-for f in ("china", "china2", "folk", "world"):
+for f in ("china", "china2", "folk", "china3", "world"):
     for l in open(f"{D}/batch7-{f}.psv", encoding="utf-8"):
         l = l.rstrip("\n")
         if not l or l[0] == "#":

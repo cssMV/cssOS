@@ -54263,6 +54263,7 @@ app.get("/api/actors", async (req, res) => {
              model_3d_url, is_premium, cast_price_cents, license_model, curation_tier,
              popularity_score, cast_count, owner_user_id::text AS owner_user_id, creator_royalty,
              visibility, role_range, archetypes, sub_roles, solemn_only,   -- W2460 庄重演员: 前端据此把反派按钮变灰
+             source_work,                                     -- W2493 卡片显示「文明-《作品》」
              f2f_idle_url, f2f_talk_url                       -- W1830 面对面两态循环片(可为 NULL → 回落静态封面)
         FROM digital_actors
         WHERE ${where.join(" AND ")}

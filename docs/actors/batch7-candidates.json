@@ -708,18 +708,6 @@
   "needs_jing_decision": false
  },
  {
-  "actor_id": "act-ext-he-xiangu",
-  "name_zh": "何仙姑",
-  "name_en": "He Xiangu",
-  "gender": "female",
-  "villain": false,
-  "civilization": "中华文明",
-  "source": "民间戏曲",
-  "kind": "文学",
-  "basis_zh": "八仙中唯一公认的女仙",
-  "needs_jing_decision": false
- },
- {
   "actor_id": "act-ext-dong-yong",
   "name_zh": "董永",
   "name_en": "Dong Yong",
@@ -801,6 +789,18 @@
   "source": "民间戏曲",
   "kind": "文学",
   "basis_zh": "弹词《再生缘》中女扮男装官至宰相",
+  "needs_jing_decision": false
+ },
+ {
+  "actor_id": "act-ext-he-xiangu",
+  "name_zh": "何仙姑",
+  "name_en": "He Xiangu",
+  "gender": "female",
+  "villain": false,
+  "civilization": "中华神话",
+  "source": "八仙传说",
+  "kind": "神话",
+  "basis_zh": "八仙中唯一公认的女仙",
   "needs_jing_decision": false
  },
  {

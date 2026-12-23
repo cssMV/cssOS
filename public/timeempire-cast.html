@@ -1,69 +1,213 @@
 <!doctype html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>时间帝国 · 开场人物介绍</title>
+<title>Empire of Time · Cast</title>
+<!-- CSSOS_WAVE_2513 — Jing: 「请让它改读演员市场、顺便把文案走翻译链。」
+     改前: 三个人物写死在一个 const CAST 数组里, 角色说明是硬编码中文。
+     两件事都违宪 ——
+       ① 语言宪法: 英文是唯一源语言, 平台文案一律走键;
+       ② 不要重复造轮子: 人物已经在 digital_actors 里, 页面不该自己再存一份。
+     改后:
+       · 阵容来自 GET /api/actors?civ=Original —— 那正好是本片 21 位(别改成拉全库再筛)。
+       · 静态文案走 data-i18n + i18n/{constants,dict,index}.js, 与 timeempire-intro.html 同一条链。
+       · 角色简介存在库里(英文), tr() 够不着 → 运行时走 POST /api/i18n/translate-batch
+         (共享缓存; locale=en 时服务端直接原样返回, 零成本)。
+       · 3D 立像也从记录里读(model_3d_url + showcase.usdz_free/flagship), 不再写死。 -->
 <style>
   :root { --bg:#0a0e12; --card:#121820; --mint:#46e3b1; --ink:#e8f0ef; --dim:#8aa0a0; --line:#1f2a30; }
   * { box-sizing:border-box; }
   body { margin:0; background:radial-gradient(120% 80% at 50% -10%, #122 0%, var(--bg) 60%); color:var(--ink);
-         font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif; min-height:100vh; padding:40px 20px 80px; }
+         font-family:-apple-system,"Helvetica Neue",sans-serif; min-height:100vh; padding:40px 20px 80px; }
   header { text-align:center; margin-bottom:8px; }
   h1 { font-size:30px; letter-spacing:2px; margin:0 0 4px; }
   .sub { color:var(--dim); font-size:14px; letter-spacing:1px; }
   .hint { max-width:680px; margin:18px auto 34px; text-align:center; color:var(--dim); font-size:13px; line-height:1.7;
           background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; }
-  .grid { display:grid; gap:20px; max-width:780px; margin:0 auto; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px 22px 18px;
-          display:flex; flex-direction:column; gap:6px; }
-  .name { font-size:22px; font-weight:700; }
-  .role { color:var(--dim); font-size:14px; line-height:1.6; margin-bottom:12px; }
-  .btns { display:flex; gap:12px; flex-wrap:wrap; }
-  a.view { flex:1 1 200px; text-decoration:none; text-align:center; padding:13px 16px; border-radius:12px;
-           font-size:14px; font-weight:600; border:1px solid var(--line); transition:transform .12s; }
+  .grid { display:grid; gap:20px; max-width:880px; margin:0 auto;
+          grid-template-columns:repeat(auto-fill,minmax(400px,1fr)); }
+  @media (max-width:520px){ .grid{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:hidden;
+          display:flex; flex-direction:column; }
+  .shot { aspect-ratio:1/1; width:100%; object-fit:cover; object-position:50% 22%; background:#0d1116; display:block; }
+  .body { padding:18px 20px 18px; display:flex; flex-direction:column; gap:6px; }
+  .name { font-size:21px; font-weight:700; }
+  .age { color:var(--mint); font-size:12px; letter-spacing:1px; }
+  .role { color:var(--dim); font-size:14px; line-height:1.6; margin:6px 0 2px; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  a.view { flex:1 1 150px; text-decoration:none; text-align:center; padding:12px 14px; border-radius:12px;
+           font-size:13px; font-weight:600; border:1px solid var(--line); transition:transform .12s; }
   a.view:active { transform:scale(.97); }
   a.free { background:#13241d; color:var(--mint); border-color:#1c4a3a; }
   a.flag { background:#1b1622; color:#d9b3ff; border-color:#3a2a4a; }
   a.view small { display:block; font-weight:400; opacity:.7; font-size:11px; margin-top:3px; }
+  .loading { text-align:center; color:var(--dim); font-size:14px; padding:40px 0; }
   footer { text-align:center; color:var(--dim); font-size:12px; margin-top:40px; line-height:1.8; }
+  footer a { color:var(--mint); }
 </style>
 </head>
 <body>
   <header>
-    <h1>时间的帝国</h1>
-    <div class="sub">开场 · 人物介绍 · CAST</div>
+    <h1 data-i18n="te.cast.title">EMPIRE OF TIME</h1>
+    <div class="sub" data-i18n="te.cast.kicker">THE CAST</div>
   </header>
   <div class="hint">
-    Mac / iPhone 上点按钮 → 用「快速查看 / AR Quick Look」360° 转着看 3D 立像。<br>
-    <b style="color:var(--mint)">免费有色</b> = 自家 TripoSR($0)　·　<b style="color:#d9b3ff">旗舰带纹理</b> = TRELLIS(精细)。对比一下哪个够用。
+    <span data-i18n="te.cast.hint">Every face here is a digital actor on the platform, free to cast. Where a character has a 3D likeness, open it on a Mac or iPhone to turn it 360° in AR Quick Look.</span>
   </div>
-  <div class="grid" id="cast"></div>
+  <div class="grid" id="cast"><div class="loading" data-i18n="te.cast.loading">Loading the cast…</div></div>
   <footer>
-    CSS Studio · 时间帝国 互动电影<br>
-    每个人物两版 3D 立像 — 你来判颜色。
+    <span data-i18n="te.cast.footer">CSS Studio · Empire of Time · an interactive film</span><br>
+    <a href="https://cssstudio.app/timeempire-intro.html?cssADS=cast" data-i18n="te.cast.backToFilm">Watch the film grow →</a>
   </footer>
+
+<script src="i18n/constants.js"></script>
+<script src="i18n/dict.js"></script>
+<script src="i18n/index.js"></script>
 <script>
-  const CAST = [
-    { name:"Ethan Vance", role:"男主 · 时间观测者，半人半火星，坚信痛苦与自由不可分割。",
-      free:"https://cdn.cssstudio.app/artifacts/timeempire-color-linmo/1a5f013318d5f733633d4cae.usdz",
-      flag:"https://cdn.cssstudio.app/artifacts/timeempire-trellis-linmo/1a5f013318d5f733633d4cae.usdz" },
-    { name:"Clara Sinclair", role:"女主 · Ethan 深爱之人，立誓不惜一切守护时间线。",
-      free:"https://cdn.cssstudio.app/artifacts/timeempire-color-suwan/8a081dedd15ede5a51bf2821.usdz",
-      flag:"https://cdn.cssstudio.app/artifacts/timeempire-trellis-suwan/8a081dedd15ede5a51bf2821.usdz" },
-    { name:"xÈth", role:"火星信使 · 不朽，温柔而危险，以终结一切痛苦之名许诺无痛世界。",
-      free:"https://cdn.cssstudio.app/artifacts/timeempire-color-marsenvoy/5bd9b6fe864d0ba8d089adbf.usdz",
-      flag:"https://cdn.cssstudio.app/artifacts/timeempire-trellis-marsenvoy/5bd9b6fe864d0ba8d089adbf.usdz" },
-  ];
-  document.getElementById('cast').innerHTML = CAST.map(c => `
-    <div class="card">
-      <div class="name">${c.name}</div>
-      <div class="role">${c.role}</div>
-      <div class="btns">
-        <a class="view free" rel="ar" href="${c.free}">免费有色版 <small>TripoSR · $0</small></a>
-        <a class="view flag" rel="ar" href="${c.flag}">旗舰带纹理版 <small>TRELLIS · 几分钱</small></a>
-      </div>
-    </div>`).join('');
+  var I18N = window.CSSOS_I18N || null;
+
+  function pickLocale() {
+    var q = new URL(location.href).searchParams.get("lang");
+    if (q) return String(q).toLowerCase().split("-")[0];
+    try { var s = localStorage.getItem("cssos.locale"); if (s) return String(s).toLowerCase().split("-")[0]; } catch (e) {}
+    return (navigator.language || "en").toLowerCase().split("-")[0];
+  }
+  // Same defensive shape as timeempire-intro.html: real translation when present,
+  // else the English fallback already in the markup — never a bare key, never blank.
+  function t(key, fallback) {
+    if (!I18N || !I18N.t) return fallback != null ? fallback : key;
+    var v = I18N.t(key);
+    return (v && v !== key) ? v : (fallback != null ? fallback : key);
+  }
+  function applyStatic() {
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      var k = el.getAttribute("data-i18n"); if (!k) return;
+      var v = t(k, null); if (v && v !== k) el.textContent = v;
+    });
+    var ttl = t("te.cast.title", null);
+    if (ttl) document.title = ttl + " · " + t("te.cast.kicker", "THE CAST");
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* Personas live in the database, so tr() can never reach them (language constitution §4).
+     Route them through the shared lazy-translation chain at runtime instead.
+     locale "en" is a server-side no-op, so this costs nothing on the default language. */
+  /* Fire-and-forget: the cast is already on screen in English before this is called,
+     and each persona is swapped in place when its translation lands.
+     NEVER await this before rendering — the first visitor in a new language pays the
+     full LLM batch (measured ~15s for 21 strings, 62ms once cached), and blocking the
+     render on it means they stare at "Loading the cast…" for all of it. */
+  function swapIn(tx) {
+    var n = 0;
+    document.querySelectorAll(".card .role[data-src]").forEach(function (el) {
+      var v = tx[el.getAttribute("data-src")];
+      if (v) { el.textContent = v; n++; }
+    });
+    return n;
+  }
+  /* Send the whole cast in SMALL SERIAL CHUNKS, not one big batch.
+     Measured on the live endpoint: 2 strings came back instantly, 21 strings
+     succeeded once (20s) and then failed outright on the next locale. A failed
+     batch still answers {ok:true, translations:{}, untranslated:21} — the chain
+     reports failure in a field, not in the status code, so "ok" proves nothing;
+     always look at `untranslated`. Small chunks keep each LLM call inside its
+     limits, land progressively, and a chunk that fails only loses its own rows.
+     Serial on purpose — the platform's rule is that batch work never fans out. */
+  var TX_CHUNK = 6, TX_RETRY = 1;
+  async function translateChunk(strings, locale, tries) {
+    try {
+      var r = await fetch("/api/i18n/translate-batch", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ target_locale: locale, strings: strings })
+      });
+      var j = await r.json();
+      var tx = (j && j.translations) || {};
+      if (Object.keys(tx).length) swapIn(tx);
+      var missing = strings.filter(function (s) { return !tx[s]; });
+      if (missing.length && tries < TX_RETRY) return translateChunk(missing, locale, tries + 1);
+      if (missing.length) console.warn("[te-cast] chain returned nothing for", missing.length, "lines — staying on source English");
+    } catch (e) {
+      console.warn("[te-cast] translate chunk failed, staying on source English:", e);
+    }
+  }
+  async function translatePersonasInto(list, locale) {
+    if (!locale || locale === "en") return;
+    var strings = [];
+    list.forEach(function (a) { if (a.persona) strings.push(a.persona); });
+    for (var i = 0; i < strings.length; i += TX_CHUNK) {
+      await translateChunk(strings.slice(i, i + TX_CHUNK), locale, 0);
+    }
+  }
+
+  function cardHtml(a) {
+    var role = a.persona || "";
+    var sc = a.showcase || {};
+    var btns = "";
+    if (sc.usdz_free || sc.usdz_flagship || a.model_3d_url) {
+      if (sc.usdz_free) {
+        btns += '<a class="view free" rel="ar" href="' + esc(sc.usdz_free) + '">' + esc(t("te.cast.ar.free", "Free colour version"))
+             +  '<small>' + esc(t("te.cast.ar.freeNote", "TripoSR · $0")) + '</small></a>';
+      }
+      var flag = sc.usdz_flagship || a.model_3d_url;
+      if (flag) {
+        btns += '<a class="view flag" rel="ar" href="' + esc(flag) + '">' + esc(t("te.cast.ar.flagship", "Flagship textured version"))
+             +  '<small>' + esc(t("te.cast.ar.flagshipNote", "TRELLIS · a few cents")) + '</small></a>';
+      }
+    }
+    return '<div class="card" data-actor="' + esc(a.actor_id) + '">'
+      + (a.cover_image ? '<img class="shot" loading="lazy" src="' + esc(a.cover_image) + '" alt="' + esc(a.name_en) + '">' : "")
+      + '<div class="body"><div class="name">' + esc(a.name_en) + '</div>'
+      + (a.age_range ? '<div class="age">' + esc(a.age_range) + '</div>' : "")
+      + '<div class="role" data-src="' + esc(a.persona || "") + '">' + esc(role) + '</div>'
+      + (btns ? '<div class="btns">' + btns + '</div>' : "")
+      + '</div></div>';
+  }
+
+  async function boot() {
+    applyStatic();
+    var locale = pickLocale();
+    var host = document.getElementById("cast");
+    try {
+      // civ=Original is exactly this film's cast (21). Server-side filter —
+      // do NOT switch this to "fetch everything and filter in the browser".
+      var r = await fetch("/api/actors?civ=Original&limit=100");
+      var j = await r.json();
+      var list = (j && j.data && j.data.actors) || [];
+      if (!list.length) { host.innerHTML = '<div class="loading">' + esc(t("te.cast.empty", "No cast yet.")) + '</div>'; return; }
+
+      // The list endpoint does not return showcase; fetch it only for the few who have a 3D likeness.
+
+      // Paint first, translate after — see translatePersonasInto().
+      host.innerHTML = list.map(cardHtml).join("");
+      translatePersonasInto(list, locale);
+      // The list endpoint omits showcase, so the free/flagship pair needs one detail
+      // call each — only for the few with a 3D likeness, and only after painting.
+      list.filter(function (a) { return a.model_3d_url; }).forEach(function (a) {
+        fetch("/api/actors/" + encodeURIComponent(a.actor_id))
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            var sc = d && d.data && d.data.actor && d.data.actor.showcase;
+            if (!sc || !sc.usdz_free) return;
+            var row = document.querySelector('[data-actor="' + a.actor_id + '"] .btns');
+            if (!row || row.querySelector(".free")) return;
+            var el = document.createElement("a");
+            el.className = "view free"; el.rel = "ar"; el.href = sc.usdz_free;
+            el.innerHTML = esc(t("te.cast.ar.free", "Free colour version"))
+              + '<small>' + esc(t("te.cast.ar.freeNote", "TripoSR · $0")) + '</small>';
+            row.insertBefore(el, row.firstChild);
+          }).catch(function () {});
+      });
+    } catch (e) {
+      console.warn("[te-cast] load failed:", e);
+      host.innerHTML = '<div class="loading">' + esc(t("te.cast.failed", "Could not load the cast.")) + '</div>';
+    }
+  }
+  boot();
 </script>
 </body>
 </html>

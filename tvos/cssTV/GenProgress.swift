@@ -109,17 +109,23 @@ func cssGenActBreakdown(_ cards: [CSSBackend.CastWorkCard]) -> [String] {
  *
  * 为什么要把【数字说死】: 今晚实测, 「多幕歌剧」这种不带数字的说法会让规划器给出
  * 21 场 —— 直接被生成权闸拒绝(need 21 / have 9), 一部都建不出来, 当然也就无从播放。
- * 所以这里给每种戏路一个【保守的默认结构】, 叶子数都压在 6 以内:
- * 既付得起、出得快, 也就真的能"生成就播放"。
- * 这只是【默认】—— 导演台里用户自己写明"5 幕 4 场"时, 用户的话优先
+ * 所以这里给每种戏路一个【写死的默认结构】, 而不是让规划器自由发挥。
+ * 这只是【默认】—— 导演台里用户自己写明别的幕场数时, 用户的话优先
  * (导演自动流铁律: 不选不填→系统推荐; 用户干预→系统让位)。
+ *
+ * W2525(Jing 2026-12-15): 歌剧默认从 3 幕 2 场改为【5 幕 4 场】——
+ * 《花の色は》定下的就是这个形制, 默认跟着它走。
+ * ⚠ 代价写在这里, 别让下一个人再量一遍: 歌剧叶子数 6 → 20, 生成权闸要 20 份,
+ * 而免费档只有 9 —— 也就是说【歌剧胶囊默认已超出免费档的生成权】。
+ * 其余五种戏路仍压在 6 以内, 不受影响。要让免费档也能开歌剧, 只有两条路:
+ * 调生成权额度, 或把默认改回更小的幕场数。**不要靠"顺手"改回来 —— 先问 Jing。**
  *
  * 这几句是发给后端 LLM 的【指令】, 不是界面文案 —— 所以不走 tr()/data-i18n,
  * 平台的源语言本来就是英文。 */
 func cssGenFormatPhrase(_ workType: String) -> String {
     switch workType {
     case "triptych":  return " — make it a triptych with exactly 3 parts"
-    case "opera":     return " — make it an opera with exactly 3 acts and exactly 2 scenes in each act"
+    case "opera":     return " — make it an opera with exactly 5 acts and exactly 4 scenes in each act"
     case "shortplay": return " — make it a short drama with exactly 6 episodes"
     case "series":    return " — make it an episodic series with exactly 1 season of exactly 3 episodes"
     case "film":      return " — make it a feature film with exactly 3 chapters and exactly 2 scenes in each chapter"

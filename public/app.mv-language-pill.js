@@ -1203,16 +1203,30 @@
           var _sp = document.createElement("span");
           _sp.className = "cssos-vspec";
           /* CSSOS_WAVE_2189 20260925 — Jing:「版本号和时长之间用中间圆点隔开」。
-           * 圆点比空格更挡得住误读("♪65:04"), 而且与平台别处的 " · " 分隔一致。
-           * 前后用不间断空格包住 —— 普通空格会在换行/收窄时被折断。 */
-          _sp.textContent = "\u00b7\u00a0" + _dur;
+           * 圆点比空格更挡得住误读("♪65:04")。
+           * 前后用不间断空格包住 —— 普通空格会在换行/收窄时被折断。
+           *
+           * CSSOS_WAVE_2473 20261209 — Jing 把这个点改成【实心圆点 •】(\u2022):
+           * 「圆点就是一个间隔符号, 不然 ♪N 的数字会和时长/其他内容混在一起。」
+           * 中间圆点 \u00b7 太细, 这个尺寸下隔不开两个数字。
+           * 【全部胶囊轨统一】—— 画面轨/语言声线提示同时改, 别只改一处。 */
+          _sp.textContent = "\u2022\u00a0" + _dur;
           b.appendChild(_sp);
         }
-        if (_to.label && _to.label !== "\u266a" + tk) b.dataset.takeLabel = _to.label;
-        b.title = (tk === 1
-          ? tt("Take 1 (original)", "第一版(原版)")
-          : tt("Take " + tk, "第 " + tk + " 版"))
-          + (b.dataset.takeLabel ? " \u00b7 " + b.dataset.takeLabel : "");
+        /* CSSOS_WAVE_2473 20261209 — Jing:「Suno V6 新版 #1, 这样的标签多余又是错误的,
+         * 正确应该这样标注: ♪2 • 5:26, 这样简洁, 只有符号和数字,
+         * 也避免了中文硬编码问题。」
+         *
+         * 【多余】: 胶囊脸上已经是 ♪N · m:ss, 提示再说一遍「第 2 版」没有新信息。
+         * 【错误】: 库里那串是 work_media_versions.label, 和胶囊上的号【各数各的】 ——
+         *   一颗 ♪2 的格子会挂上「Suno V6 新版 #1」, 两个号当场打架。
+         * 【硬编码】: 那串存在数据库里, W2470 语言宪法第四节说得很清楚 ——
+         *   tr() 永远够不着它, 非中英文用户只能看到中文。
+         *
+         * 三个毛病同一个根: 拿【存的文案】当显示名。改成【算出来的】♪N · m:ss 之后,
+         * 三个一起消失, 而且对任何语言的用户都一样可读。
+         * 库里的 label 列没有动, 仍原样存着, 只是不再拿来显示。 */
+        b.title = "\u266a" + tk + (_dur ? " \u00b7 " + _dur : "");
         b.addEventListener("click", function (e) {
           e.stopPropagation();
           switchToLanguage(cur, tk);

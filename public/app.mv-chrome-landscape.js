@@ -132,10 +132,84 @@
      * #cssfx-confetti(彩纸)也没转 —— Jing 点的是「中央爆/飘字层」, 彩纸不在其中。 */
     { id: "cssfx-center-burst",      fill: true },
     { id: "cssfx-spark",             fill: true },
-    /* padY 62 = 底栏(10 贴边 + 42 高) + 10 间隙 —— 弹幕块要浮在那条 bar 【上方】,
-     * 不是压在它身上(竖屏下两者本来也是分开的: danmu bottom:120 / bar bottom:8)。 */
-    { id: "cssos-watch-danmu",       ax: "left",   ay: "bottom", maxH: 200, padY: 62 }
+    /* CSSOS_WAVE_2488 20261213 — 左下【标题摘要】小脚。Jing(图1):「其他都横屏显示了,
+     * 左下角的内容还是竖屏显示。」那块是 #cssos-watch-caption(app.watch-cinema-caption.js,
+     * W1115): 标题 / `single · ♪1 5:07` / 一句说明 —— 正是他截图里躺着没转的三行。
+     *
+     * 它从来不在这张名单上, 所以整条链(摆位 + 幕布)都没管过它。
+     *
+     * 搬的还是【同一组关系】, 不另定数:
+     *   竖屏 CSS 是 position:absolute; left:14px; right:14px; bottom:58px
+     *   → 画布里 fit:"width" + fitInset:14(左右各 14)、padY:58(离画布底 58)。
+     * 58 这个数在竖屏的意思是「浮在底栏上方一行」, 搬进画布后意思一个字没变。
+     *
+     * 它的定位全部来自样式表规则、没有一行内联, 所以 clearOne 退回去时是干净的
+     * —— 不会重演 W2387 那种「剥了别人的内联」。 */
+    { id: "cssos-watch-caption",     ax: "center", ay: "bottom", fit: "width", fitInset: 14, padY: 58 },
+    /* W2488 — 62 → 120。**这是上面那条带出来的, 不是顺手。**
+     * 竖屏下两者本来是错开的(caption 58..111 / danmu 120 起), 我把 caption 按 58 搬进画布,
+     * 而 danmu 停在 62 → 弹幕正好压在小脚那三行上, 是我造成的重叠。
+     * 改回竖屏真值 120, 两者重新回到竖屏时的上下关系。
+     * (原 W2370 注释留档: 「padY 62 = 底栏(10 贴边 + 42 高) + 10 间隙」—— 那是按底栏推出来的
+     *  派生值, 当时名单里还没有 caption。真源一直是竖屏那个 bottom:120。) */
+    { id: "cssos-watch-danmu",       ax: "left",   ay: "bottom", maxH: 200, padY: 120 },
+    /* CSSOS_WAVE_2487 20261213 — 水印舞台。Jing:「如水印ID…明明媒体都横屏显示了,
+     * 他还在坚持竖屏显示。」实测 #watch-share-info-chip 身上从来没有 data-mv-chrome-rot,
+     * 它一直按竖屏躺在画面上。
+     *
+     * 水印不能直接进这张名单: 它是 Sora 式【随机浮水印】, 每隔一阵自己改 left/top 百分比
+     * (reposition() in app.watch-ui.js)。placeOne 会按 ax/ay 把它钉死在某个角上,
+     * 等于把那个特性删掉。
+     *
+     * 所以给它套一层 fill 舞台 —— 这正是 #cssfx-center-burst / #cssfx-spark 的办法:
+     * 层本身变成横幅画布(100vh 宽 × 100vw 高), **里面按百分比定位的东西自动按横幅重排,
+     * 一行坐标数学都不用改**。水印的 left:x% / top:y% 从此对的是横幅, 不是竖视口。
+     *
+     * 为什么这次敢用包裹层(头部注释说过右轨不能用): 右轨的 buildRail() 每轮都把轨拽回
+     * #watch-panel, 而水印由 ensureWatchShareInfoChipModule() 创建, 开头就是
+     * `if (chip) return chip;` —— 只建一次, 不会被谁拽走。 */
+    { id: "cssos-watermark-stage",   fill: true },
+
+    /* CSSOS_WAVE_2489 20261213 — 屏幕最底那条法人行(© 2026 CSS Studio LLC · Washington, DC ·
+     * admin@cssstudio.app)。Jing:「底部的©️版权信息…还是竖屏显示。」
+     *
+     * 它**不在 #watch-panel 里** —— 是 body 的直属子节点(W2114 的硬要求: 任何带 transform
+     * 的祖先都会把 position:fixed 变成相对那个祖先定位)。名单里头一个这样的外来户。
+     *
+     * 所以它必须留在 fixed: 换成 absolute 的话, 包含块变成初始包含块,
+     * `top:50%` 算的是【整张文档】的一半 —— 落地页能滚好几屏, 这一行会被甩到视口外面去。
+     * fixed 的 50%/50% 才是视口中心, 与其它件(都在满视口的 #watch-panel 里)算出来的一样。
+     * → 新增 posn 字段, 只此一例。
+     *
+     * 关系照搬竖屏: left:0/right:0(满宽, fitInset 0) + bottom:2 → padY 2。 */
+    { id: "cssos-site-legal",        ax: "center", ay: "bottom", fit: "width", fitInset: 0, padY: 2, posn: "fixed" },
+
+    /* CSSOS_WAVE_2490 20261213 — 「🔇 Tap for sound」两件。Jing:「甚至"Tap for sound"
+     * 也还是竖屏显示。」平台有两个长得像、来历不同的:
+     *   #watch-sound-hint            W280 的小提示(静音自播时浮 4 秒)  bottom:64
+     *   #cssos-tap-to-play-overlay   W1890 的那条可点的提示条          bottom:18
+     * 两个都是 left:50% + translateX(-50%), 搬进画布后 ax:"center" 就是同一个意思。
+     *
+     * **keepInline 是为这两个专门加的, 不是顺手。** 它们的定位【只有内联、没有样式表规则】,
+     * 而且只在创建那一刻写一次(showWatchSoundHintModule 里 `if (!hint)` 之后才 cssText)。
+     * 原来的 clearOne 是 removeProperty —— 转一次再转回来, 这两个的 position/left/bottom
+     * 就被永久删掉了, 退回静态流, 再也回不到原位。
+     * (#cssos-watch-bottomflow 没出这个事, 只是因为 app.watch-bottom-stack.js 每 500ms
+     *  会把它的内联重写一遍 —— 那是运气, 不是设计。)
+     * 所以给这两个开 keepInline: placeOne 第一次动手前先把原内联拍个快照, clearOne 照原样放回去。 */
+    { id: "watch-sound-hint",          ax: "center", ay: "bottom", padY: 64, keepInline: true },
+    { id: "cssos-tap-to-play-overlay", ax: "center", ay: "bottom", padY: 18, keepInline: true },
+
+    /* CSSOS_WAVE_2492 20261213 — 「Resumed at m:ss」续播提示(app.resume-progress.js)。
+     * body 直属子节点 + position:fixed(同 cssos-site-legal) → posn:"fixed"。
+     * 竖屏是 left:50% + bottom:32 → ax:"center", padY:32。
+     * keepInline: 它自己在做 translateY 的淡入动画, 我们会盖掉 transform,
+     * 收工后必须把它原来的内联原样还回去(它只活 3.3 秒, 但别留破绽)。 */
+    { id: "cssos-resume-toast",        ax: "center", ay: "bottom", padY: 32, keepInline: true, posn: "fixed" }
   ];
+  /* W2492 — 供「出生即摆正」用的 id 集合(见文件末尾那个 childList 观察器)。 */
+  var ITEM_IDS = Object.create(null);
+  ITEMS.forEach(function (sp) { ITEM_IDS[sp.id] = sp; });
 
   var ROT_PROPS = ["position", "left", "top", "right", "bottom",
                    "transform", "transform-origin", "width", "height", "max-height"];
@@ -257,6 +331,14 @@
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-bottomflow,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssmv-mv-title,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-danmu,' +
+      /* W2488 — 小脚一并进幕布: 它和别人一样, 没判定方向之前不许先按竖屏露一眼。 */
+      '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-caption,' +
+      /* W2490 — 这两件进幕布只是为了齐整, 实际几乎不会被它挡到:
+       * 它们是播放被拦之后才出现的, 那时 .cssos-chrome-ready 早就挂上了。 */
+      '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #watch-sound-hint,' +
+      '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-tap-to-play-overlay,' +
+      /* W2489 — 法人行【刻意不进幕布】: 它在 #watch-panel 外面, 落地页(没有 MV 在播)
+       * 也一直显示。拿面板状态去藏它 = 平时就看不见那行法人信息。 */
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-watch-backbtn,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #cssos-mv-flagship-badge,' +
       '#watch-panel:not([data-media-rotated]):not(.cssos-chrome-ready) #watch-exit-cinema,' +
@@ -268,6 +350,13 @@
        * 而 100vw 是【设备视口】的宽, 它们真正落进去的却是那块 100vh 宽的横幅画布
        * —— 916 宽的容器里被按 430 掐成 346(实测)。这是 W1927「比错对象」的第三次。
        * 没转时变量就是 100vw, 竖屏逐字等价。 */
+      /* W2487 水印舞台的常态: 与 .watch-screen 同大小、不吃点击、与水印同层。
+       * 没转屏时 clearOne 会把内联剥光, 剩下这条规则 → 舞台仍是满幅,
+       * 水印的百分比照旧对着整幅画面算, **与改动前逐字等价**。
+       * z-index 跟水印自己原本的 8 一致 —— 与那圈光芒(::after, z-index:2)的
+       * 上下关系一个字没变(W1983)。 */
+      '#watch-panel #cssos-watermark-stage{' +
+        'position:absolute;inset:0;pointer-events:none;z-index:8;}' +
       ':root{--cssos-stage-w:100vw;}' +
       '#watch-panel[data-media-rotated="1"]{--cssos-stage-w:100vh;}' +
       '#watch-panel[data-media-rotated="1"] #cssos-watch-social-rail{gap:0 !important;}' +
@@ -297,11 +386,34 @@
      * 它身上的内联是别人的财产, 直接返回。
      * **通则: 清理内联样式前先问「这是不是我写的」—— 共享 DOM 上, 删比写危险。** */
     if (!el || el.getAttribute("data-mv-chrome-rot") !== "1") return;
-    ROT_PROPS.forEach(function (k) { try { el.style.removeProperty(k); } catch (_e) {} });
+    /* W2490 — 有快照就【照原样放回去】, 没有才删。
+     * 删是对的只有一种情况: 这些属性本来就来自样式表, 删掉内联它们自己会回来。
+     * 定位只写在内联、且只写一次的元素(「Tap for sound」两件)删了就永远回不来。 */
+    var snap = el.__cssosRotSnap;
+    ROT_PROPS.forEach(function (k) {
+      try {
+        if (snap && Object.prototype.hasOwnProperty.call(snap, k) && snap[k]) {
+          el.style.setProperty(k, snap[k].v, snap[k].p || "");
+        } else {
+          el.style.removeProperty(k);
+        }
+      } catch (_e) {}
+    });
+    if (snap) { try { delete el.__cssosRotSnap; } catch (_e2) { el.__cssosRotSnap = null; } }
     try { el.removeAttribute("data-mv-chrome-rot"); } catch (_e) {}
   }
 
   function placeOne(el, spec, Lw, Lh) {
+    /* W2490 — 动手之前拍一次快照(只拍第一次, 之后那些值都是我写的了)。
+     * 只给 keepInline 的元素拍: 其余元素的定位来自样式表, 删内联就够, 存快照反而会把
+     * 某一刻的瞬时值钉死(bottomflow 的 dock-clear 就是会变的)。 */
+    if (spec.keepInline && !el.__cssosRotSnap) {
+      var snap0 = {};
+      ROT_PROPS.forEach(function (k) {
+        try { snap0[k] = { v: el.style.getPropertyValue(k), p: el.style.getPropertyPriority(k) }; } catch (_e) {}
+      });
+      el.__cssosRotSnap = snap0;
+    }
     /* 先把尺寸定了再量 —— dx/dy 要用元素【转后画布里】的真实宽高算, 量错一步全错。 */
     if (spec.fill) {
       /* 铺满整块横幅画布 —— 与画面层逐字同几何(face-crop 第 161-162 行), 于是特效层
@@ -316,7 +428,7 @@
     if (spec.fit === "height") el.style.setProperty("max-height", (Lh - 2 * INSET) + "px", "important");
     if (spec.maxH)             el.style.setProperty("max-height", spec.maxH + "px", "important");
 
-    el.style.setProperty("position", "absolute", "important");
+    el.style.setProperty("position", spec.posn || "absolute", "important");
     el.style.setProperty("left", "50%", "important");
     el.style.setProperty("top", "50%", "important");
     /* right/bottom 必须显式放开 —— App 端有 `html.cssos-app #watch-panel ... {inset:0}`,
@@ -348,10 +460,31 @@
     try { el.setAttribute("data-mv-chrome-rot", "1"); } catch (_e) {}
   }
 
+  /* CSSOS_WAVE_2487 20261213 — 把浮水印收进它自己的舞台。
+   * 幂等: 已经在舞台里就什么都不做。水印还没被创建(标题是占位假标题时整个 display:none)
+   * 也不做 —— 下一轮 sync 再来。 */
+  function adoptWatermark() {
+    try {
+      var chip = document.getElementById("watch-share-info-chip");
+      if (!chip) return;
+      var stage = document.getElementById("cssos-watermark-stage");
+      if (stage && chip.parentNode === stage) return;
+      if (!stage) {
+        var screen = document.querySelector("#watch-panel .watch-screen");
+        if (!screen) return;
+        stage = document.createElement("div");
+        stage.id = "cssos-watermark-stage";
+        screen.appendChild(stage);
+      }
+      if (chip.parentNode !== stage) stage.appendChild(chip);
+    } catch (_e) {}
+  }
+
   function sync() {
     var p = panel();
     if (!p) return;
     injectStyle();
+    adoptWatermark();
     var flag = rotFlag();
     /* 还没判定 → 不摆位、也不露面。等 face-crop 拿到真实尺寸写下 "1"/"0" 再说。 */
     if (flag === null && !CURTAIN_ENABLED) {
@@ -391,6 +524,60 @@
   }
 
   globalThis.cssosSyncMvChromeLandscape = sync;
+
+  /* ───────────────────────────────────────────────────────────────────────
+   * CSSOS_WAVE_2487 20261213 — 进/出影院态那一刻, 立刻重判方向, 别等轮询。
+   *
+   * Jing:「搜索框总是在横屏和竖屏之间跳跃, 或者先显示为竖屏, 直到媒体被检测为横屏
+   * 之后, 才急急忙忙转为横屏显示。」
+   *
+   * 实测(375×812 竖视口, 从进影院态开始计时):
+   *     t =  390ms  chrome 露面(这一首的幕布早在窗口态就揭过, armCurtain 因
+   *                 curtainReleased 直接 return —— 而换态根本不复位这个旗标)
+   *     t = 1778ms  data-media-rotated 才翻成 "1"(等的是 face-crop 那个 2 秒轮询)
+   *     ──────────  1,388ms, 功能键整整一秒多按竖屏压在画面上, 然后当场翻过去
+   *
+   * 三个动作, 顺序不能换:
+   *   1. armCurtain(true) —— force, 因为 curtainReleased 已经是 true 了,
+   *      不 force 就等于没拉幕(这正是上面 390ms 那一行的由来);
+   *   2. 让 face-crop 当场重判 —— 数据一件不缺(视频在播、容器矩形换态当帧就定),
+   *      1.4 秒纯粹是在等轮询的下一拍;
+   *   3. sync() —— 摆好位置再揭幕。顺序反了就等于没装幕布。
+   *
+   * 节流照搬 W2385 的做法(rAF 合并 + 只盯 #watch-panel 自己): sync 里有强制同步布局,
+   * 监听整篇文档 + 不合并 = 布局抖动 = 卡死启动页, 那个坑踩过一次。
+   * 另外按【状态字符串】去重 —— #watch-panel 的 class 还挂着 is-live-border /
+   * is-waiting 等高频状态, 不去重就是每秒好几次强制布局。 */
+  try {
+    var __stRaf = 0, __stKey = "";
+    var __stageKey = function () {
+      var p0 = panel();
+      if (!p0) return "";
+      return (p0.classList.contains("maximized") ? "M" : "-") +
+             (p0.classList.contains("is-cssmv-fullscreen") ? "F" : "-") +
+             (document.body.classList.contains("cssos-cinema-mode") ? "C" : "-");
+    };
+    __stKey = __stageKey();
+    var __onStage = function () {
+      if (__stRaf) return;
+      __stRaf = requestAnimationFrame(function () {
+        __stRaf = 0;
+        var k = __stageKey();
+        if (!k || k === __stKey) return;
+        __stKey = k;
+        armCurtain(true);
+        try {
+          if (typeof globalThis.cssosMarkMediaOrientation === "function") {
+            globalThis.cssosMarkMediaOrientation();
+          }
+        } catch (_e) {}
+        sync();
+      });
+    };
+    var __wp0 = panel();
+    if (__wp0) new MutationObserver(__onStage).observe(__wp0, { attributes: true, attributeFilter: ["class"] });
+    if (document.body) new MutationObserver(__onStage).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  } catch (_e) {}
 
   /* 重放。这几个元素的位置被别的模块反复重写(bottomflow 每轮渲染写内联;
    * 右轨 buildRail 每轮重建子节点; 标题 anchor-* 会改 top/left), 所以不能只设一次。
@@ -452,6 +639,62 @@
       attributes: true, subtree: true,
       attributeFilter: ["class", "data-media-rotated"]
     });
+  } catch (_e) {}
+
+  /* ── W2492 出生即摆正 ─────────────────────────────────────────────────────
+   *
+   * Jing:「一旦系统在后台识别到媒体是横屏, 那么所有内容/按钮/搜索框等都必须和媒体一样,
+   *        提前转好正确的显示状态, 等到显示的时候就自然而然地使用横屏显示,
+   *        而不是先显示竖屏状态, 然后急急忙忙转为横屏显示, 让用户尴尬。」
+   *
+   * 幕布(W2377)只管【换作品那一刻已经在 DOM 里】的那些。可提示类的东西是【后来才生出来的】:
+   * 「Tap for sound」「Resumed at 3:12」都是事发当场 createElement 出来的 ——
+   * 它们出生时方向早就判定完了, 幕布已经揭过, 于是只能等 500ms 节拍的下一拍才被转过去。
+   * **那半秒就是 Jing 说的尴尬。**
+   *
+   * 修法不是把节拍调快(那是全局代价), 是【在它出生的同一帧就摆正】:
+   * MutationObserver 的回调是微任务, 跑在这一帧渲染【之前】——
+   * 在回调里同步 placeOne, 浏览器根本没机会把竖屏那一版画出来。
+   * 所以这里**刻意不做 rAF 合并**(与 W2385 那个相反): rAF 合并会推到下一帧, 等于白做。
+   *
+   * 代价控制住了, 不会重演 W2385:
+   *   · subtree: false —— 只看三个容器的直接子节点, 不是整篇文档;
+   *   · 先按 id 查表, 名单外的节点【一次布局都不读】, 回调直接返回;
+   *   · 名单里的元素本来就极少、且几乎都是一次性的(提示条/蒙层/toast)。 */
+  try {
+    var __birthMo = new MutationObserver(function (recs) {
+      if (rotFlag() !== "1") return;                 // 没转屏 → 什么都不用做
+      var Lw = window.innerHeight || 0, Lh = window.innerWidth || 0;
+      if (!(Lw > 0 && Lh > 0)) return;
+      for (var i = 0; i < recs.length; i++) {
+        var added = recs[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (!n || n.nodeType !== 1 || !n.id) continue;
+          var spec = ITEM_IDS[n.id];
+          if (!spec) continue;
+          /* 同步摆正 —— 这一帧还没画, 用户看不到竖屏那一版。 */
+          try { placeOne(n, spec, Lw, Lh); } catch (_e) {}
+        }
+      }
+    });
+    var __birthWatch = function () {
+      try {
+        if (document.body && !document.body.__cssosBirthMo) {
+          document.body.__cssosBirthMo = 1;
+          __birthMo.observe(document.body, { childList: true });
+        }
+        var p0 = panel();
+        if (p0 && !p0.__cssosBirthMo) { p0.__cssosBirthMo = 1; __birthMo.observe(p0, { childList: true }); }
+        var scr = document.querySelector("#watch-panel .watch-screen");
+        if (scr && !scr.__cssosBirthMo) { scr.__cssosBirthMo = 1; __birthMo.observe(scr, { childList: true }); }
+      } catch (_e) {}
+    };
+    __birthWatch();
+    /* 面板/画面框可能比本模块晚出生 —— 跟着已有的 500ms 节拍补挂, 不另开计时器。 */
+    var __birthOrigSync = sync;
+    sync = function () { __birthWatch(); return __birthOrigSync.apply(this, arguments); };
+    globalThis.cssosSyncMvChromeLandscape = sync;
   } catch (_e) {}
 
   ["resize", "orientationchange"].forEach(function (ev) {

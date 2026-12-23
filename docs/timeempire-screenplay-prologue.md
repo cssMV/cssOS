@@ -275,7 +275,7 @@ nothing, and the birds come back.
 
 ## 4. A FALSE BIRTH
 
-**INT. COUNTY RECORDS OFFICE — THE SOUTH — 1961 — DAY**
+**INT. COUNTY RECORDS OFFICE — THE SOUTH — 1971 — DAY**
 
 Ceiling fan. A ledger. A CLERK writes a line in it, bored, in fountain pen.
 
@@ -335,7 +335,7 @@ The room does not entirely understand him. The room roars anyway.
 
 Away from the noise. Bare bulbs, trolleys, a fire door propped open with a chair.
 
-**ETHAN VANCE** (40s) stands with a drink he hasn't touched, listening to the
+**ETHAN VANCE** (50s) stands with a drink he hasn't touched, listening to the
 ballroom through the wall.
 
 > **CANON (v2 §二):** Ethan 是 xÈth 的**老同学**，半人半火星，父亲是一个
@@ -419,7 +419,7 @@ Ethan stands in the corridor with the applause coming through the wall.
 | 1977 洁净室 + 发射 | **重用已拍素材**，不重拍。见 `docs/timeempire-plates/b_open-coldopen/`。 |
 | 户籍登记簿那一行 | **确定性道具**（铁律 7.6）—— 有日期、有姓名、有笔迹。不进生成。第一部要再出现一次，必须逐像素同一份。 |
 | 竞选之夜大厅 | 群戏 + 彩带 = 难镜（预计 6–8 次）。参考图先定：八块屏幕、同一张脸、人挤到墙。 |
-| 服务通道两人 | 双人对话，需两张面部基准板。xÈth 用现有 `face-xeth.png`；**Ethan 需要新的基准板** —— v1 那张是档案员，v2 他是四十岁、灰了、半人半火星。 |
+| 服务通道两人 | 双人对话，需两张面部基准板。xÈth 用现有 `face-xeth.png`；**Ethan 需要新的基准板** —— v1 那张是档案员，v2 他是五十多岁、灰了、半人半火星。 |
 | 标题卡 | 确定性（HTML → Chrome），不进生成。 |
 
 ## 待办
@@ -428,7 +428,7 @@ Ethan stands in the corridor with the applause coming through the wall.
 - [x] **`face-ethan-v2`** —— 已拍，见下
 - [ ] 新基准板：`scene-cold-island-house` · `scene-ballroom-election` · `scene-service-corridor`
 - [ ] 新面部基准板：`face-novelist`
-- [ ] 确定性道具：`prop-birth-ledger-1961`（第一部复用同一份）
+- [ ] 确定性道具：`prop-birth-ledger-1971`（第一部复用同一份）
 - [ ] 1977 段落：从已拍的 19 条 i2v 里挑，确认哪几条直接进序章
 
 ---

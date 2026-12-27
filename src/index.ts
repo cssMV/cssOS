@@ -12,6 +12,7 @@ import vm from "node:vm";
 import { spawn } from "node:child_process";
 import multer from "multer";
 import { parseMusicXml } from "./musicxml";
+import { matchActorName, recognizableActorNames } from "./actor-name-match";
 import { enqueueScoreRender, getScoreRenderJob, startScoreRenderWorker, setScoreImageGen } from "./score-queue";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
@@ -31505,22 +31506,10 @@ async function __loadActorVoiceLexicon(): Promise<CssosActorVoice[]> {
       `SELECT actor_id, name_zh, name_en, name_native, name_latin, name_variants,
               gender, voice_style, style_descriptor, civilization
          FROM digital_actors
-        WHERE gender IS NOT NULL AND gender <> ''`));
+        WHERE gender IS NOT NULL AND gender <> ''
+          AND visibility = 'public'`));   // W2494 — 隐藏的演员不参加识别
     for (const a of (r.rows as Record<string, unknown>[])) {
-      const names: string[] = [];
-      for (const k of ["name_zh", "name_en", "name_native", "name_latin"]) {
-        const v = String(a[k] || "").trim();
-        if (v) names.push(v);
-      }
-      // name_variants 可能是 text[] 也可能是逗号串, 两种都吃。
-      const nv = a.name_variants;
-      if (Array.isArray(nv)) for (const v of nv) { const t = String(v || "").trim(); if (t) names.push(t); }
-      else if (typeof nv === "string" && nv.trim()) {
-        for (const v of nv.split(/[,、|]/)) { const t = v.trim(); if (t) names.push(t); }
-      }
-      for (const n of names) {
-        // 2 字以下的名字太容易误命中普通词, 一律不入词表。
-        if (n.length < 2) continue;
+      for (const n of recognizableActorNames(a)) {   // W2494 — 日常词名字已在里面剔掉
         rows.push({
           actor_id: String(a.actor_id || ""), name: n,
           gender: String(a.gender || "").toLowerCase(),
@@ -31544,18 +31533,7 @@ async function __loadActorVoiceLexicon(): Promise<CssosActorVoice[]> {
 async function cssosResolveActorFromText(text: string): Promise<CssosActorVoice | null> {
   const hay = String(text || "");
   if (hay.length < 2) return null;
-  const lex = await __loadActorVoiceLexicon();
-  const lowHay = hay.toLowerCase();
-  for (const row of lex) {
-    if (/^[\x00-\x7F]+$/.test(row.name)) {
-      // 拉丁名走词边界, 免得 "Li Bai" 命中 "Li Bailey" 之类。
-      const re = new RegExp("(^|[^A-Za-z])" + row.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^A-Za-z]|$)");
-      if (re.test(lowHay)) return row;
-    } else if (hay.includes(row.name)) {
-      return row;
-    }
-  }
-  return null;
+  return matchActorName(await __loadActorVoiceLexicon(), hay);
 }
 
 /** 调用方是否已经自己说了性别/唱腔 —— 说了就一个字都不改。 */

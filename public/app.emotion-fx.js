@@ -615,7 +615,7 @@
     } catch (e) {}
   }
   globalThis.cssosFireworkAt = _fireworkAt;
-  globalThis.cssosLineBurstWord = function (lineKey, i, n, text, emotion, intensity) {
+  globalThis.cssosLineBurstWord = function (lineKey, i, n, text, emotion, intensity, prev) {
     try {
       if (globalThis.cssosEmotionSubtitlesOff === true) return;   // W725 — 情绪字幕主开关
       if (globalThis.cssosEmotionCenter === false) return;
@@ -665,6 +665,12 @@
       // CSSOS_WAVE_729 ③ — 字号按情绪(每字不同, 默认开); 关 = 统一字号。
       // W766b — Jing「中央爆字恢复之前的正常」: 撤销 W765 缩小, 还原原尺寸。
       var sz = (globalThis.cssosSubSizeByEmotion === false) ? "3.00" : (1.8 + inten * 2.6).toFixed(2);
+      // W2540 — 像电影标题: 关键词大、虚词小(The Lord of the Rings)。情绪/音量照旧决定基准, 这里只拉开主次。
+      try {
+        if (globalThis.cssosSubSizeByEmotion !== false && globalThis.cssosIsSmallWord && globalThis.cssosIsSmallWord(t, prev)) {
+          sz = Math.max(1.2, sz * 0.6).toFixed(2);
+        }
+      } catch (_e) {}
       // W736 — 方位由本句首字一次定好(_lineStage.vertical), 整句一致, 不再逐字重判。
       var isCJK = /[぀-ヿ㐀-鿿가-힯]/.test(t);
       var vertical = _lineStage.vertical;
@@ -706,15 +712,16 @@
       // ∧ 逐字随机字体开关 cssosBurstRandomFont(默认开)。任一关 → 爆字用统一默认字体(冻结)。
       var _burstFont = (globalThis.cssosBurstRandomFont !== false &&
                         globalThis.cssosEmotionFontFollow !== false &&
-                        typeof globalThis.cssosPickFontForChar === "function")
-        ? (function () { try { return globalThis.cssosPickFontForChar(t) || ""; } catch (_e) { return ""; } })()
+                        typeof globalThis.cssosPickEmotionFont === "function")
+        ? (function () { try { return globalThis.cssosPickEmotionFont(t) || ""; } catch (_e) { return ""; } })()   // W2540 文明联动
         : "";
       // CSSOS_WAVE_851 — Jing「不必那么整齐, 可歪歪斜斜」: 每字随机小旋转(±9°)。加在 word 元素
       // (不碰 grp 的爆字缩放动画), 让整句看着错落有致而不死板。
       var _tilt = (Math.random() * 18 - 9).toFixed(1);
       el.style.cssText = "font-size:" + sz + "rem;--cb-glow:" + (0.4 + inten * 0.6).toFixed(2) + ";"
         + "transform:rotate(" + _tilt + "deg);"
-        + (_burstFont ? "font-family:" + _burstFont + ";" : "");
+        + (_burstFont ? "font-family:" + _burstFont + ";" : "")
+        + (_burstFont && globalThis.cssosEmotionFontIsHeavy && globalThis.cssosEmotionFontIsHeavy(_burstFont) ? "font-weight:400;" : "");
       if (_charColor) el.style.color = _charColor;
       // W2425 — 两个子元素由池保证已在位, 不再 appendChild(重复 append 会把顺序搞反)。
       // CSSOS_WAVE_1446q — 中央爆字 grp(每个含 emoji+word 两个 DIV)同样加硬顶: 高潮段逐字爆快

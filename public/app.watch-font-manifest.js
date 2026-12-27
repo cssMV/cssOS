@@ -208,7 +208,7 @@
     "hi":      ["Rozha One", "Yatra One"],
     "ne":      ["Rozha One"],
     "bn":      ["Galada", "Atma"],
-    "ta":      ["Arima Madurai"],
+    "ta":      ["Arima"],
     "te":      ["Ramabhadra", "Dhurjati"],
     "kn":      ["Baloo Tamma 2"],
     "ml":      ["Manjari", "Chilanka"],

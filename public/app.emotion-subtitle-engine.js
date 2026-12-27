@@ -494,7 +494,13 @@
       var fallbackCues = whisperToCues(track.timeline);
       if (fallbackCues) {
         applyToKaraoke(fallbackCues, null);
+        return;
       }
+    }
+    // W2538 — 手选的旧版没有自己的字幕: 清掉上一版留在屏幕上的 cue, 不配别版的词。
+    if (!subUrl && _t && _t.manual && !(ownerWorkId && _offsetWorkId && ownerWorkId !== _offsetWorkId)) {
+      _pristineCues = null; _pristineWords = null; _rawCues = []; _rawWords = [];
+      applyToKaraoke([], []);
     }
   }
 

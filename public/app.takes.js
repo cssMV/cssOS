@@ -185,6 +185,8 @@
     }
     var t = takeAt(o, n);
     if (t && t.subtitle_url) return t.subtitle_url;
+    // W2538 — 只供手选的旧版没有自己的字幕: 留空, 不拿当前版的时间轴去套旧版的歌声。
+    if (t && t.manual) return "";
     if (!o) return "";
     var i = t ? t.take : 1;
     // 老的两列只覆盖 ♪1/♪2; ♪3+ 没有对应列, 回退 take1(总比没字幕强)。

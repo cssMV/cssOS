@@ -127,7 +127,9 @@
   function apply() {
     var el = pipePanel();
     if (!el) return;
-    if (rotFlag() !== "1" || !visible(el)) {
+    /* W2539 — App 系统已经真横屏 → 面板本来就是横的, 不再转。 */
+    if (rotFlag() !== "1" || !visible(el)
+        || (typeof globalThis.cssosSysLandscape === "function" && globalThis.cssosSysLandscape())) {
       if (el.getAttribute(ROT) === "1") restore(el);
       return;
     }

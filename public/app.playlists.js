@@ -160,6 +160,8 @@
       alt_audio_url: raw.alt_audio_url || null,
       root_work_id: raw.root_work_id || null,
       sequence_index: raw.sequence_index ?? 0,
+      // W2538 — 整棵作品树的先后(幕→场)。sequence_index 在歌剧里每一幕都从 1 重数, 不能拿来排整部。
+      tree_order: Number(raw._tree_order || 0) || 0,
       /* CSSOS_WAVE_1970g 20260826 — normaliseItem 是【白名单式】的: 没列进来的字段一律丢掉。
        * 真视频优先排序读的正是这两个字段, 结果排序函数永远拿到 undefined → 三档判定全落到
        * 第 2 档 → 排序等于没做(实测: 列表项 is_real_video_mv 全是 false, 而库里是 t)。
@@ -192,6 +194,14 @@
     const flat = [];
     const visit = (w, parent) => {
       if (!w) return;
+      /* W2538 — 场/部下面的子行是「♪2 单独存成一行」的老形态(库里 role=take2, 接口可能报成
+       * opera, 所以认上级不认它自己)。上级【自己已经有另一个 ♪2】时, 这一行就是被替换下来的
+       * 旧版本: 留在库里可以打开, 但不进连播 —— 否则放完新的 ♪1/♪2 又接着放旧的。 */
+      if (parent && /^(scene|part|episode)$/.test(String(parent.structure_role || ""))) {
+        const own2 = String(parent.audio_track_2_url || "").trim();
+        const mine = String(w.audio_track_1_url || w.preview_audio_url || "").trim();
+        if (own2 && mine !== own2) return;
+      }
       // CSSOS_WAVE_1092 — Jing「Next-up 卡显示多部作品」: 拍平时给每个 part 盖上多部上下文
       //   (第几/共几 + root 类型 + root 标题), 让 up-next 卡能显示"三部曲 1/3"等。root 容器
       //   常无媒体被丢弃, 所以信息必须下沉到各 part。
@@ -202,11 +212,33 @@
         w._root_title = String(parent.title || "").trim();
         w._root_work_type = String(parent.work_type || w.work_type || "").trim();
       }
+      w._tree_order = flat.length + 1;
       flat.push(w);
       if (Array.isArray(w.children)) w.children.forEach((c) => visit(c, w));
     };
     (Array.isArray(works) ? works : []).forEach((w) => visit(w, null));
     return flat;
+  }
+  /* CSSOS_WAVE_2538 20261227 — 播放顺序铁律(W2107): 一部作品的各分部必须相邻、按顺序连播。
+   * 上游各段按【单条】的真视频档位/时间排序, 会把同一部拆散(实测《唐伯虎三部曲》落在第
+   * 53 / 194 / 195 位) → 放完第一部就跳去别的作品。这里只做一件事: 遇到某部作品的第一条时,
+   * 把它的其余分部收拢到后面。作品【之间】的先后一律不动。 */
+  function groupParts(items) {
+    const byRoot = new Map();
+    for (const it of items) {
+      const r = String(it.root_work_id || it.id);
+      if (!byRoot.has(r)) byRoot.set(r, []);
+      byRoot.get(r).push(it);
+    }
+    const out = [];
+    for (const parts of byRoot.values()) {
+      if (parts.length > 1) {
+        parts.sort((a, b) => (a.tree_order - b.tree_order)
+          || (Number(a.sequence_index || 0) - Number(b.sequence_index || 0)));
+      }
+      out.push(...parts);
+    }
+    return out;
   }
   function pushUnique(list, have, rawItems, ownFlag) {
     for (const w of rawItems) {
@@ -237,6 +269,8 @@
   async function fetchForYou(list) {
     if (list.loading || list.exhausted) return;
     list.loading = true;
+    // W2538 — 补货会重排列表; 记住正在放的那一首, 拼完把游标放回去。
+    if (list === state.lists[state.active] && list.items.length) state.pendingWork = state.pendingWork || list.items[state.index] || null;
     const have = new Set(list.items.map((it) => it.id));
     const loggedIn = !!(globalThis.authState && globalThis.authState.user);
     let anySuccess = false;
@@ -373,6 +407,7 @@
           list.items.unshift(..._picked);
         }
       }
+      list.items = groupParts(list.items);   // W2538
     } catch (_e) {}
     finally {
       // CSSOS_WAVE_390 — only mark exhausted when a source actually responded.
@@ -381,6 +416,7 @@
       // early-returns when exhausted). Now a flaky boot lets a later trigger retry.
       list.exhausted = anySuccess;
       list.loading = false;
+      settlePending(list);
       notify();
     }
   }
@@ -396,13 +432,7 @@
       const res = await fetch("/api/works/mine?limit=1000", { credentials: "include" });
       const payload = await res.json().catch(() => null);
       const works = payload?.data?.works || payload?.works || [];
-      const flat = [];
-      const visit = (w) => {
-        if (!w) return;
-        flat.push(w);
-        if (Array.isArray(w.children)) w.children.forEach(visit);
-      };
-      works.forEach(visit);
+      const flat = flattenWorksTree(works);   // W2538 — 带上「第几部/共几部」, 否则认不出是同一部作品
       // Newest → oldest by default. Reverse mode flips during iteration.
       flat.sort((a, b) => {
         const ta = Date.parse(String(a?.created_at || "")) || 0;
@@ -417,10 +447,12 @@
           have.add(it.id);
         }
       }
+      list.items = groupParts(list.items);   // W2538
       list.exhausted = true; // /api/works/mine returns the full set
     } catch (_e) {}
     finally {
       list.loading = false;
+      settlePending(list);
       notify();
     }
   }
@@ -446,7 +478,7 @@
       }
       list.exhausted = true;
     } catch (_e) {}
-    finally { list.loading = false; notify(); }
+    finally { list.loading = false; settlePending(list); notify(); }
   }
 
   async function ensureLoaded(list) {
@@ -458,6 +490,10 @@
       }
       return;
     }
+    /* W2538 — 别人正在拉这份列表时, fetch* 会立刻 return, 调用方拿到的是空列表。
+     * 等它拉完(有上限), 「下一首」才不会在开机那几秒里落空。 */
+    for (let i = 0; list.loading && i < 200; i += 1) await new Promise((r) => setTimeout(r, 100));
+    if (list.items.length > 0) return;
     if (list.source === "for-you") await fetchForYou(list);
     else if (list.source === "mine") await fetchMine(list);
     else if (list.source === "epic") await fetchEpic(list);
@@ -554,11 +590,11 @@
     try {
       var st = globalThis.__cssosTakeState;
       if (st && st.workId && String(st.workId) === String(item.id || item.work_id || "")
-          && Number(st.count) >= 1) return Number(st.count);
+          && Number(st.count) >= 1) return Number(st.autoCount || st.count);   // W2538
     } catch (_e) {}
     // ② 还没加载过这首 → 用卡片字段拼(最多 2, 但翻到它时播放器会纠正并回写)。
     if (globalThis.cssosTakes && typeof globalThis.cssosTakes.count === "function") {
-      var n = globalThis.cssosTakes.count(item);
+      var n = (globalThis.cssosTakes.autoCount || globalThis.cssosTakes.count)(item);
       if (n >= 1) return n;
     }
     return String(item.audio_track_2_url || item.alt_audio_url || "").trim() ? 2 : 1;
@@ -587,10 +623,78 @@
     return item;
   }
 
+  /* CSSOS_WAVE_2538 20261227 — Jing:「无论播放《唐伯虎》《声声慢》还是别的什么歌曲,
+   * 总是串台到播放《不出售的时代》。」
+   *
+   * 根因: 打开一首歌时, 屏幕换对了, 队列的游标却没跟过去。seekTo() 找不到就只返回 false,
+   * 游标留在 setActive() 刚清出来的第 0 位 —— 放完这首, 「下一首」就从队首开始。而登录
+   * CSS Studio 账号时队首是最新的自有作品, 也就是《時代を売らない》, 所以【放什么都串到它】。
+   * 找不到的情况并不罕见: 三部曲/歌剧的根是容器(没有自己的媒体, 不在列表里)、列表还没拉完、
+   * 列表是按面板可见项灌的。
+   *
+   * 规矩: 游标永远跟着【正在放的那一首】。只移动游标, 不广播 —— 屏幕已经是对的,
+   * 再广播一次反而会把面板从根拽到分部上。 */
+  function moveCursor(list, idx, atHead) {
+    const cur = list.items[state.index];
+    const next = list.items[idx];
+    if (!(cur && next && cur.id === next.id)) state.take = 1;   // 换了一首才归 ♪1(W2186)
+    state.index = idx;
+    state.__atHead = !!atHead;
+    if (state.mode === "shuffle") {
+      ensureShuffleOrder(list);
+      state.shuffleCursor = Math.max(0, state.shuffleOrder.indexOf(idx));
+    }
+  }
+  function alignTo(work) {
+    const list = state.lists[state.active];
+    // 合成部件(<作品id>__part_N)不是独立作品, 认回它所属的那一首。
+    const id = String(work?.id || work?.work_id || "").trim().replace(/__part_\d+$/, "");
+    if (!list || !id) return false;
+    if (id !== String(work.id || "")) work = { ...work, id, work_id: id };
+    state.pendingWork = null;
+    const at = list.items.findIndex((it) => String(it.id) === id);
+    if (at >= 0) { moveCursor(list, at, false); return true; }
+    // 用户自己建的列表 / 分享单曲列表: 内容归用户, 不往里塞东西。
+    if (!list.builtin) return false;
+    if (list.loading || list.items.length === 0) { state.pendingWork = work; return false; }
+    const item = normaliseItem(work);
+    const rootId = String(work.root_work_id || id);
+    const first = list.items.findIndex((it) => String(it.root_work_id || "") === rootId);
+    if (first >= 0 && rootId === id) {
+      // 打开的是整部作品的根: 根自己能播就排在第一部前面; 只是容器就停在「第一部之前」。
+      if (item) list.items.splice(first, 0, item);
+      moveCursor(list, first, !item);
+      return true;
+    }
+    if (!item) return false;
+    let pos = Math.min(state.index + 1, list.items.length);
+    if (first >= 0) {
+      // 同一部作品里缺的那一部: 按次序补进它的位置, 不拆散别的分部。
+      pos = first;
+      while (pos < list.items.length && String(list.items[pos].root_work_id || "") === rootId
+             && Number(list.items[pos].sequence_index || 0) <= Number(item.sequence_index || 0)) pos += 1;
+    } else {
+      // 不要插进别的三部曲/歌剧中间。
+      const g = workGroupBounds(list, state.index);
+      if (g) pos = g.end + 1;
+    }
+    list.items.splice(pos, 0, item);
+    moveCursor(list, pos, false);
+    return true;
+  }
+  function settlePending(list) {
+    if (state.pendingWork && list === state.lists[state.active] && list.items.length) alignTo(state.pendingWork);
+  }
+
   function step(direction /* +1 or -1 */) {
     const list = state.lists[state.active];
     if (!list || list.items.length === 0) return null;
     const len = list.items.length;
+    // W2538 — 停在「第一部之前」(刚打开的是整部作品的容器): 往下就是第一部本身。
+    if (state.__atHead) {
+      state.__atHead = false;
+      if (direction > 0) { state.take = 1; return emitSwitch(list.items[state.index] || null); }
+    }
     /* W2113 —— ♪1/♪2 连胞胎闸门, 放在【所有模式判断之前】, 因为它对每种模式都成立。
      *   前进: 停在 ♪1 且本首有 ♪2 → 原地换到 ♪2, index 不动;
      *         停在 ♪2 → 归位 ♪1 并真正翻到下一首。
@@ -718,6 +822,8 @@
       if (!state.lists[id]) return false;
       state.active = id;
       state.index = 0;
+      state.__atHead = false;
+      state.pendingWork = null;
       state.shuffleOrder = [];
       state.shuffleCursor = 0;
       // CSSOS_WAVE_731x 20260613 — Jing「上滑下滑换不了歌」根因(真机探针: mode=loop_single,
@@ -773,6 +879,7 @@
       if (!list) return null;
       return list.items[state.index] || null;
     },
+    alignTo,
     seekTo(id) {
       /* CSSOS_WAVE_2186 20260925 — Jing:「必须先播放完该首歌所有的 take, 才能切歌到另一首歌。」
        *
@@ -795,6 +902,8 @@
       const idx = list.items.findIndex((it) => String(it.id) === String(id));
       if (idx >= 0) {
         state.index = idx;
+        state.__atHead = false;
+        state.pendingWork = null;
         if (state.mode === "shuffle") {
           ensureShuffleOrder(list);
           state.shuffleCursor = state.shuffleOrder.indexOf(idx);
@@ -849,7 +958,9 @@
         } catch (_e) { return false; }
       };
       let dropped = 0;
-      for (const w of (Array.isArray(works) ? works : [])) {
+      // W2538 — 面板给的是作品【树】; 不拍平, 多部作品的根(无媒体的容器)会整部消失在队列里。
+      for (const w of flattenWorksTree(works)) {
+        if (String(w.id || w.work_id || "").includes("__")) continue;   // 歌词分段的合成部件, 不是独立作品
         if (!playable(w)) { dropped++; continue; }
         const it = normaliseItem({ ...w, is_own: list.id === "mine" });
         if (it && !seen.has(it.id)) {
@@ -858,6 +969,9 @@
         }
       }
       if (dropped) { try { console.warn("[playlists] " + listId + ": 过滤掉 " + dropped + " 个不可播项(草稿/未发布/已删除/无媒体), 保留 " + items.length); } catch (_e) {} }
+      /* W2538 — 面板还没渲染过时, 调用方会拿一个空数组来灌。照单全收 = 把已经拉好的几百首清空、
+       * 又标成「已拉完」→ 队列从此永远是空的, 放完就停住不切歌。空的就当没说。 */
+      if (!items.length && list.builtin) return false;
       list.items = items;
       list.exhausted = true;
       list.loading = false;
@@ -920,10 +1034,13 @@
     async refresh(id) {
       const list = state.lists[id || state.active];
       if (!list || !list.builtin) return;
+      // W2538 — 重取列表不等于换歌: 取完把游标放回正在放的那一首。
+      if (list === state.lists[state.active]) state.pendingWork = state.pendingWork || list.items[state.index] || null;
       list.items = [];
       list.cursor = null;
       list.exhausted = false;
       await ensureLoaded(list);
+      settlePending(list);
     },
     onChange(cb) {
       if (typeof cb !== "function") return () => {};
@@ -939,6 +1056,16 @@
   };
 
   loadPersisted();
+
+  // W2538 — 任何入口换了歌(点卡片 / 搜索 / 多部作品自动进下一部 …)都会广播这个事件, 游标跟上。
+  try {
+    globalThis.addEventListener("cssos:work-id-changed", (ev) => {
+      const d = ev && ev.detail || {};
+      const work = d.work && typeof d.work === "object" ? d.work : null;
+      const id = d.workId || d.id || (work && (work.id || work.work_id));
+      if (id) alignTo({ ...(work || {}), id });
+    });
+  } catch (_e) {}
 
   // Eagerly start loading builtins so the first nav call has data + the
   // playlist menu shows accurate counts immediately.

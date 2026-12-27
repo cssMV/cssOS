@@ -376,9 +376,12 @@
        *
        * 改成有上限的轮询(200ms × 30 ≈ 6s): 拿到首位就按判据开; 一直拿不到(离线/接口挂)
        * 就走原来的兜底, 行为与改前一致 —— 绝不因为等不到就把用户晾在空屏上。 */
+      // W2538 — 等列表的这几秒里用户可能已经自己点开了一首。代次变了 = 有人开过歌, 默认曲目让位。
+      var _genAtStart = Number(globalThis.__cssosPlayGen) || 0;
       var _pickTries = 0;
       var _pickMax = 30;
       function _pickAndOpen() {
+        if ((Number(globalThis.__cssosPlayGen) || 0) !== _genAtStart) { _al("用户已自己开了一首 → 默认曲目让位"); return; }
         /* CSSOS_WAVE_1974 20260826 — Jing:「用户进入平台默认播放真视频。」
          *
          * 列表排序(W1970)已经把真视频 MV 排到第一, 但【起播的不是列表第一首】——

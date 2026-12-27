@@ -219,7 +219,13 @@ function attachResizeBridge() {
       }
       panel.classList.add("dragging");
       focusPanel(panel);
-      startRect = panel.getBoundingClientRect();
+      /* CSSOS_WAVE_2493 20261213 — 转过 90° 的面板按【布局盒】量起手矩形。
+       * 下面所有 nextLeft/nextWidth 的算术都是在元素自己的坐标系里做的,
+       * 拿视觉盒(宽高已被旋转对调)去算, 宽高从第一步就是反的。 */
+      startRect = (panel.getAttribute("data-mv-pipe-rot") === "1"
+                   && typeof globalThis.cssosPipeLayoutBox === "function")
+        ? globalThis.cssosPipeLayoutBox(panel)
+        : panel.getBoundingClientRect();
       startClientX = event.clientX;
       startClientY = event.clientY;
       try {
@@ -232,8 +238,16 @@ function attachResizeBridge() {
     handle.addEventListener("pointermove", (event) => {
       if (!resizing || !startRect) return;
       const sizeLimits = getPanelSizeConstraints(panel);
-      const dx = event.clientX - startClientX;
-      const dy = event.clientY - startClientY;
+      let dx = event.clientX - startClientX;
+      let dy = event.clientY - startClientY;
+      /* W2493 — 缩放【必须】做逆旋转, 拖拽不用。
+       * rotate(90deg) 把局部 (x,y) 画到屏幕 (-y, x), 所以屏幕位移 (dx,dy)
+       * 还原成局部是 (dy, -dx)。不换这一下, 用户往右拉右边框会变成往下拉下边框。 */
+      if (panel.getAttribute("data-mv-pipe-rot") === "1") {
+        const _sdx = dx;
+        dx = dy;
+        dy = -_sdx;
+      }
       let nextLeft = startRect.left;
       let nextTop = startRect.top;
       let nextWidth = startRect.width;

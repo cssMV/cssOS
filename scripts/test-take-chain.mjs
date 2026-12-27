@@ -46,7 +46,7 @@ ok("版本号与时长用中间圆点", /_sp\.textContent = "\\u00b7\\u00a0" \+ 
 // ③c W2189 — 转化卡等到最后一版放完才弹
 const share = live(read("public/app.share-link-router.js"));
 ok("转化卡在还有未播的 ♪ 时不弹",
-   /maybeNudge = function \(\) \{[\s\S]{0,400}?__cssosTakeState[\s\S]{0,200}?< Number\(_ts\.count\)\) return;/.test(share),
+   /maybeNudge = function \(\) \{[\s\S]{0,400}?__cssosTakeState[\s\S]{0,300}?_ts\.autoCount \|\| _ts\.count[\s\S]{0,120}?< _tn\) return;/.test(share),
    "♪1 结束只是这首歌的六分之一, 那时弹卡等于中途盖屏");
 
 // ③d W2189 — 卡片没带价格字段时按作品 id 拉一次(feed 路进去显示 ¢69/$5.99 的根因)

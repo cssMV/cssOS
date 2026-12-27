@@ -294,7 +294,29 @@
       "#cssos-watch-backbtn{position:absolute;left:8px;top:calc(env(safe-area-inset-top, 0px) + 14px);z-index:31;width:40px;height:40px;border-radius:50%;" +
       "background:rgba(20,16,12,0.55);border:0.5px solid rgba(255,255,255,0.18);color:#fff;font-size:22px;line-height:1;" +
       "display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;}" +
-      "#cssos-watch-backbtn:active{transform:scale(0.92);}";
+      "#cssos-watch-backbtn:active{transform:scale(0.92);}" +
+      /* CSSOS_WAVE_2473 20261209 — Jing:「右侧栏整条栏可拖(一个把手, 整条跟着走)+ 长按复位」。
+       * 把手是【整条栏唯一的拖拽入口】—— 不给每颗按钮单独拖, 那会把一条有序的栏拆成一堆
+       * 散件, 用户下次得回忆自己把某颗丢哪了。把手在栏顶, 三道横纹, 低调但一眼认得出。 */
+      ".csr-grip{width:30px;height:16px;border-radius:8px;cursor:grab;touch-action:none;" +
+      "user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;" +
+      "align-items:center;justify-content:center;gap:2.5px;opacity:0.42;" +
+      "transition:opacity .15s ease,transform .15s ease;}" +
+      ".csr-grip:hover{opacity:0.85;}" +
+      ".csr-grip i{display:block;width:16px;height:1.5px;border-radius:1px;background:#fff;" +
+      "box-shadow:0 1px 2px rgba(0,0,0,0.55);}" +
+      "#cssos-watch-social-rail[data-dragging='1']{opacity:0.9;}" +
+      "#cssos-watch-social-rail[data-dragging='1'] .csr-grip{cursor:grabbing;opacity:1;transform:scale(1.15);}" +
+      /* 长按到时的复位提示: 把手闪一下绿, 告诉用户"松手就回默认位置"。 */
+      ".csr-grip[data-reset-armed='1'] i{background:#00f5a0;}" +
+      ".csr-grip[data-reset-armed='1']{opacity:1;transform:scale(1.2);}" +
+      /* CSSOS_WAVE_2473b 20261209 — 右侧栏淡出时, 子元素的点击必须一起关掉。
+       * 上面那条 "#cssos-watch-social-rail>*{pointer-events:auto}" 会【压过】父元素的
+       * pointer-events:none —— 只把容器设成 none, 按钮照样点得到, 于是栏看不见却仍然
+       * 挡住底下的画面。那正是 W2213 里那条常驻 toast 的毛病(看不见却吃点击, 最难查)。
+       * 所以淡出时给栏打一个类, 把子元素一并关掉; 这样用户点屏幕唤回 chrome 的那一下
+       * 只会唤出, 不会顺手按到"分享"。 */
+      "#cssos-watch-social-rail.cssos-chrome-idle>*{pointer-events:none !important;}";
     document.head.appendChild(s);
   }
 
@@ -394,6 +416,7 @@
     fetchStats(id0);
     var st = statsFor(id0);
     rail.textContent = "";
+    ensureRailGrip(rail);
     // CSSOS_WAVE_1196 — Jing 规则: 管理员/工作人员【只能接受打赏】。
     //   · 买卖(聆听/买断): 任一方是 staff 即不可 —— staff 不买, staff 作品也不卖给非 staff。
     //   · 打赏: viewer 是 staff 不可【给】(staff 仅接受); viewer 非 staff 时给 staff/非 staff 都行(staff↔staff 自然被挡)。
@@ -682,28 +705,218 @@
     }, true);
   }
 
+  /* ======================================================================
+   * CSSOS_WAVE_2473 20261209 — 整条右侧栏可拖 + 长按复位
+   *
+   * Jing 2026-12-09 在【每颗按钮各自可拖】与【整条栏一个把手】之间选了后者。
+   * 理由记在这里, 免得下一个人(包括我)好心把它"升级"成每颗可拖:
+   *   AI 助理能随便拖, 是因为【它只有一个】—— 拖到哪都还是它自己。
+   *   右侧栏是一条【有序列表】。七八颗按钮各自散落之后就不再是"栏", 用户下次
+   *   要找某颗, 得先回忆自己把它丢在哪 —— 可发现性当场塌掉, 而那正是这条栏
+   *   存在的意义。整条拖只要一份坐标, 栏的秩序一点不丢。
+   *
+   * 实现一律照 W1776/W1778/W1781 那套(AI ＋ 的拖拽), 不另造轮子:
+   *   · 拖拽只认把手, 栏上其余地方照常点按钮;
+   *   · pointer 事件就地 stopPropagation —— 否则影院手势层会把拖动当成滑动切歌(W1778);
+   *   · 落点钳进宿主盒内(面板宪法第 2 条: 面板/悬浮件永远不许出视口);
+   *   · 栏每轮重渲染都会被 textContent="" 清空, 所以位置要能自愈(W1776 ②)。
+   *
+   * 与 W2370 横屏画布的分工(重要, 别改):
+   *   媒体转 90° 时, app.mv-chrome-landscape.js 的 placeOne() 会给这条栏写
+   *   position:absolute + left/top:50% + transform(rotate90) —— 那是【画布坐标系】,
+   *   和用户在竖屏里拖出来的视口坐标完全不是一回事。所以转屏时本模块【让位】:
+   *   不贴用户坐标, 也不留内联 left/top, 由画布全权摆放。转回来再贴回去。
+   * ====================================================================== */
+  var RAIL_POS_KEY   = "cssos.watchRail.pos";
+  var RAIL_HOLD_MS   = 600;    // 长按多久算"要复位"
+  var RAIL_INLINE    = ["left", "top", "right", "bottom"];
+
+  function mediaRotated() {
+    try {
+      var p = document.getElementById("watch-panel");
+      return !!(p && p.getAttribute("data-media-rotated") === "1");
+    } catch (_e) { return false; }
+  }
+  function readRailPos() {
+    try {
+      var p = JSON.parse(localStorage.getItem(RAIL_POS_KEY) || "null");
+      return (p && typeof p.left === "number" && typeof p.top === "number") ? p : null;
+    } catch (_e) { return null; }
+  }
+  function writeRailPos(left, top) {
+    try { localStorage.setItem(RAIL_POS_KEY, JSON.stringify({ left: left, top: top })); } catch (_e) {}
+  }
+  function clearRailPos() {
+    try { localStorage.removeItem(RAIL_POS_KEY); } catch (_e) {}
+  }
+  /* 回默认位置 = 把内联定位全撤掉, 让 CSS 里那条 right:8px/bottom:8px(W2378 贴边铁律)
+   * 重新生效。绝不在这里写死 "right:8px" —— 贴边值的真源只有一处, 写第二遍就是埋雷。 */
+  function clearRailInline(rail) {
+    if (!rail) return;
+    RAIL_INLINE.forEach(function (k) { rail.style.removeProperty(k); });
+    rail.removeAttribute("data-user-placed");
+  }
+  function applyRailPos(rail, left, top) {
+    if (!rail || mediaRotated()) return;              // 转屏时让位给横幅画布
+    var host = railHost();
+    var hw = host ? host.clientWidth  : window.innerWidth;
+    var hh = host ? host.clientHeight : window.innerHeight;
+    var w = rail.offsetWidth || 60, h = rail.offsetHeight || 200;
+    var L = Math.min(Math.max(0, left), Math.max(0, hw - w));   // 面板宪法第 2 条
+    var T = Math.min(Math.max(0, top),  Math.max(0, hh - h));
+    rail.style.setProperty("left", L + "px", "important");
+    rail.style.setProperty("top", T + "px", "important");
+    rail.style.setProperty("right", "auto", "important");
+    rail.style.setProperty("bottom", "auto", "important");
+    rail.setAttribute("data-user-placed", "1");
+  }
+
+  function ensureRailGrip(rail) {
+    if (!rail) return;
+    var g = document.createElement("div");
+    g.className = "csr-grip";
+    g.setAttribute("data-no-frame-toggle", "1");
+    g.setAttribute("role", "button");
+    /* 纯符号的提示在这里不够用(它要说明"长按"这个动作), 所以走 copy() —— 本模块
+     * 既有的双语助手。W2470: 新写的用户可见文案一律英文源, 由懒翻译链产出其余语言。 */
+    g.setAttribute("aria-label", copy("Drag to move the rail, long-press to reset",
+                                      "拖动整条栏, 长按复位"));
+    g.title = g.getAttribute("aria-label");
+    for (var i = 0; i < 3; i++) g.appendChild(document.createElement("i"));
+    rail.appendChild(g);
+    makeRailDraggable(g, rail);
+    /* 贴回用户存的位置。放在 rAF 里是因为此刻栏还是空的(把手是 textContent="" 之后
+     * 的第一个子节点), offsetWidth/offsetHeight 量出来是 0 —— 钳制会按错的尺寸算,
+     * 栏会被推到贴着右下角。等这一帧的子节点都加完再量才是真尺寸。 */
+    try {
+      requestAnimationFrame(function () {
+        if (mediaRotated()) return;
+        var rp = readRailPos();
+        if (rp) applyRailPos(rail, rp.left, rp.top);
+      });
+    } catch (_e) {}
+  }
+
+  function makeRailDraggable(grip, rail) {
+    var sx = 0, sy = 0, bl = 0, bt = 0, moved = false, dragging = false;
+    var holdTimer = null, armed = false;
+
+    /* W1778 的教训原样照搬: 影院的上下/左右手势挂在 body、右键菜单挂在 document,
+     * 都是全局的。把手上的事件默认会冒泡过去 —— 拖一下栏, 影院以为在滑动切歌。
+     * 必须在冒泡路径【起点】吞掉; 用 capture 反而更早触发全局监听, 没用。 */
+    ["touchstart", "touchmove", "touchend", "mousedown", "wheel", "contextmenu"].forEach(function (ev) {
+      grip.addEventListener(ev, function (e) {
+        e.stopPropagation();
+        if (ev === "contextmenu") e.preventDefault();
+      }, false);
+    });
+
+    function disarm() {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (armed) { armed = false; grip.removeAttribute("data-reset-armed"); }
+    }
+
+    grip.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.stopPropagation();
+      var r = rail.getBoundingClientRect();
+      var hr = railHost() ? railHost().getBoundingClientRect() : { left: 0, top: 0 };
+      sx = e.clientX; sy = e.clientY;
+      bl = r.left - hr.left; bt = r.top - hr.top;   // 存【相对宿主】的坐标, 面板移动时跟着走
+      moved = false; dragging = true;
+      try { grip.setPointerCapture(e.pointerId); } catch (_e) {}
+      disarm();
+      holdTimer = setTimeout(function () {          // 按住不动 → 进入"松手即复位"
+        if (!dragging || moved) return;
+        armed = true;
+        grip.setAttribute("data-reset-armed", "1");
+      }, RAIL_HOLD_MS);
+    });
+
+    grip.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < RAIL_DRAG_SLOP) return;
+      if (!moved) { moved = true; rail.setAttribute("data-dragging", "1"); disarm(); }
+      e.preventDefault();
+      applyRailPos(rail, bl + dx, bt + dy);
+    });
+
+    function end(e) {
+      if (!dragging) return;
+      dragging = false;
+      rail.removeAttribute("data-dragging");
+      try { grip.releasePointerCapture(e.pointerId); } catch (_e) {}
+      if (armed) {                                   // 长按复位
+        disarm();
+        clearRailPos();
+        clearRailInline(rail);
+        return;
+      }
+      disarm();
+      if (moved) {
+        var r = rail.getBoundingClientRect();
+        var hr = railHost() ? railHost().getBoundingClientRect() : { left: 0, top: 0 };
+        writeRailPos(r.left - hr.left, r.top - hr.top);
+      }
+    }
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+    grip.addEventListener("click", function (e) { e.stopPropagation(); }, true);
+  }
+
   // ② 右轨重建后自愈: 新按钮没有内联位置 → 从 localStorage 贴回去。2s 慢网, 开销可忽略。
   function startRailAiSelfHeal() {
     setInterval(function () {
       try {
         var el = document.getElementById("cssos-rail-ai");
-        if (!el || el.style.left) return;
-        var p = readAiPos();
-        if (p) applyRailAiPos(el, p.left, p.top);
+        if (el && !el.style.left) {
+          var p = readAiPos();
+          if (p) applyRailAiPos(el, p.left, p.top);
+        }
+        /* W2473 — 整条栏同理。栏每轮渲染都被 textContent="" 清空, 内联定位也会掉。
+         * 转屏时【反过来】: 必须主动把内联位置撤掉, 否则它会和横幅画布的
+         * placeOne() 互相覆盖 —— 两边都带 !important, 谁后写谁赢 = 位置乱跳。 */
+        var rail = document.getElementById("cssos-watch-social-rail");
+        if (rail) {
+          if (mediaRotated()) {
+            if (rail.hasAttribute("data-user-placed")) clearRailInline(rail);
+          } else {
+            var rp = readRailPos();
+            if (rp && !rail.style.left) applyRailPos(rail, rp.left, rp.top);
+          }
+        }
       } catch (_e) {}
     }, 2000);
   }
 
-  // CSSOS_WAVE_1124 — Jing 指令④: 10 秒无操作淡出【返回 / 搜索框 / 多语言】; 右轨图标/传统字幕/AI 常驻。
+  // CSSOS_WAVE_1124 — Jing 指令④: 10 秒无操作淡出【返回 / 搜索框 / 多语言】。
   //   用 opacity 淡出(不 display:none, 避免布局跳)。任何交互即恢复 + 重置计时。
+  //
+  // CSSOS_WAVE_2473b 20261209 — Jing:「自动隐藏 —— 右侧栏 + AI 助理 10 秒无操作淡出,
+  //   确定:自动隐藏。」于是 W1124 那句「右轨图标/AI 常驻」【作废】, 右侧栏整条(连同
+  //   栏内那颗 AI ＋, 它是栏的子节点, 用户拖走后仍然是子节点)一并进入淡出名单。
+  //   目的是 Jing 说的「让整个媒体画面清清爽爽」。
+  //
+  //   两件事刻意【不】跟着变:
+  //   · 主界面那颗全局 FAB(#cssos-agent-fab)不进名单 —— 淡出只在影院里发生
+  //     (setChromeHidden 由 watchOpen() 守着), 外面的求助入口必须一直在。
+  //   · 栏自己的 pointer-events 不去碰。它在 CSS 里本来就是 none(让点击从图标之间的
+  //     空隙穿过去落到画面上), 写成 "auto" 会把整条栏变成一块挡板。
   var _idleTimer = null;
-  var IDLE_HIDE_IDS = ["cssos-watch-backbtn", "watch-search-box", "cssos-lang-fold"];
+  var IDLE_HIDE_IDS = ["cssos-watch-backbtn", "watch-search-box", "cssos-lang-fold",
+                       "cssos-watch-social-rail"];
   function setChromeHidden(hidden) {
     IDLE_HIDE_IDS.forEach(function (id) {
       var e = document.getElementById(id); if (!e) return;
       e.style.transition = "opacity .45s ease";
       e.style.opacity = hidden ? "0" : "1";
-      e.style.pointerEvents = hidden ? "none" : "auto";
+      if (id === "cssos-watch-social-rail") {
+        // 栏: 容器的 pointer-events 归 CSS 管, 这里只切子元素(见上面的 .cssos-chrome-idle)。
+        e.classList.toggle("cssos-chrome-idle", !!hidden);
+      } else {
+        e.style.pointerEvents = hidden ? "none" : "auto";
+      }
     });
   }
   function bumpIdle() {

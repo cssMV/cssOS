@@ -148,6 +148,41 @@
        * 判据用【容器】而不是 window: 画面真正渲染进去的是媒体框, 桌面上窗口是横的
        * 而媒体框可能是竖的, 比错对象就会转错(W1927 的教训)。 */
       var mismatch = (portrait && landscape);
+
+      /* CSSOS_WAVE_2526 20261215 — 软键盘会把这个判据骗反。
+       *
+       * Jing:「App端的搜索框, 怪怪的, 好像在捉迷藏。点击让她获取焦点要输入搜索内容,
+       *        它就变成竖屏, 滚动列表, 搜索框总是在竖屏/横屏之间跳来跳去, 无法操作。」
+       *
+       * 实测(375 宽竖视口, 一首 1470×630 的片源):
+       *     375×812 → mismatch=1, 搜索框 42×696 竖条贴右边(横屏姿态, 正确)
+       *     375×350 → mismatch=0, 搜索框 375×42 横条贴顶(竖屏姿态, 错)
+       *     回 812  → 又翻回 1
+       * 350 那一档就是【键盘弹出后剩下的可视高度】。Capacitor 的 KeyboardResize 会
+       * 真的把 webview 压矮, 屏幕越小压得越狠(iPhone SE: 667-336=331 < 375)。
+       *
+       * 于是判据 `高 > 宽` 当场失真: 容器变成"宽 > 高", 被当成【横屏设备】→ 不该转 →
+       * 整层功能键转回竖屏姿态。键盘一收又翻回来。用户看到的就是搜索框在两种姿态之间
+       * 跳, 根本点不准。
+       *
+       * 分辨键盘和真转屏, 只需要一条物理事实:
+       *   **真转屏【同时交换】宽和高; 键盘【只压高度, 宽度一个像素不动】。**
+       * 所以: 宽度没变、片源方向也没变, 却从"要转"翻成"不转" —— 那不是转屏, 是键盘。
+       * 维持上一次的结论。
+       *
+       * 为什么锁在这里而不是去改功能键那一层: 这里是画幅铁律的唯一真源(W2368 定的),
+       * 媒体层和功能键层都读它。只修功能键 = 画面跟着键盘乱转、按钮不转, 更难查。
+       *
+       * 只认【1 → 0】这一个方向。反向(0 → 1)照常放行 —— 那是真的该转了。 */
+      try {
+        var _lk = globalThis.__cssosRotLatch;
+        if (_lk && _lk.rot && !mismatch &&
+            Math.abs(_lk.w - __cw) < 2 && _lk.landscape === landscape) {
+          mismatch = true;                 // 宽度没动 + 片源方向没变 = 键盘, 不是转屏
+        }
+        globalThis.__cssosRotLatch = { w: __cw, landscape: landscape, rot: mismatch };
+      } catch (_lkE) {}
+
       /* CSSOS_WAVE_2368 20261123 — 把这个结论对外公布一次, 不要让别人再判一遍。
        * Jing:「系统竖屏，媒体横屏时，功能键也横屏。」功能键那一层
        * (app.mv-chrome-landscape.js)需要知道【画面到底转了没有】。
@@ -388,8 +423,33 @@
       var p = document.getElementById("watch-panel");
       if (p) p.removeAttribute("data-media-rotated");
     } catch (_e) {}
+    /* W2526 — 换源/换作品时, 上一首的方向记忆也必须跟着清掉。
+     * 留着它, 上一首是横片源、这一首是竖片源时, 键盘闸会拿旧结论把"不转"顶成"转"。
+     * (闸本身已经比对 landscape, 这里是第二道: 旗标和记忆同生同灭, 不留半截状态。) */
+    try { globalThis.__cssosRotLatch = null; } catch (_e) {}
   }
   globalThis.cssosClearMediaRotFlag = clearRotFlag;
+  /* CSSOS_WAVE_2487 20261213 — 把方向判定暴露出去, 供「进影院态」那一刻立刻重判。
+   *
+   * 为什么需要: 方向只在 loadedmetadata / resize / orientationchange / 以及 2 秒一次的
+   * 轮询里重判, **「进影院态」不在其中**。可那恰恰是方向要重新判定的时刻 ——
+   * 窗口态画面是小框(不转), 影院态变成满屏竖视口(遇 21:9 片源就要转)。
+   *
+   * 实测(375×812 竖视口, 进影院态计时):
+   *     t =  390ms  chrome 放出来(幕布已在这一首揭过, 不再拉)
+   *     t = 1778ms  data-media-rotated 才翻成 "1"
+   *     ──────────  1,388ms 的裸露窗口
+   * 这 1.4 秒里所有功能键以竖屏姿态压在画面上, 然后当场翻过去 ——
+   * Jing:「搜索框总是在横屏和竖屏之间跳跃, 或者先显示为竖屏, 直到媒体被检测为横屏
+   * 之后, 才急急忙忙转为横屏显示。」说的就是它。
+   *
+   * **关键认识: 那 1.4 秒不是在等数据, 是在等轮询的下一拍。** 视频早就在播、
+   * videoWidth/videoHeight 早就有了, 容器矩形进影院态当帧就定了 —— 判据要的东西
+   * 一件不缺。所以修法不是"提前猜", 而是"该判的时候就判"。
+   *
+   * 判据本身一个字没动 —— 第 95 行那条「只信解码器给的真实尺寸, 不猜、不查库」
+   * 是 W1854/W1858/W1893 三次栽跟头换来的, 这里只是多一个【触发时机】。 */
+  globalThis.cssosMarkMediaOrientation = markSourceOrientation;
   try { window.addEventListener("cssos:work-id-changed", clearRotFlag, { passive: true }); } catch (_e) {}
   try {
     var __vf = document.getElementById("watch-video");

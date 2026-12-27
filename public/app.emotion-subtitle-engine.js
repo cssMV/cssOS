@@ -540,7 +540,7 @@
       } catch (_e) {}
       var r;
       try {
-        r = await fetch("/api/works/" + encodeURIComponent(workId) + "/language-tracks");
+        r = await fetch("/api/works/" + encodeURIComponent(workId) + "/language-tracks?all_takes=1");
       } catch (_netErr) { r = null; }
       if (myGen !== _lfwGen) return;                       // ② 期间又切歌 → 让最新的赢
       if (!r || !r.ok) {

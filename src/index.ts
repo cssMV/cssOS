@@ -38353,12 +38353,14 @@ app.get("/api/civilizations/gates", async (req, res) => {
            FROM digital_actors
           WHERE civilization IS NOT NULL AND civilization <> ''
             AND cover_image IS NOT NULL AND cover_image <> ''
+            AND visibility = 'public'
           ORDER BY civilization, COALESCE(popularity_score,0) DESC, actor_id
        ),
        cnt AS (
          SELECT civilization, count(*)::int AS actor_count
            FROM digital_actors
           WHERE civilization IS NOT NULL AND civilization <> ''
+            AND visibility = 'public'
           GROUP BY civilization
        )
        SELECT f.civilization, f.actor_id, f.name_zh, f.name_en, f.cover_image, c.actor_count
@@ -55792,7 +55794,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
        * 那会挂出「去充值/去登录」链接, 而这里既不是余额问题也不是登录问题。 */
       const rlId = String(req.params.id || "").trim();
       const rlRow = rlId ? (await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [rlId]))).rows[0] : null;
-      if (!rlRow) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+      if (!rlRow || await actorHiddenFromViewer(req, rlRow)) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
       const rlBody = req.body || {};
       const rlLocale = String(rlBody.mode || "").toLowerCase() === "modern"
         ? ((String(rlBody.uiLocale || "en").trim() || "en").slice(0, 12))
@@ -55810,7 +55812,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });   // W2494
 
     /* W2489 — 服务器端也要拦。前端手势闸(W2487)只管得住「渲染页面的爬虫」,
      * 管不住直接 POST 本端点的脚本: 不登录、换 IP, 每个 IP 每小时仍能白调 40 次 LLM。
@@ -56414,7 +56416,7 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
     if (!id || !text) return res.status(400).json({ ok: false, code: "INVALID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });   // W2494
     // W1634 — 柔性额度(Jing 设计, 取代硬 402): 自我介绍免费(缓存, 不走这里); 问答语音
     //   每演员每月免费额度(按档 free3/starter20/pro60/studio200)→ 用完走钱包按句扣 →
     //   钱包空 → 无声(文字永远免费)+ 柔性提醒。staff 无限。匿名每演员每会话尝鲜 1 句。

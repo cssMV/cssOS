@@ -53,5 +53,15 @@ ok("词表只取公开演员", at > 0 && /AND visibility = 'public'/.test(body))
 ok("词表走 recognizableActorNames", body.includes("recognizableActorNames(a)"));
 ok("匹配走 matchActorName", body.includes("matchActorName(await __loadActorVoiceLexicon(), hay)"));
 
+/* 隐藏演员不从这三个接口露出来。 */
+const route = (sig) => { const i = src.indexOf(sig); return i < 0 ? "" : src.slice(i, src.indexOf("\napp.", i + sig.length)); };
+const count = (s, x) => s.split(x).length - 1;
+const gates = route('app.get("/api/civilizations/gates"');
+ok("文明列表: 封面和人数都只算公开演员", count(gates, "FROM digital_actors") === 2 && count(gates, "AND visibility = 'public'") === 2);
+for (const [n, sig, reads] of [["提问", 'app.post("/api/actors/:id/ask"', 2], ["说话", 'app.post("/api/actors/:id/say"', 1]]) {
+  const b = route(sig);
+  ok(`${n}: 每次读演员后都查是否隐藏`, count(b, "FROM digital_actors") === reads && count(b, "await actorHiddenFromViewer(req,") === reads);
+}
+
 console.log(fail ? `\n❌ ${fail} 项失败` : "\n✅ 全部通过");
 process.exit(fail ? 1 : 0);

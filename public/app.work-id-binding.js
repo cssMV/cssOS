@@ -363,6 +363,18 @@
     return root || s;
   };
 
+  /* CSSOS_WAVE_2540 — currentWatchPreviewWork 有【两份】: work-sync.js 的顶层 let, 和分享链接
+   * 入口写的 globalThis.currentWatchPreviewWork。切歌只更新前者, 于是从分享链接进来再切歌,
+   * 左下角标题/时长、右侧栏价格、购买按钮读到的仍是上一首。
+   * 只在副本已存在且不是当前作品时换掉它; 本来没有副本的路径行为不变。 */
+  function refreshPreviewWorkCopy(id, work) {
+    try {
+      const copy = globalThis.currentWatchPreviewWork;
+      if (!copy || String(copy.id || copy.work_id || "").trim() === id) return;
+      globalThis.currentWatchPreviewWork = work || null;
+    } catch (_) {}
+  }
+
   globalThis.cssosBindToWorkId = function (idOrWork, maybeWork) {
     // Accept either (id, work) or (work).
     let id, work;
@@ -402,6 +414,7 @@
        * 任何读这个全局的模块(画面胶囊、人脸裁切、弹幕…)都因此拿到上一首。
        * 广播是唯一收口(W1886 已保证所有切歌路径都发它), 全局就该跟着它走。 */
       try { globalThis.__cssosCurrentWorkId = __fullId || id; } catch (_) {}
+      refreshPreviewWorkCopy(__fullId || id, __currentWork);
       try {
         window.dispatchEvent(new CustomEvent("cssos:work-id-changed", {
           detail: { workId: id, partId: __fullId, work: __currentWork, partOnly: true },
@@ -483,6 +496,7 @@
      * 任何读这个全局的模块(画面胶囊、人脸裁切、弹幕…)都因此拿到上一首。
      * 广播是唯一收口(W1886 已保证所有切歌路径都发它), 全局就该跟着它走。 */
     try { globalThis.__cssosCurrentWorkId = __fullId || id; } catch (_) {}
+    refreshPreviewWorkCopy(__fullId || id, __currentWork);
     try {
       window.dispatchEvent(new CustomEvent("cssos:work-id-changed", {
         detail: { workId: id, work: __currentWork },

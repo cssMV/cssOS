@@ -3122,7 +3122,8 @@ function renderWatchKaraokeOverlayModule(progress = 0) {
             var _w = _units[_wi];
             if (_w && !_w.adlib && (_nearEnd || mediaClockSec >= Number(_w.start_s || 0))) {
               globalThis.cssosLineBurstWord(currentIndex, _wi, _units.length,
-                String(_w.text || ""), String(_w.emotion || ""), Number(_w.emphasis || 0));
+                String(_w.text || ""), String(_w.emotion || ""), Number(_w.emphasis || 0),
+                _wi > 0 ? String((_units[_wi - 1] || {}).text || "") : "");   // W2540 前一个字: 判断日语助词用
             }
           }
         }

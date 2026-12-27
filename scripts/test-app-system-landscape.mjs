@@ -12,7 +12,7 @@ function boot({ native = true, w = 440, h = 956 } = {}) {
   const els = { "mv-pipeline-panel": el(true), "watch-panel": el(true), "watch-video": el(false) };
   const root = { getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } };
   const win = {
-    innerWidth: w, innerHeight: h, screen: { width: w, height: h }, console,
+    innerWidth: w, innerHeight: h, screen: { width: w, height: h, orientation: { type: "portrait-primary" } }, console,
     Date: { now: () => now },
     document: { documentElement: root, getElementById: (i) => els[i] || null, createElement: () => ({}), head: { appendChild() {} } },
     getComputedStyle: (e) => ({ display: e._h ? "none" : "block" }),
@@ -47,7 +47,14 @@ t.size(440, 956);
 ok(!t.attrs[A], "转回竖屏后撤掉标记");
 
 t = boot({ native: false });
-ok(t.timers.length === 0 && t.win.cssosSysLandscape() === false, "浏览器 / 旧版 App → 什么都不做");
+t.els["watch-panel"]._h = false; t.tick();
+ok(!t.attrs[A] && t.sent.length === 0, "手机浏览器竖着拿、播放器开着 → 照旧由 CSS 转");
+t.size(440, 300); t.tick(); t.size(440, 956);
+ok(!t.attrs[A], "键盘把视口压扁不算横过手机");
+t.win.screen.orientation.type = "landscape-primary"; t.size(956, 440);
+ok(t.attrs[A] === "1" && t.win.cssosSysLandscape(), "手机横过来 → 播放器按真横屏排版, 不拦");
+t.els["watch-panel"]._h = true; t.tick();
+ok(!t.attrs[A], "横着拿时关掉播放器 → 撤标记, 首页照旧提示转回竖屏");
 t = boot({ w: 820, h: 1180 });
 ok(t.timers.length === 0 && t.sent.length === 0, "iPad → 什么都不做");
 

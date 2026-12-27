@@ -491,6 +491,15 @@
     injectStyle();
     adoptWatermark();
     var flag = rotFlag();
+    /* W2540 — 播放器关了: 挂在 body 上的那几件(版权行等)要放回原位, 否则首页上还竖着。 */
+    if (p.classList.contains("hidden")) {
+      ITEMS.forEach(function (spec) {
+        if (spec.posn !== "fixed") return;
+        var el = document.getElementById(spec.id);
+        if (el) try { clearOne(el); el.style.removeProperty("visibility"); } catch (_e) {}
+      });
+      return;
+    }
     /* 还没判定 → 不摆位、也不露面。等 face-crop 拿到真实尺寸写下 "1"/"0" 再说。 */
     if (flag === null && !CURTAIN_ENABLED) {
       /* W2384 — 幕布停用: 方向还没判定就先按【不转】处理并揭幕。

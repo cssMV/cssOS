@@ -8,7 +8,8 @@
  * 真横屏之后画面不再用 CSS 转(app.watch-face-crop.js), 功能键仍用同一块横幅画布的坐标
  * (app.mv-chrome-landscape.js, 角度 0 而不是 90) —— 位置与原来逐一相同。
  *
- * 没有原生消息口(浏览器、旧版 App)→ 整个模块什么都不做, 行为与今天之前一致。 */
+ * 手机浏览器(W2540, Jing「iPhone Safari 在播放器里，请允许用户自己横过手机」): 网页转不了系统方向,
+ * 但用户自己把手机横过来时, 播放器里直接按真横屏排版, 不再弹「请转回竖屏」; 播放器以外照旧。 */
 (function () {
   "use strict";
   var ATTR = "data-cssos-sys-landscape";
@@ -19,7 +20,7 @@
   };
   var port = null;
   try { port = window.webkit.messageHandlers.cssosOrientation || null; } catch (_e) {}
-  if (!port || Math.min(screen.width, screen.height) > 540) return;   // 仅 iPhone
+  if (Math.min(screen.width, screen.height) > 540) return;   // 仅手机
 
   function shown(el) {
     return !!el && !el.hidden && !el.classList.contains("hidden") && getComputedStyle(el).display !== "none";
@@ -35,6 +36,25 @@
     ["cssosMarkMediaOrientation", "cssosSyncMvChromeLandscape", "cssosSyncMvPipelineLandscape"].forEach(function (k) {
       try { if (typeof globalThis[k] === "function") globalThis[k](); } catch (_e) {}
     });
+  }
+  if (!port) {
+    // 看手机本身的方向, 不看视口宽高: 键盘弹出会把视口压扁, 那不是用户转了手机。
+    var held = function () {
+      var o = screen.orientation && screen.orientation.type;
+      if (o) return o.indexOf("landscape") === 0;
+      return Math.abs(Number(window.orientation) || 0) === 90;
+    };
+    var follow = function () {
+      var on = held() && shown(document.getElementById("watch-panel"));
+      if (on === (root.getAttribute(ATTR) === "1")) return;
+      if (on) root.setAttribute(ATTR, "1"); else root.removeAttribute(ATTR);
+      relayout();
+      try { globalThis.cssosSyncRotateGate(); } catch (_e) {}
+    };
+    follow();
+    setInterval(follow, 250);
+    window.addEventListener("resize", function () { follow(); if (root.getAttribute(ATTR)) relayout(); }, { passive: true });
+    return;
   }
   // 横屏时灵动岛在左右两侧, 生成界面的文字要让开。
   var st = document.createElement("style");

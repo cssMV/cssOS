@@ -215,6 +215,8 @@
                    "transform", "transform-origin", "width", "height", "max-height"];
 
   function panel() { return document.getElementById("watch-panel"); }
+  /* W2539 — App 系统真横屏: 画布就是视口本身, 角度 0; 否则视口竖着, 画布转 90°。 */
+  function sysL() { return typeof globalThis.cssosSysLandscape === "function" && globalThis.cssosSysLandscape(); }
 
   /* 唯一判据 —— app.watch-face-crop.js 写的。这里只读, 不自己判方向。
    * W2377 起是三态: "1"=要转 / "0"=不转 / null=还没判定。 */
@@ -359,6 +361,7 @@
         'position:absolute;inset:0;pointer-events:none;z-index:8;}' +
       ':root{--cssos-stage-w:100vw;}' +
       '#watch-panel[data-media-rotated="1"]{--cssos-stage-w:100vh;}' +
+      'html[data-cssos-sys-landscape="1"] #watch-panel[data-media-rotated="1"]{--cssos-stage-w:max(100vw,100vh);}' +
       '#watch-panel[data-media-rotated="1"] #cssos-watch-social-rail{gap:0 !important;}' +
       '#watch-panel[data-media-rotated="1"] #cssos-watch-social-rail .csr-item{gap:1px !important;}' +
       '#watch-panel[data-media-rotated="1"] #cssos-watch-social-rail .csr-ic{' +
@@ -453,7 +456,7 @@
 
     el.style.setProperty(
       "transform",
-      "translate(-50%,-50%) rotate(90deg) translate(" +
+      "translate(-50%,-50%) rotate(" + (sysL() ? 0 : 90) + "deg) translate(" +
         Math.round(dx) + "px," + Math.round(dy) + "px)",
       "important"
     );
@@ -511,8 +514,8 @@
     }
     var on = (flag === "1");
     /* 横幅画布 = 100vh 宽 × 100vw 高, 与画面层逐字一致(face-crop 第 161-162 行)。 */
-    var Lw = window.innerHeight || 0;
-    var Lh = window.innerWidth || 0;
+    var Lw = (sysL() ? window.innerWidth : window.innerHeight) || 0;
+    var Lh = (sysL() ? window.innerHeight : window.innerWidth) || 0;
     ITEMS.forEach(function (spec) {
       var el = document.getElementById(spec.id);
       if (!el) return;
@@ -666,7 +669,7 @@
   try {
     var __birthMo = new MutationObserver(function (recs) {
       if (rotFlag() !== "1") return;                 // 没转屏 → 什么都不用做
-      var Lw = window.innerHeight || 0, Lh = window.innerWidth || 0;
+      var Lw = (sysL() ? window.innerWidth : window.innerHeight) || 0, Lh = (sysL() ? window.innerHeight : window.innerWidth) || 0;
       if (!(Lw > 0 && Lh > 0)) return;
       for (var i = 0; i < recs.length; i++) {
         var added = recs[i].addedNodes;

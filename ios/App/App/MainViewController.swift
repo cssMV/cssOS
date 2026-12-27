@@ -18,7 +18,36 @@ import AVFoundation
  * 通过把 Main.storyboard 的 customClass 设为本类生效 (仍继承
  * CAPBridgeViewController, Capacitor 功能不变).
  */
-class MainViewController: CAPBridgeViewController, WKUIDelegate {
+class MainViewController: CAPBridgeViewController, WKUIDelegate, WKScriptMessageHandler {
+
+    // CSSOS_WAVE_2539 20261227 — Jing「App整体锁定竖屏显示，但是播放器/MV界面和生成界面单独横屏显示」。
+    // 之前的横屏是网页用 CSS 转出来的, 系统键盘只跟【系统界面方向】走, 所以一直是竖的。
+    // 网页进播放器(横片源)/ 生成界面时发 "landscape", 离开时发 "portrait"
+    // (app.system-landscape.js)。其余时间仍只有竖屏, 与 Info.plist 一致。仅 iPhone。
+    private var stageLandscape = false
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        return stageLandscape ? .landscape : super.supportedInterfaceOrientations
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "cssosOrientation", message.frameInfo.isMainFrame,
+              UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let want = (message.body as? String) == "landscape"
+        guard want != stageLandscape else { return }
+        stageLandscape = want
+        if #available(iOS 16.0, *) {
+            setNeedsUpdateOfSupportedInterfaceOrientations()
+            // landscapeRight = 顶边朝手机右侧, 与网页原来的 rotate(90deg) 同向, 切换时画面不翻身。
+            view.window?.windowScene?.requestGeometryUpdate(
+                .iOS(interfaceOrientations: want ? .landscapeRight : .portrait)
+            ) { error in NSLog("[cssos] orientation update failed: \(error.localizedDescription)") }
+        } else {
+            let o: UIInterfaceOrientation = want ? .landscapeRight : .portrait
+            UIDevice.current.setValue(o.rawValue, forKey: "orientation")
+            UIViewController.attemptRotationToDeviceOrientation()
+        }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -50,6 +79,7 @@ class MainViewController: CAPBridgeViewController, WKUIDelegate {
     override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.allowsInlineMediaPlayback = true
+        configuration.userContentController.add(self, name: "cssosOrientation")   // W2539
         let wv = super.webView(with: frame, configuration: configuration)
         // CSSOS_WAVE — 真人数字演员采集需要摄像头/麦克风。iOS 15+ WKWebView 里 getUserMedia
         // 必须由 WKUIDelegate 的 requestMediaCapturePermission 显式授予, 否则权限框永不弹、

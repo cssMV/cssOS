@@ -13676,12 +13676,12 @@ body.cssos-cinema-mode #theme-switch {
 /* W2538 — body.cssos-typing(app.orientation-lock.js 写)= 正在输入。键盘把视口压得宽 > 高,
  * 媒体查询会误判成「手机横过来了」把整页盖住, 搜索框就没法打字。输入期间不设这道门。 */
 @media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
-  body:not(.cssos-typing) > *:not(#cssos-rotate-overlay) {
+  html:not([data-cssos-sys-landscape]) body:not(.cssos-typing) > *:not(#cssos-rotate-overlay) {
     opacity: 0 !important;
     pointer-events: none !important;
     user-select: none !important;
   }
-  body:not(.cssos-typing) > #cssos-rotate-overlay {
+  html:not([data-cssos-sys-landscape]) body:not(.cssos-typing) > #cssos-rotate-overlay {
     display: flex !important;
     opacity: 1 !important;
   }

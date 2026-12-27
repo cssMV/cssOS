@@ -125,7 +125,7 @@
         }
       })();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261227-w2538-typing" />
+    <link rel="stylesheet" href="style.css?v=20261227-w2539-syslandscape" />
     <!-- CSSOS_WAVE_588 线4 — 极简未来感视觉内核: 设计令牌 + 复用表面/对话框/空态。 -->
     <link rel="stylesheet" href="app.core-ui.css?v=20260602-w588r-core" />
     <!-- CSSOS_WAVE_714 — 真凶: style.watch.css(承载全部字幕/卡拉OK/情绪爆样式, 38 条 .watch-karaoke-word
@@ -2287,7 +2287,8 @@
          manifest "orientation":"portrait" handles PWA, screen.orientation
          .lock("portrait") covers Chrome Android, and an iOS Safari
          rotate-back overlay covers what Apple won't let us lock. -->
-    <script src="app.orientation-lock.js?v=20261227-w2538-typing2"></script>
+    <script src="app.orientation-lock.js?v=20261227-w2539-syslandscape"></script>
+    <script src="app.system-landscape.js?v=20261227-w2539"></script>
     <!-- CSSOS_WAVE_195 — Screen Wake Lock: keep display awake while
          any media element is playing OR the MV pipeline is running.
          Auto-releases when everything goes idle so battery survives. -->
@@ -2634,15 +2635,15 @@
     <script src="app.watch-media-overlays.js?v=20260823-w1889"></script>
     <script src="app.watch-deadmedia-fallback.js?v=20260820-w1842-logo"></script>
     <script src="app.watch-media-layout-p2100.js?v=20261123-w2379-stagew"></script>
-    <script src="app.watch-face-crop.js?v=20261215-w2526-kbd-latch"></script>
+    <script src="app.watch-face-crop.js?v=20261227-w2539-sysfill"></script>
     <!-- CSSOS_WAVE_2368 — 媒体转横屏时, MV 面板的功能键也跟着转 90°。
          必须排在 app.watch-face-crop.js 之后: 转不转的唯一判据
          (#watch-panel[data-media-rotated]) 由它写, 这边只读。
          还原 = 删掉这一行。 -->
-    <script src="app.mv-chrome-landscape.js?v=20261227-w2538-idmark2"></script>
+    <script src="app.mv-chrome-landscape.js?v=20261227-w2539-syslandscape"></script>
     <!-- W2493 — 生成面板整块转横屏(Jing 选 A)。必须排在 panel-drag / panel-shell-actions
          之后无所谓: 它们只在运行时按 data-mv-pipe-rot 查一次全局函数, 不在加载期耦合。 -->
-    <script src="app.mv-pipeline-landscape.js?v=20261215-w2529-cap-rot"></script>
+    <script src="app.mv-pipeline-landscape.js?v=20261227-w2539-syslandscape"></script>
     <script src="app.watch-title-marquee.js?v=20260822-w1856"></script>
     <script src="app.watch-playback-watchdog.js?v=20261206-w2446-hidden-stall"></script>
     <!-- CSSMV_POPUPS_THEME_FIX 20260425 #108 — Jing: light-theme paint

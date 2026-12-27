@@ -56557,8 +56557,8 @@ app.post("/api/actors/:id/wendao/save", express.json({ limit: "32kb" }), async (
     const question = String(b.question || "").trim().slice(0, 2000);
     const lang = String(b.lang || "").trim().slice(0, 12);
     if (!id || !answer) return res.status(400).json({ ok: false, code: "INVALID" });
-    const ar = await withClient((c) => c.query<{ name_zh: string | null; name_en: string | null }>(`SELECT name_zh, name_en FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
-    if (!ar.rows[0]) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    const ar = await withClient((c) => c.query<{ name_zh: string | null; name_en: string | null; visibility: string | null; owner_user_id: string | null }>(`SELECT name_zh, name_en, visibility, owner_user_id::text AS owner_user_id FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
+    if (!ar.rows[0] || await actorHiddenFromViewer(req, ar.rows[0])) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     const actorName = String(ar.rows[0].name_zh || ar.rows[0].name_en || "");
     const ins = await withClient((c) => c.query<{ id: string }>(
       `INSERT INTO wendao_saves (user_id, actor_id, actor_name, question, answer, lang) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id::text AS id`,
@@ -56579,8 +56579,8 @@ app.post("/api/actors/:id/wendao/share", express.json({ limit: "32kb" }), async 
     const answer = String(b.answer || "").trim().slice(0, 4000);
     const question = String(b.question || "").trim().slice(0, 2000);
     if (!id || !answer) return res.status(400).json({ ok: false, code: "INVALID" });
-    const ar = await withClient((c) => c.query<{ name_zh: string | null; name_en: string | null }>(`SELECT name_zh, name_en FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
-    if (!ar.rows[0]) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    const ar = await withClient((c) => c.query<{ name_zh: string | null; name_en: string | null; visibility: string | null; owner_user_id: string | null }>(`SELECT name_zh, name_en, visibility, owner_user_id::text AS owner_user_id FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
+    if (!ar.rows[0] || await actorHiddenFromViewer(req, ar.rows[0])) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
     const actorName = String(ar.rows[0].name_zh || ar.rows[0].name_en || "");
     const ins = await withClient((c) => c.query<{ sid: string }>(
       `INSERT INTO wendao_shares (sid, actor_id, actor_name, question, answer) VALUES (substr(replace(gen_random_uuid()::text,'-',''),1,16),$1,$2,$3,$4) RETURNING sid`,
@@ -56620,8 +56620,8 @@ app.post("/api/actors/:id/wendao/clip", (req, res) => {
       const b = (req.body || {}) as any;
       const question = String(b.question || "").trim().slice(0, 2000);
       const answer = String(b.answer || "").trim().slice(0, 4000) || "Face on Face · 问道";
-      const ar = await withClient((c) => c.query<{ name_zh: string | null; name_en: string | null }>(`SELECT name_zh, name_en FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
-      if (!ar.rows[0]) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+      const ar = await withClient((c) => c.query<{ name_zh: string | null; name_en: string | null; visibility: string | null; owner_user_id: string | null }>(`SELECT name_zh, name_en, visibility, owner_user_id::text AS owner_user_id FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
+      if (!ar.rows[0] || await actorHiddenFromViewer(req, ar.rows[0])) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
       const actorName = String(ar.rows[0].name_zh || ar.rows[0].name_en || "");
       const sid = crypto.randomBytes(8).toString("hex");   // 16 hex, 同 share 长度
       // W1591 — 社交平台(X/Facebook/LinkedIn/iOS)对 og:video 要 MP4/H.264; webm/vp9 会黑边/裁切/不播。

@@ -1396,11 +1396,10 @@ async function openMarketWorkPreview(work = {}, options = {}) {
       }
       const wid = String(targetWorkLocal?.id || targetWorkLocal?.work_id || "").trim();
       if (wid) {
-        const ok = pl.seekTo(wid);
-        if (!ok) {
-          await pl.refresh().catch(() => {});
-          pl.seekTo(wid);
-        }
+        // W2538 — 原来找不到就重拉整份列表再试一次, 仍找不到便放任游标停在第 0 首(= 串台)。
+        // alignTo 保证游标落在这一首上; 只在它够不着时才走老路。
+        if (typeof pl.alignTo === "function") pl.alignTo(targetWorkLocal);
+        else pl.seekTo(wid);
       }
     }
   } catch (_e) {}

@@ -4672,8 +4672,13 @@ type WorkTake = {
    * 【已经存在】的 kind='cover' 行(全库 2088 行), 按 (lang, version_no) 与音频版本对齐 ——
    * 不新增列、不另造表。 */
   cover_url: string | null;
+  /* CSSOS_WAVE_2538 20261227 — Jing:「旧的中日版本保留, 但不默认播放。」
+   * true = 只在用户自己点它时才放, 连播(♪1→♪2→…)跳过它。胶囊里照常可选, 字节一个不删。
+   * 标记写在版本行的 note 里(MANUAL_ONLY_MARK), 不新增列。这类版本必须排在自动播的版本之后。 */
+  manual?: boolean;
   source: "track" | "assets" | "versions";
 };
+const MANUAL_ONLY_MARK = "[manual-only]";
 
 /** 版本表里 lang IS NULL 的那一桶的键 —— 用不可能与真 lang 相撞的字面量, 不用空串。 */
 const TAKE_NULL_LANG = "__wmv_null_lang__";
@@ -4766,7 +4771,8 @@ async function loadTakeTotalDurations(workIds: string[]): Promise<Map<string, nu
       `SELECT work_id, lang, url, duration_secs
          FROM work_media_versions
         WHERE work_id = ANY($1::uuid[]) AND kind = 'audio' AND url IS NOT NULL AND url <> ''
-        ORDER BY work_id, COALESCE(lang,''), version_no ASC`, [ids]));
+          AND position($2 in COALESCE(note,'')) = 0   -- W2538: 只供手动选的旧版不在「点下去会听到的那一串」里
+        ORDER BY work_id, COALESCE(lang,''), version_no ASC`, [ids, MANUAL_ONLY_MARK]));
     vers = r.rows;
   } catch (e) { console.warn("[take-total] 读音频版本失败:", (e as Error)?.message?.slice(0, 120)); }
 
@@ -4835,7 +4841,7 @@ async function loadWorkTakes(workId: string): Promise<Map<string, WorkTake[]>> {
   };
   type VerRow = {
     lang: string | null; version_no: number; label: string | null;
-    url: string; subtitle_url: string | null; duration_secs: number | null;
+    url: string; subtitle_url: string | null; duration_secs: number | null; note: string | null;
   };
   // W2175 — 每一版自己的封面(kind='cover'), 按 (lang, version_no) 与音频版本对齐。
   type CovRow = { lang: string | null; version_no: number; url: string };
@@ -4852,7 +4858,7 @@ async function loadWorkTakes(workId: string): Promise<Map<string, WorkTake[]>> {
   } catch (e) { console.warn("[takes] 读语言轨失败:", (e as Error)?.message?.slice(0, 120)); }
   try {
     const r = await withClient((c) => c.query<VerRow>(
-      `SELECT lang, version_no, label, url, subtitle_url, duration_secs
+      `SELECT lang, version_no, label, url, subtitle_url, duration_secs, note
          FROM work_media_versions
         WHERE work_id = $1::uuid AND kind = 'audio' AND url IS NOT NULL AND url <> ''
         ORDER BY COALESCE(lang,''), version_no ASC`, [workId]));
@@ -5024,6 +5030,11 @@ async function loadWorkTakes(workId: string): Promise<Map<string, WorkTake[]>> {
              coverByVer.get(`${String(v.lang || "")}|${v.version_no}`) || null);   // W2175
       }
     }
+    // W2538 — 只供手动选的旧版。♪1 永远是默认播放的那一版, 不受此标记影响。
+    for (const t of list) {
+      if (t.take > 1 && vers.some((v) => String(v.note || "").includes(MANUAL_ONLY_MARK)
+          && takeDedupeKey(v.url) === takeDedupeKey(t.url))) t.manual = true;
+    }
     return list;
   };
 
@@ -5192,7 +5203,10 @@ app.get("/api/works/:id/language-tracks", async (req, res) => {
     for (const t of outTracks as any[]) {
       // 键必须带 voice —— 同一个 lang 可能有好几条声线, 只用 lang 会互相盖掉(实测 Jerusalem 5 条 zh)。
       const key = String(t?.lang || "") + "\u0001" + String(t?.voice || "auto");
-      const list = takesByTrack.get(key) || takesByTrack.get("") || [];
+      const full = takesByTrack.get(key) || takesByTrack.get("") || [];
+      /* W2538 — 只供手动选的旧版默认【不下发】: TV / Watch / Vision 已上架的版本会把 takes 从头
+       * 放到尾, 不认识 manual 标记。网页胶囊带 ?all_takes=1 来取全部。 */
+      const list = String(req.query.all_takes || "") === "1" ? full : full.filter((x) => !x.manual);
       t.takes = list;
       t.n_takes = list.length;
     }
@@ -57751,7 +57765,14 @@ app.get("/api/works/market", async (req, res) => {
            --   以后换默认曲目【只改置顶时间, 不动代码】。
            (CASE WHEN w.admin_pinned_at IS NOT NULL THEN 0 ELSE 1 END) ASC,
            w.admin_pinned_at DESC NULLS LAST,
-           (CASE WHEN w.is_real_video_mv THEN 0 ELSE 1 END) ASC,
+           -- CSSOS_WAVE_2534 20261216 — 【新作品新鲜期】(Jing 拍板): 头 30 天的新作与真视频并列同档,
+           --   档内照旧按 活媒体 → created_at DESC 排, 所以最新的自然冒到最前。30 天之外真视频照旧优先。
+           -- CSSOS_WAVE_2538 20261227 — 整部歌剧长期同档, 不受 30 天限制。
+           --   cssTV 首页只取前 48 部, 歌剧栏目就从这 48 部里挑; 库里 600 多部, 一部歌剧只要沉下去
+           --   就等于从栏目里消失(《時代を売らない》正是这样没的)。只靠新鲜期, 2027-01-15 会再掉一次。
+           (CASE WHEN w.is_real_video_mv
+                   OR w.work_type = 'opera'
+                   OR w.created_at > now() - interval '30 days' THEN 0 ELSE 1 END) ASC,
            -- CSSOS_WAVE_1287 — Jing「唐伯虎三部曲等新作不进 For You」根因: 这些作品媒体存在
            --   w.preview_audio_url / preview_video_url 列上(非 work_assets 表), 旧 CASE 只查 fm/a1/a2
            --   资产 → 误判'死媒体'降到底档 → 超 3 天宽限被埋出 feed 限额。音频本可播(serializer 兜底

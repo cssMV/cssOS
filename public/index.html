@@ -125,13 +125,13 @@
         }
       })();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261208-w2454-cssmvgone" />
+    <link rel="stylesheet" href="style.css?v=20261227-w2538-typing" />
     <!-- CSSOS_WAVE_588 线4 — 极简未来感视觉内核: 设计令牌 + 复用表面/对话框/空态。 -->
     <link rel="stylesheet" href="app.core-ui.css?v=20260602-w588r-core" />
     <!-- CSSOS_WAVE_714 — 真凶: style.watch.css(承载全部字幕/卡拉OK/情绪爆样式, 38 条 .watch-karaoke-word
          规则)此前【从未被任何页面加载】→ 字幕词无颜色规则、继承父淡绿白 = Jing 的"还绿"; 随机色/稳定/
          中央爆/[Music...] 一整轮 CSS 全部失效。在 style.css 之后加载它, 让 watch 面板按设计生效。 -->
-    <link rel="stylesheet" href="style.watch.css?v=20261206-w2450-nomixedunit" />
+    <link rel="stylesheet" href="style.watch.css?v=20261213-w2481-subcenter" />
     <!-- CSSOS_WAVE_525 — style.mv-pipeline.css 已移除: 改由 cssosLoadPanel("mv-pipeline") 启动面板时动态注入(见 app.panel-manifest.js CSSOS_PANEL_CSS). -->
 
     <!-- CSSOS_WAVE_1836 — Meta Pixel 补装到主应用页。
@@ -2287,7 +2287,7 @@
          manifest "orientation":"portrait" handles PWA, screen.orientation
          .lock("portrait") covers Chrome Android, and an iOS Safari
          rotate-back overlay covers what Apple won't let us lock. -->
-    <script src="app.orientation-lock.js?v=20260522-w351-zindex"></script>
+    <script src="app.orientation-lock.js?v=20261227-w2538-typing2"></script>
     <!-- CSSOS_WAVE_195 — Screen Wake Lock: keep display awake while
          any media element is playing OR the MV pipeline is running.
          Auto-releases when everything goes idle so battery survives. -->
@@ -2297,7 +2297,7 @@
     <script src="app.civ-language-map.js?v=20261227-w2496-ijaw"></script>
     <!-- CSSOS_WAVE_121 — work-id binding: every watch render flushes
          asset caches first to prevent 张冠李戴. -->
-    <script src="app.work-id-binding.js?v=20261130-w2416"></script>
+    <script src="app.work-id-binding.js?v=20261227-w2538-idmark"></script>
     <!-- CSSOS_WAVE_1785 — 串台探测器: 只观测不修改, 每秒比对四条道的 owner。
          必须排在 work-id-binding 之后(它依赖 cssosCurrentWorkId / cssosCurrentGen)。 -->
     <script src="app.crosstalk-probe.js?v=20260922-w2141-vidreg"></script>
@@ -2354,12 +2354,12 @@
          fetch is in flight before the rest of boot. The router waits
          for openMarketWorkPreview to be defined before invoking, so
          load-order timing isn't critical — this is just the head start. -->
-    <script src="app.share-link-router.js?v=20260925-w2189-ctalasttake"></script>
+    <script src="app.share-link-router.js?v=20261227-w2538-manualtake"></script>
     <script src="app.download-menu.js?v=20260506-phase-b"></script>
     <script src="app.mv-language-picker-shim.js?v=20260606-w666"></script>
     <!-- W2116 第3步 — ♪N 无上限: 「这首有几版」的唯一判据。必须在播放器/队列/字幕之前。 -->
-    <script src="app.takes.js?v=20261105-w2269-preepic-take2"></script>
-    <script src="app.mv-language-pill.js?v=20260925-w2199-activehead"></script>
+    <script src="app.takes.js?v=20261227-w2538-manualtake"></script>
+    <script src="app.mv-language-pill.js?v=20261227-w2538-manualtake"></script>
     <script src="app.up-next-strip.js?v=20260925-w2188-nodupgate"></script>
     <!-- CSSOS_WAVE_2394 — 全平台列表触底加载的唯一真源(哨兵 + IntersectionObserver).
          必须排在 watch-search / market-commerce / works-center 之前: 那三处在
@@ -2394,7 +2394,7 @@
     <script defer src="app.flagship-badges.js?v=20261202-w2439-badgeguard"></script>
     <script defer src="app.video-slideshow-fallback.js?v=20261127-w2392c-respectuserpause"></script>
     <script src="app.karaoke-active-word.js?v=20260507-emotion"></script>
-    <script src="app.emotion-subtitle-engine.js?v=20260922-w2138-subct"></script>
+    <script src="app.emotion-subtitle-engine.js?v=20261227-w2538-alltakes"></script>
     <script src="app.karaoke-settings-ui.js?v=20260507-fs-panel"></script>
     <script src="app.js?v=20261208-w2461-cleanup"></script>
     <!-- CSSOS_MV_FLOW_RESTORE 20260505 — block moved further down
@@ -2437,16 +2437,16 @@
          Load it BEFORE app.watch-ui.js so buildWatchFontCatalogModule() can
          see the manifest on first call. -->
     <script src="app.watch-font-manifest.js?v=20260729-w1793-drop-local-fonts"></script>
-    <script src="app.playlists.js?v=20260925-w2186g-keeptake"></script>
+    <script src="app.playlists.js?v=20261227-w2538-queuefollow2"></script>
     <script src="app.emotion-fx.js?v=20261202-w2434b-burstwrap"></script>
     <script src="app.emotion-fx-panel.js?v=20260720-w1765-tune-tooltip-t"></script>
     <script src="app.subtitle-tune.js?v=20260618-w995"></script>
     <script src="app.subtitle-wave-editor.js?v=20260720-w1766-tune-hub"></script>
-    <script src="app.watch-ui.js?v=20261206-w2451-autoplayreport"></script>
+    <script src="app.watch-ui.js?v=20261227-w2538-nostandin"></script>
     <script src="app.audio-diag.js?v=20260604-w630-cleanup"></script>
     <script src="app.watch-control-capsule.js?v=20261202-w2434-noreorderloop"></script>
     <!-- CSSOS_WAVE_561 20260531 — Jing — 底部信息互相礼让堆叠 + 多语言国旗胶囊. -->
-    <script src="app.watch-bottom-stack.js?v=20261202-w2427b-memo"></script>
+    <script src="app.watch-bottom-stack.js?v=20261213-w2481-subcenter"></script>
     <script src="app.lang-flag-pills.js?v=20261208-w2461-cleanup"></script>
     <!-- CSSOS_WAVE_1880 — 多画面胶囊(幻灯/混合视频/真视频), 必须在 lang-flag-pills 之后 -->
     <script src="app.watch-visual-pills.js?v=20261209-w2471-resdur"></script>
@@ -2455,7 +2455,7 @@
     <script src="app.my-voice-entry.js?v=20260602-w587y-langrow"></script>
     <!-- CSSOS_WAVE_250 20260520 — Jing: TikTok 式进主界面自动播放 +
          上下滑切换. 须在 app.watch-ui.js / app.playlists.js 之后加载. -->
-    <script src="app.autoplay-feed.js?v=20260925-w2195g-pinforyou"></script>
+    <script src="app.autoplay-feed.js?v=20261227-w2538-queuefollow"></script>
     <script src="app.appstore-ribbon.js?v=20261101-w2264-ribbon-paused"></script>
     <script src="app.mobile-app-cta.js?v=20260708-w1603-cta-abovedock"></script>
     <script src="app.appstore-panel.js?v=20260708-w1633-apps"></script>
@@ -2472,7 +2472,7 @@
     <script src="app.watch-price-strip.js?v=20260602-w588f-icons"></script>
     <!-- CSSOS_WAVE_1118 — 影院右轨(TikTok 位)重启: 纯叠加层(评论/聆听/观赏/打赏/买断/AI + 计数),
          只藏价格条/AI FAB/旧头像, 绝不碰 emotion-fx / 字幕行 / 多语言(上次"只显两字"的元凶不再). -->
-    <script src="app.watch-social-rail.js?v=20261123-w2378-edge8"></script>
+    <script src="app.watch-social-rail.js?v=20261209-w2473b-autohide"></script>
     <!-- CSSOS_WAVE_1119 — 右轨配套: 左下标题摘要(标题·进度·@作者·时长·摘要)+ 弹幕(评论左下窄道弹入上飘)。
          纯叠加层, 不碰 emotion-fx/字幕/bottom-stack。 -->
     <script src="app.watch-cinema-caption.js?v=20260925-w2187-takedur"></script>
@@ -2499,7 +2499,7 @@
     <script src="app.pill-bar.js?v=20260925-w2192-multiactive"></script>
     <!-- CSSOS_WAVE_576 20260531 — Jing — 通用【左凹向激活】兜底(宪法 :has 在 iOS 被剥, 左凹失效). -->
     <script src="app.pill-left-concave.js?v=20261202-w2427-noclasschurn"></script>
-    <script src="app.market-commerce.js?v=20261128-w2394"></script>
+    <script src="app.market-commerce.js?v=20261227-w2538-queuefollow"></script>
     <!-- CSSOS_WAVE_220A 20260519 — Jing: title edit/refine button was
          implemented but never loaded. Wiring it in now. -->
     <script src="app.title-edit-refine.js?v=20260603-w588w-selfheal"></script>
@@ -2634,12 +2634,15 @@
     <script src="app.watch-media-overlays.js?v=20260823-w1889"></script>
     <script src="app.watch-deadmedia-fallback.js?v=20260820-w1842-logo"></script>
     <script src="app.watch-media-layout-p2100.js?v=20261123-w2379-stagew"></script>
-    <script src="app.watch-face-crop.js?v=20261123-w2377-tristate"></script>
+    <script src="app.watch-face-crop.js?v=20261215-w2526-kbd-latch"></script>
     <!-- CSSOS_WAVE_2368 — 媒体转横屏时, MV 面板的功能键也跟着转 90°。
          必须排在 app.watch-face-crop.js 之后: 转不转的唯一判据
          (#watch-panel[data-media-rotated]) 由它写, 这边只读。
          还原 = 删掉这一行。 -->
-    <script src="app.mv-chrome-landscape.js?v=20261123-w2389-curtain-on"></script>
+    <script src="app.mv-chrome-landscape.js?v=20261227-w2538-idmark2"></script>
+    <!-- W2493 — 生成面板整块转横屏(Jing 选 A)。必须排在 panel-drag / panel-shell-actions
+         之后无所谓: 它们只在运行时按 data-mv-pipe-rot 查一次全局函数, 不在加载期耦合。 -->
+    <script src="app.mv-pipeline-landscape.js?v=20261215-w2529-cap-rot"></script>
     <script src="app.watch-title-marquee.js?v=20260822-w1856"></script>
     <script src="app.watch-playback-watchdog.js?v=20261206-w2446-hidden-stall"></script>
     <!-- CSSMV_POPUPS_THEME_FIX 20260425 #108 — Jing: light-theme paint
@@ -2672,8 +2675,8 @@
          renderDeliveryDigestSummaryModule that app.cssmv-governance.js
          calls at top-level), but BEFORE app.boot.js so the bridges are
          present when boot wires up event handlers. -->
-    <script src="app.panel-shell-actions.js?v=20260823-w1874-exitfs"></script>
-    <script src="app.panel-drag.js?v=20260505c-end"></script>
+    <script src="app.panel-shell-actions.js?v=20261213-w2493-rot-resize"></script>
+    <script src="app.panel-drag.js?v=20261213-w2493-rot-drag"></script>
     <script src="app.panel-focus.js?v=20260530-w506-revert"></script>
     <script src="app.i18n-hierarchy-defaults.js?v=20260926-w2210-kill-engine-panels"></script>
     <script src="app.theme-quick-toggle.js?v=20260527-w461-pill-bar"></script>
@@ -3466,7 +3469,7 @@
     <!-- CSSOS_WAVE_2038 的法人行(审核员/爬虫读的公司名·属地·联系方式), W2114 起挂在 body 下、
          position:fixed 贴屏幕最底边。放 body 直属子节点是硬要求 —— 任何带 transform/filter 的
          祖先都会把 fixed 变成相对它自己定位。 -->
-    <div class="site-intro site-legal">
+    <div class="site-intro site-legal" id="cssos-site-legal">
       <span>&copy; 2026 CSS Studio LLC</span><span class="sep">&middot;</span><span>Washington, DC</span><span class="sep">&middot;</span><a href="mailto:admin@cssstudio.app">admin@cssstudio.app</a>
     </div>
   </body>

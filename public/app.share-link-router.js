@@ -645,7 +645,8 @@
          * (单版作品 / 还没加载好)就按老规矩弹, 一个字不改。 */
         try {
           var _ts = globalThis.__cssosTakeState;
-          if (_ts && Number(_ts.count) > 1 && (Number(_ts.take) || 1) < Number(_ts.count)) return;
+          var _tn = _ts && Number(_ts.autoCount || _ts.count);   // W2538
+          if (_tn > 1 && (Number(_ts.take) || 1) < _tn) return;
         } catch (_tkErr) {}
         var u = globalThis.authState && globalThis.authState.user;
         var tier = String(

@@ -147,13 +147,34 @@
 
   function syncOverlay() {
     if (!isPhoneFormFactor()) return;
+    /* W2538 — 正在打字 = 键盘把视口压扁了(宽 > 高), 不是用户转了手机。
+     * 这时弹「请转回竖屏」会盖住搜索框, 根本没法输入。等键盘收起再判。 */
     const overlay = ensureRotateOverlay();
+    if (document.body.classList.contains("cssos-typing")) { overlay.style.display = "none"; return; }
     overlay.style.display = isLandscapeNow() ? "flex" : "none";
   }
 
   function bindOverlay() {
     syncOverlay();
     const wrap = () => syncOverlay();
+    // W2538 — 输入状态写在 body 上, style.css 那道横屏门也认它。收键盘有动画, 晚 500ms 再撤。
+    let typingOff = 0;
+    const editable = (n) => !!n && (n.isContentEditable || /^(TEXTAREA|SELECT)$/.test(n.tagName)
+      || (n.tagName === "INPUT" && !/^(button|checkbox|radio|range|submit|reset|file|color|image)$/i.test(n.type)));
+    document.addEventListener("focusin", (e) => {
+      if (!editable(e.target)) return;
+      clearTimeout(typingOff);
+      document.body.classList.add("cssos-typing");
+      syncOverlay();
+    }, true);
+    document.addEventListener("focusout", () => {
+      clearTimeout(typingOff);
+      typingOff = setTimeout(() => {
+        if (editable(document.activeElement)) return;
+        document.body.classList.remove("cssos-typing");
+        syncOverlay();
+      }, 500);
+    }, true);
     try { window.addEventListener("resize", wrap, { passive: true }); } catch (_) {}
     try { window.addEventListener("orientationchange", wrap, { passive: true }); } catch (_) {}
     try {

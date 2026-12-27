@@ -38,7 +38,14 @@ function attachPanelDragBridge() {
       dragging = true;
       panel.classList.add("dragging");
       focusPanel(panel);
-      const rect = panel.getBoundingClientRect();
+      /* CSSOS_WAVE_2493 20261213 — 转过 90° 的面板(目前只有生成面板)要按【布局盒】取起手偏移。
+       * getBoundingClientRect() 给的是【视觉盒】(已经把 transform 算进去了), 而下面
+       * 写回去的 style.left 是布局左 —— 两者差 (w-h)/2, 不减掉就会在按下去那一瞬间整块跳。
+       * 平移本身不受旋转影响, 所以这里**只修常数偏移, 不做向量逆旋转**(逆旋转是缩放才要的)。 */
+      const rect = (panel.getAttribute("data-mv-pipe-rot") === "1"
+                    && typeof globalThis.cssosPipeLayoutBox === "function")
+        ? globalThis.cssosPipeLayoutBox(panel)
+        : panel.getBoundingClientRect();
       offsetX = event.clientX - rect.left;
       offsetY = event.clientY - rect.top;
       event.preventDefault();
@@ -68,7 +75,15 @@ function attachPanelDragBridge() {
       spawnDragTrail(event);
       const proposedLeft = event.clientX - offsetX;
       const proposedTop = event.clientY - offsetY;
-      setPanelPosition(panel, proposedLeft, proposedTop);
+      /* W2493 — 转过的面板不走 setPanelPosition: 它按【视觉盒】尺寸夹 left/top(布局值),
+       * 转过之后视觉宽 = 元素高, 夹出来的边界是错的; 而且它最后一句会写 transform:"none"。
+       * 专用版夹的是视觉盒(面板宪法第 2 条要保的正是这个), 并且不碰 transform。 */
+      if (panel.getAttribute("data-mv-pipe-rot") === "1"
+          && typeof globalThis.cssosSetRotatedPanelPosition === "function") {
+        globalThis.cssosSetRotatedPanelPosition(panel, proposedLeft, proposedTop);
+      } else {
+        setPanelPosition(panel, proposedLeft, proposedTop);
+      }
     };
 
     handle.addEventListener("pointermove", onPointerMove);

@@ -1148,6 +1148,9 @@
       try {
         globalThis.__cssosTakeState = {
           workId: _workId, take: _activeTake, count: takeObjs.length,
+          // W2538 — 连播只放到这一版为止(后面的是「只供手动选」的旧版)
+          autoCount: (cur && globalThis.cssosTakes && globalThis.cssosTakes.autoCount
+            && globalThis.cssosTakes.autoCount(cur)) || takeObjs.length,
         };
       } catch (_e) {}
 
@@ -1163,7 +1166,7 @@
         var _pt = Math.floor(Number(globalThis.__cssosPendingTake || 0));
         // W2116 — -1 = 「最后一版」。倒着听时队列还不知道这首有几版(卡片只有两格),
         // 就送这个哨兵过来, 由手里有真数组的播放器解析。
-        if (_pt === -1) _pt = takeObjs.length || 1;
+        if (_pt === -1) _pt = globalThis.__cssosTakeState.autoCount || takeObjs.length || 1;
         if (_pt >= 1 && _pt <= takeObjs.length && _activeTake !== _pt && cur && cur.status === "ready") {
           globalThis.__cssosPendingTake = 0;
           switchToLanguage(cur, _pt);
@@ -1274,7 +1277,7 @@
   async function poll() {
     if (!_workId) return;
     try {
-      var r = await fetch("/api/works/" + encodeURIComponent(_workId) + "/language-tracks", {
+      var r = await fetch("/api/works/" + encodeURIComponent(_workId) + "/language-tracks?all_takes=1", {
         credentials: "include",
       });
       var j = await r.json();

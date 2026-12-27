@@ -465,10 +465,12 @@
    * 也不做 —— 下一轮 sync 再来。 */
   function adoptWatermark() {
     try {
-      var chip = document.getElementById("watch-share-info-chip");
-      if (!chip) return;
+      /* W2538 — 作品 ID(#watch-work-id)同样是随机浮现的水印, 一起进舞台, 跟着转横屏。 */
+      var marks = [document.getElementById("watch-share-info-chip"),
+        document.getElementById("watch-work-id")].filter(Boolean);
       var stage = document.getElementById("cssos-watermark-stage");
-      if (stage && chip.parentNode === stage) return;
+      marks = marks.filter(function (m) { return !stage || m.parentNode !== stage; });
+      if (!marks.length) return;
       if (!stage) {
         var screen = document.querySelector("#watch-panel .watch-screen");
         if (!screen) return;
@@ -476,7 +478,7 @@
         stage.id = "cssos-watermark-stage";
         screen.appendChild(stage);
       }
-      if (chip.parentNode !== stage) stage.appendChild(chip);
+      marks.forEach(function (m) { stage.appendChild(m); });
     } catch (_e) {}
   }
 
@@ -695,6 +697,20 @@
     var __birthOrigSync = sync;
     sync = function () { __birthWatch(); return __birthOrigSync.apply(this, arguments); };
     globalThis.cssosSyncMvChromeLandscape = sync;
+  } catch (_e) {}
+
+  /* W2538 — 搜索框的高度会变(从隐藏到显示、弹出结果列表)。等 500ms 那一拍才重摆, 中间它就按
+   * 旧尺寸歪在一边, 看着像在横竖之间跳。尺寸一变就在同一帧里重摆。 */
+  try {
+    var __sb = null;
+    var __sbRo = new ResizeObserver(function () { sync(); });
+    var __sbWatch = function () {
+      var el = document.getElementById("watch-search-box");
+      if (el && el !== __sb) { if (__sb) __sbRo.unobserve(__sb); __sb = el; __sbRo.observe(el); }
+    };
+    __sbWatch();
+    document.addEventListener("focusin", function () { __sbWatch(); sync(); }, true);
+    window.addEventListener("cssos:work-id-changed", __sbWatch, { passive: true });
   } catch (_e) {}
 
   ["resize", "orientationchange"].forEach(function (ev) {

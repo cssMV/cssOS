@@ -647,9 +647,10 @@
       if (flashing) return;
       flashing = true;
       // 随机位置(留边距, 避开正中大标题区与底部信息行)
-      var r = screen.getBoundingClientRect();
-      var w = r.width || 360, h = r.height || 640;
-      var left = Math.round(8 + Math.random() * Math.max(8, w - 120));
+      // W2538 — 按【自己所在的那块画布】量(offset* 不受旋转影响): 转横屏时画布是 812×375, 不是竖视口。
+      var box = el.offsetParent || screen;
+      var w = box.offsetWidth || 360, h = box.offsetHeight || 640;
+      var left = Math.round(8 + Math.random() * Math.max(8, w - 170));
       // 纵向偏上/偏下两段随机, 避开中间 35%~62% 的主标题/人物区
       var topFrac = Math.random() < 0.5 ? (0.04 + Math.random() * 0.26) : (0.66 + Math.random() * 0.24);
       var top = Math.round(topFrac * h);

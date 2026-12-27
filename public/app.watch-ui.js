@@ -10674,7 +10674,8 @@ function queueStructuredWatchAdvanceModule() {
     await openWatchPreviewFlowModule({
       preferredTab: "mv",
       clearLimit: true,
-      allowDemoFallback: false
+      allowDemoFallback: false,
+      stayOnWork: true   // W2538 — 已经切到下一部了, 它没有视频也不许换成别的作品
     });
   }, 220);
 }
@@ -12510,7 +12511,8 @@ async function openWatchPreviewFlowModule({
   tryRegistry = false,
   showEmptyToast = false,
   allowDemoFallback = false,
-  preferLatestOwned = false
+  preferLatestOwned = false,
+  stayOnWork = false
 } = {}) {
   // CSSOS_WAVE_269 20260521 — Jing 根因修复(打开 watch 即冻死主线程): 这个流程
   // 存在互相递归 —— openWatchPreviewFlowModule → openLatestOwnedWorkPreviewModule
@@ -12592,6 +12594,12 @@ async function openWatchPreviewFlowModule({
   }
   const usedCurrent = await ensureWatchPanelPreviewPlayback();
   if (usedCurrent) return true;
+  /* CSSOS_WAVE_2538 20261227 — Jing:「无论播放《唐伯虎》《声声慢》还是别的什么歌曲, 总是串台到
+   * 播放《不出售的时代》。」真凶就是下面这个「保底」: 用户点开的歌【没有视频】(音频+幻灯)时会走到
+   * 这里, 而保底是【打开最近更新的自有作品】—— 账号里最新的正是那部歌剧, 于是点什么都换成它。
+   * 保底只服务于「面板打开了但没指定放什么」。已经指定了作品, 就绝不许换成别的:
+   * 这首的声音由音轨那条路起播(cssosMountLanguagePill / audio-authority), 不需要替身。 */
+  if (stayOnWork) return false;
   if (!preferLatestOwned) {
     const openedLatest = await openLatestOwnedWorkPreviewModule();
     if (openedLatest) {
@@ -13172,7 +13180,7 @@ async function renderMarketWorkPreviewIntoWatchModule({
       attemptWatchVideoPlaybackModule({ allowFallback: true });
     }
   } else {
-    await openWatchPreviewFlowModule({ preferredTab: "mv", clearLimit: false });
+    await openWatchPreviewFlowModule({ preferredTab: "mv", clearLimit: false, stayOnWork: true });
   }
   if (watchSubtitle && watchSubtitle.textContent && !watchSubtitle.textContent.includes("30")) {
     safeSetWatchSubtitleModule(subtitle);

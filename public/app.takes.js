@@ -74,7 +74,7 @@
     var raw = Array.isArray(o.takes) ? o.takes : null;
     var list = [];
     var seen = Object.create(null);
-    function push(url, dur, subUrl, label, source, coverUrl) {
+    function push(url, dur, subUrl, label, source, coverUrl, manual) {
       var u = s(url);
       if (!u) return;
       var k = key(u);
@@ -92,13 +92,14 @@
         /* CSSOS_WAVE_2175 20260925 — 这一版自己的封面。null = 回退作品封面。
          * 老字段那条路(legacy)没有版本号, 也就没有对应封面 —— 保持 null, 行为不变。 */
         cover_url: s(coverUrl) || null,
+        manual: manual === true,   // W2538 — 只供用户手动选, 连播跳过
         source: source || "legacy",
       });
     }
     if (raw && raw.length) {
       for (var i = 0; i < raw.length; i++) {
         var t = raw[i] || {};
-        push(t.url, t.duration_secs, t.subtitle_url, t.label, t.source || "server", t.cover_url);
+        push(t.url, t.duration_secs, t.subtitle_url, t.label, t.source || "server", t.cover_url, t.manual === true);
       }
       if (list.length) return list;
     }
@@ -115,6 +116,13 @@
 
   /** 有几版。0 = 这条轨还没有可播的音频。 */
   function takeCount(o) { return takesOf(o).length; }
+
+  /** W2538 — 【连播】要放几版: 从 ♪1 数到第一个「只供手动选」之前。胶囊仍显示全部版本。 */
+  function autoTakeCount(o) {
+    var list = takesOf(o), n = 0;
+    while (n < list.length && !(n > 0 && list[n].manual)) n++;
+    return n;
+  }
 
   /**
    * 第 n 版(1-based)。越界就钳回合法范围 —— 调用方永远拿得到一个能播的东西,
@@ -186,7 +194,7 @@
 
 
   globalThis.cssosTakes = {
-    of: takesOf, count: takeCount, at: takeAt, url: takeUrl, subtitleUrl: takeSubtitleUrl,
+    of: takesOf, count: takeCount, autoCount: autoTakeCount, at: takeAt, url: takeUrl, subtitleUrl: takeSubtitleUrl,
     coverUrl: takeCoverUrl,   // W2175
   };
   // 短别名, 调用点读起来干净。

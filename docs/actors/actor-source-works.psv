@@ -1,0 +1,328 @@
+# 演员 → 出处作品。格式: 《中文作品名》|English title|actor key(空格分隔, 省略 act-ext-; 其它前缀写全, 如 act-civ-)
+# 只收【确有其书/其剧】的人物。史实人物、只有口头传说的人物不写, 卡片只显示文明。
+《西游记》|Journey to the West|act-civ-sun-wukong baigujing niu-mowang princess-iron-fan red-boy sha-wujing zhu-bajie taibai-jinxing
+《封神演义》|Investiture of the Gods|act-legend-daji jiang-ziya nezha shen-gongbao
+《山海经》|Classic of Mountains and Seas|jingwei kuafu xingtian xihe changxi di-jun yinglong nvba
+《淮南子》|Huainanzi|
+《列子》|Liezi|yugong
+《红楼梦》|Dream of the Red Chamber|jia-baoyu lin-daiyu wang-xifeng xue-baochai
+《水浒传》|Water Margin|hu-sanniang li-kui lin-chong lu-zhishen song-jiang wu-song
+《三国演义》|Romance of the Three Kingdoms|act-civ-diaochan
+《西厢记》|Romance of the Western Chamber|cui-yingying hongniang
+《窦娥冤》|The Injustice to Dou E|dou-e
+《牡丹亭》|The Peony Pavilion|du-liniang chunxiang
+《聂隐娘》|Nie Yinniang|nie-yinniang
+《柳毅传》|The Tale of Liu Yi|liu-yi
+《木兰辞》|Ballad of Mulan|
+《白蛇传》|Legend of the White Snake|xiaoqing xu-xian fahai
+《梁山伯与祝英台》|The Butterfly Lovers|liang-shanbo zhu-yingtai
+《孟姜女》|Lady Meng Jiang|meng-jiangnu
+《杨家将演义》|Generals of the Yang Family|mu-guiying
+《聊斋志异》|Strange Tales from a Chinese Studio|nie-xiaoqian yingning
+《天仙配》|Marriage of the Fairy Princess|seventh-fairy dong-yong
+《牛郎织女》|The Cowherd and the Weaver Girl|
+《道德经》|Tao Te Ching|
+《孙子兵法》|The Art of War|
+《警世通言》|Stories to Caution the World|yu-tangchun wang-jinglong cui-xiuxiu cui-ning
+《醒世恒言》|Stories to Awaken the World|hua-kui qin-zhong-oil qiao-taishou su-xiaomei
+《喻世明言》|Stories to Instruct the World|jiang-xingge wang-sanqiao jin-yunu mo-ji teng-daiyin
+《初刻拍案惊奇》|Slapping the Table in Amazement|wen-ruoxu
+《救风尘》|Rescuing a Courtesan|
+《望江亭》|The Riverside Pavilion|
+《赵氏孤儿》|The Orphan of Zhao|zhao-orphan
+《倩女离魂》|The Soul of Qiannü Leaves Her Body|
+《墙头马上》|Over the Wall, on Horseback|
+《张生煮海》|Student Zhang Boils the Sea|
+《琵琶记》|The Tale of the Pipa|
+《霍小玉传》|The Tale of Huo Xiaoyu|
+《南柯太守传》|The Governor of Nanke|
+《桃花扇》|The Peach Blossom Fan|
+《长生殿》|The Palace of Eternal Life|
+《秦香莲》|Qin Xianglian|qin-xianglian chen-shimei
+《红鬃烈马》|The Red-Maned Steed|wang-baochuan xue-pinggui
+《宝莲灯》|The Magic Lotus Lantern|
+《女驸马》|The Female Prince Consort|
+《再生缘》|Love Reincarnate|
+《东游记》|Journey to the East|he-xiangu tieguai-li zhongli-quan zhang-guolao lan-caihe han-xiangzi cao-guojiu lu-dongbin
+《洛神赋》|Rhapsody on the Goddess of the Luo|
+《高唐赋》|Rhapsody on Gaotang|
+《续玄怪录·定婚店》|The Inn of Betrothal|
+《九歌》|The Nine Songs|hebo
+《搜神记》|In Search of the Supernatural|ganjiang moye mei-jianchi
+《搜神后记》|Further Search for the Supernatural|
+《幽明录》|Records of the Hidden and Visible Worlds|
+《神仙传》|Biographies of Divine Immortals|
+《后汉书》|Book of the Later Han|
+《述异记》|Tales of the Strange|
+《异苑》|Garden of Marvels|
+《酉阳杂俎》|Miscellaneous Morsels from Youyang|
+《虬髯客传》|The Curly-Bearded Stranger|
+《红线传》|The Tale of Hongxian|
+《昆仑奴》|The Kunlun Servant|
+《李娃传》|The Tale of Li Wa|
+《任氏传》|The Tale of Miss Ren|
+《枕中记》|The World Inside a Pillow|
+《柳氏传》|The Tale of Lady Liu|
+《四郎探母》|The Fourth Son Visits His Mother|
+《五虎平西前传》|Five Tigers Conquer the West|shuangyang-gongzhu
+《隋唐演义》|Romance of the Sui and Tang|
+《说唐》|Tales of the Tang|luo-yi wu-yunzhao xiong-kuohai wu-tianxi shang-shitu xin-wenli wei-wentong yang-lin-sui pei-yuanqing you-junda
+《罗通扫北》|Luo Tong Sweeps the North|luo-tong
+《薛仁贵征东》|Xue Rengui Conquers the East|xue-rengui liu-yingchun gai-suwen zhang-shigui
+《薛丁山征西》|Xue Dingshan Conquers the West|xue-dingshan xue-jinlian dou-xiantong chen-jinding yang-fan
+《薛刚反唐》|Xue Gang Rebels Against the Tang|
+《三侠五义》|The Seven Heroes and Five Gallants|
+《儒林外史》|The Scholars|
+《镜花缘》|Flowers in the Mirror|
+《说岳全传》|The Story of Yue Fei|
+《阿诗玛》|Ashima|ashima
+《江格尔》|Epic of Jangar|jangar
+《格萨尔王传》|Epic of King Gesar|gesar drukmo
+《玛纳斯》|Epic of Manas|manas semetei kanykei
+《伊利亚特》|The Iliad|agamemnon ajax andromache hector paris-of-troy patroclus priam
+《奥德赛》|The Odyssey|penelope telemachus calypso circe odysseus polyphemus nausicaa eurycleia laertes-ithaca eumaeus antinous-suitor scylla sirens
+《美狄亚》|Medea|act-legend-medea
+《安提戈涅》|Antigone|antigone haemon ismene
+《俄狄浦斯王》|Oedipus Rex|oedipus tiresias jocasta creon-thebes
+《奥瑞斯忒亚》|The Oresteia|clytemnestra cassandra electra orestes pylades aegisthus
+《在奥利斯的伊菲革涅亚》|Iphigenia in Aulis|iphigenia
+《七将攻忒拜》|Seven Against Thebes|eteocles polynices
+《希波吕托斯》|Hippolytus|phaedra hippolytus
+《阿尔刻提斯》|Alcestis|alcestis admetus
+《酒神的伴侣》|The Bacchae|pentheus
+《菲罗克忒忒斯》|Philoctetes|philoctetes
+《吕西斯特拉忒》|Lysistrata|lysistrata
+《阿尔戈英雄纪》|The Argonautica|jason
+《神谱》|Theogony|typhon echidna
+《变形记》|Metamorphoses|narcissus echo-nymph arachne daphne callisto phaethon baucis philemon hyacinthus
+《金驴记》|The Golden Ass|psyche
+《埃涅阿斯纪》|The Aeneid|aeneas act-legend-dido laocoon sinon
+《荷马史诗》|Homeric epics|
+《摩诃婆罗多》|Mahabharata|bhima drona shakuni act-legend-draupadi abhimanyu bhishma duryodhana ekalavya gandhari ghatotkacha karna kunti satyavati yudhishthira nala damayanti savitri act-civ-arjuna
+《罗摩衍那》|Ramayana|hanuman act-legend-kaikeyi act-legend-ravana act-legend-sita jatayu kumbhakarna lakshmana rama shurpanakha vibhishana
+《沙恭达罗》|Shakuntala|shakuntala
+《摩罗维迦与火友王》|Malavikagnimitra|
+《优哩婆湿》|Vikramorvashiyam|urvashi
+《小泥车》|The Little Clay Cart|
+《惊梦记》|The Vision of Vasavadatta|
+《脚镯记》|Silappatikaram|kannagi
+《瑜伽经》|Yoga Sutras|
+《沃尔松格萨迦》|Volsunga Saga|sigurd act-legend-brunnhilde gudrun gunnar fafnir regin sigmund signy
+《埃达》|The Eddas|
+《诗体埃达》|Poetic Edda|
+《赫尔沃尔萨迦》|Hervarar Saga|hervor
+《尼伯龙根之歌》|Nibelungenlied|hagen kriemhild siegfried
+《格林童话》|Grimms' Fairy Tales|frau-holle gretel hansel rapunzel rumpelstiltskin
+《浮士德》|Faust|faust mephistopheles
+《少年维特的烦恼》|The Sorrows of Young Werther|young-werther
+《威廉·迈斯特的学习时代》|Wilhelm Meister's Apprenticeship|wilhelm-meister
+《强盗》|The Robbers|
+《阴谋与爱情》|Intrigue and Love|
+《艾菲·布里斯特》|Effi Briest|effi-briest
+《温蒂妮》|Undine|undine
+《悲惨世界》|Les Misérables|cosette javert jean-valjean
+《巴黎圣母院》|The Hunchback of Notre-Dame|esmeralda quasimodo
+《笑面人》|The Man Who Laughs|
+《基督山伯爵》|The Count of Monte Cristo|edmond-dantes
+《三个火枪手》|The Three Musketeers|athos dartagnan milady-de-winter porthos aramis constance
+《茶花女》|The Lady of the Camellias|
+《美女与野兽》|Beauty and the Beast|belle the-beast
+《鹅妈妈的故事》|Tales of Mother Goose|bluebeard cinderella little-red-riding-hood puss-in-boots sleeping-beauty
+《老实人》|Candide|candide
+《海底两万里》|Twenty Thousand Leagues Under the Seas|captain-nemo
+《八十天环游地球》|Around the World in Eighty Days|phileas-fogg
+《卡门》|Carmen|carmen
+《包法利夫人》|Madame Bovary|emma-bovary
+《歌剧魅影》|The Phantom of the Opera|erik-phantom
+《巨人传》|Gargantua and Pantagruel|gargantua
+《伪君子》|Tartuffe|tartuffe
+《红与黑》|The Red and the Black|
+《高老头》|Père Goriot|pere-goriot
+《欧也妮·葛朗台》|Eugénie Grandet|eugenie-grandet
+《娜娜》|Nana|nana-zola
+《萌芽》|Germinal|
+《漂亮朋友》|Bel-Ami|
+《羊脂球》|Boule de Suif|boule-de-suif
+《西哈诺》|Cyrano de Bergerac|
+《悭吝人》|The Miser|
+《恨世者》|The Misanthrope|
+《费加罗的婚礼》|The Marriage of Figaro|figaro
+《曼侬·莱斯科》|Manon Lescaut|manon-lescaut
+《保罗与维尔日妮》|Paul and Virginia|paul-mauritius virginie-mauritius
+《罗兰之歌》|The Song of Roland|roland
+《列那狐的故事》|Reynard the Fox|reynard
+《一千零一夜》|One Thousand and One Nights|abu-hasan-the-wag forty-thieves-captain dunyazad hasan-of-basra shahryar maruf-the-cobbler peri-banu prince-ahmed princess-budur qamar-al-zaman fishermans-jinni maghrebi-sorcerer
+《蕾莉与马杰农》|Layla and Majnun|layla majnun
+《罗密欧与朱丽叶》|Romeo and Juliet|juliet romeo mercutio tybalt friar-laurence juliets-nurse
+《暴风雨》|The Tempest|ariel caliban prospero
+《傲慢与偏见》|Pride and Prejudice|elizabeth-bennet mr-darcy
+《哈姆雷特》|Hamlet|hamlet ophelia gertrude horatio laertes-hamlet polonius
+《奥赛罗》|Othello|iago othello
+《李尔王》|King Lear|king-lear lears-fool
+《麦克白》|Macbeth|lady-macbeth macbeth
+《格列佛游记》|Gulliver's Travels|lemuel-gulliver
+《仲夏夜之梦》|A Midsummer Night's Dream|oberon puck titania
+《鲁滨孙漂流记》|Robinson Crusoe|robinson-crusoe
+《亨利四世》|Henry IV|falstaff prince-hal mistress-quickly
+《科利奥兰纳斯》|Coriolanus|
+《雅典的泰门》|Timon of Athens|timon
+《泰特斯·安德洛尼克斯》|Titus Andronicus|titus-andronicus
+《威尼斯商人》|The Merchant of Venice|
+《第十二夜》|Twelfth Night|
+《皆大欢喜》|As You Like It|
+《无事生非》|Much Ado About Nothing|
+《驯悍记》|The Taming of the Shrew|
+《冬天的故事》|The Winter's Tale|
+《辛白林》|Cymbeline|
+《爱玛》|Emma|
+《理智与情感》|Sense and Sensibility|
+《劝导》|Persuasion|
+《摩尔·弗兰德斯》|Moll Flanders|moll-flanders
+《汤姆·琼斯》|Tom Jones|tom-jones
+《匹克威克外传》|The Pickwick Papers|
+《大卫·科波菲尔》|David Copperfield|david-copperfield betsey-trotwood
+《远大前程》|Great Expectations|
+《双城记》|A Tale of Two Cities|
+《老古玩店》|The Old Curiosity Shop|
+《名利场》|Vanity Fair|becky-sharp
+《呼啸山庄》|Wuthering Heights|heathcliff
+《金银岛》|Treasure Island|long-john-silver
+《爱丽丝漫游奇境》|Alice's Adventures in Wonderland|alice-wonderland mad-hatter queen-of-hearts
+《爱丽丝镜中奇遇》|Through the Looking-Glass|
+《德古拉》|Dracula|count-dracula
+《道林·格雷的画像》|The Picture of Dorian Gray|dorian-gray
+《化身博士》|Strange Case of Dr Jekyll and Mr Hyde|jekyll-and-hyde
+《福尔摩斯探案集》|Sherlock Holmes|dr-watson professor-moriarty sherlock-holmes mycroft-holmes lestrade irene-adler
+《圣诞颂歌》|A Christmas Carol|ebenezer-scrooge
+《弗兰肯斯坦》|Frankenstein|frankenstein-creature victor-frankenstein
+《隐身人》|The Invisible Man|invisible-man
+《简·爱》|Jane Eyre|jane-eyre
+《雾都孤儿》|Oliver Twist|oliver-twist
+《苔丝》|Tess of the d'Urbervilles|tess
+《无名的裘德》|Jude the Obscure|
+《远离尘嚣》|Far from the Madding Crowd|
+《米德尔马契》|Middlemarch|
+《织工马南》|Silas Marner|silas-marner
+《卡蜜拉》|Carmilla|carmilla
+《时间机器》|The Time Machine|
+《莫罗博士的岛》|The Island of Doctor Moreau|
+《夏洛特女郎》|The Lady of Shalott|lady-of-shalott
+《贝奥武甫》|Beowulf|beowulf grendel
+《亚瑟王之死》|Le Morte d'Arthur|bedivere galahad lancelot mordred percival lady-of-the-lake act-legend-guinevere
+《亚瑟王传说》|Arthurian legend|
+《高文爵士与绿骑士》|Sir Gawain and the Green Knight|gawain
+《特里斯坦与伊索尔德》|Tristan and Isolde|isolde tristan king-mark
+《马比诺吉昂》|The Mabinogion|
+《夺牛长征记》|The Cattle Raid of Cooley|queen-medb conchobar fergus-mac-roich ferdiad
+《卡勒瓦拉》|The Kalevala|ilmarinen aino-kalevala kullervo lemminkainen louhi vainamoinen
+《卡列维波埃格》|Kalevipoeg|kalevipoeg linda-kalevipoeg
+《拉奇普列西斯》|Lāčplēsis|lacplesis
+《神曲》|The Divine Comedy|beatrice
+《神曲·地狱篇》|Inferno|
+《木偶奇遇记》|The Adventures of Pinocchio|pinocchio
+《疯狂的奥兰多》|Orlando Furioso|orlando
+《约婚夫妇》|The Betrothed|
+《弄臣》|Rigoletto|rigoletto
+《塞莱斯蒂娜》|La Celestina|celestina
+《塞维利亚的嘲弄者》|The Trickster of Seville|don-juan
+《堂吉诃德》|Don Quixote|don-quixote dulcinea sancho-panza
+《小癞子》|Lazarillo de Tormes|lazarillo
+《人生如梦》|Life Is a Dream|segismundo
+《羊泉村》|Fuenteovejuna|
+《卢济塔尼亚人之歌》|The Lusiads|adamastor
+《白鲸》|Moby-Dick|captain-ahab ishmael
+《红字》|The Scarlet Letter|hester-prynne
+《哈克贝利·费恩历险记》|Adventures of Huckleberry Finn|huckleberry-finn
+《汤姆·索亚历险记》|The Adventures of Tom Sawyer|tom-sawyer
+《睡谷传说》|The Legend of Sleepy Hollow|ichabod-crane headless-horseman
+《瑞普·凡·温克尔》|Rip Van Winkle|rip-van-winkle
+《莫格街凶杀案》|The Murders in the Rue Morgue|auguste-dupin
+《厄舍府的倒塌》|The Fall of the House of Usher|
+《安娜贝尔·李》|Annabel Lee|annabel-lee
+《小妇人》|Little Women|
+《绿野仙踪》|The Wonderful Wizard of Oz|
+《马丁·菲耶罗》|Martín Fierro|martin-fierro
+《安娜·卡列尼娜》|Anna Karenina|anna-karenina
+《叶甫盖尼·奥涅金》|Eugene Onegin|eugene-onegin tatiana-larina
+《当代英雄》|A Hero of Our Time|pechorin
+《奥勃洛莫夫》|Oblomov|oblomov
+《战争与和平》|War and Peace|natasha-rostova
+《死魂灵》|Dead Souls|chichikov
+《白痴》|The Idiot|prince-myshkin
+《罪与罚》|Crime and Punishment|raskolnikov
+《父与子》|Fathers and Sons|bazarov
+《复活》|Resurrection|
+《卡拉马佐夫兄弟》|The Brothers Karamazov|
+《黑桃皇后》|The Queen of Spades|
+《钦差大臣》|The Government Inspector|
+《外套》|The Overcoat|
+《万尼亚舅舅》|Uncle Vanya|uncle-vanya
+《海鸥》|The Seagull|
+《樱桃园》|The Cherry Orchard|
+《大雷雨》|The Storm|
+《林中之歌》|The Forest Song|mavka
+《小美人鱼》|The Little Mermaid|little-mermaid
+《冰雪女王》|The Snow Queen|snow-queen
+《拇指姑娘》|Thumbelina|thumbelina
+《卖火柴的小女孩》|The Little Match Girl|little-match-girl
+《坚定的锡兵》|The Steadfast Tin Soldier|steadfast-tin-soldier
+《皇帝的新装》|The Emperor's New Clothes|
+《玩偶之家》|A Doll's House|nora-helmer
+《培尔·金特》|Peer Gynt|peer-gynt
+《海达·高布乐》|Hedda Gabler|hedda-gabler
+《人民公敌》|An Enemy of the People|
+《群鬼》|Ghosts|
+《海蒂》|Heidi|heidi
+《列王纪》|Shahnameh|zahhak afrasiab div-e-sepid esfandiyar fereydun gordafarid jamshid kaveh rudabeh simurgh siyavash sohrab tahmineh zal
+《霍斯劳与希琳》|Khosrow and Shirin|farhad
+《阿维斯陀》|Avesta|
+《梅姆与津》|Mem and Zin|mem zin
+《吉尔伽美什史诗》|Epic of Gilgamesh|enkidu humbaba siduri utnapishtim shamhat ninsun
+《埃努玛·埃利什》|Enuma Elish|tiamat kingu
+《辛努海的故事》|The Tale of Sinuhe|sinuhe
+《萨逊的大卫》|David of Sassoun|david-of-sassoun david-of-sasun
+《春香传》|The Tale of Chunhyang|chunhyang
+《兴夫传》|The Tale of Heungbu|heungbu nolbu
+《洪吉童传》|The Tale of Hong Gildong|hong-gildong
+《田禹治传》|The Tale of Jeon Uchi|jeon-uchi
+《沈清传》|The Tale of Sim Cheong|sim-cheong
+《蔷花红莲传》|The Story of Janghwa and Hongryeon|
+《九云梦》|The Nine Cloud Dream|
+《谢氏南征记》|Lady Sa's Journey to the South|
+《朴氏传》|The Tale of Lady Park|
+《兔子传》|The Tale of the Rabbit|
+《源氏物语》|The Tale of Genji|
+《竹取物语》|The Tale of the Bamboo Cutter|kaguya
+《古事记》|Kojiki|yamata-no-orochi ame-no-uzume izanagi okuninushi yamato-takeru
+《平家物语》|The Tale of the Heike|tomoe-gozen nasu-no-yoichi taira-no-atsumori kumagai-naozane taira-no-tokiko kiso-yoshinaka
+《伊势物语》|The Tales of Ise|
+《御伽草子》|Otogi-zōshi|issun-boshi shuten-doji
+《南总里见八犬传》|The Eight Dog Chronicles|
+《假名手本忠臣藏》|The Treasury of Loyal Retainers|oishi-kuranosuke
+《曾根崎心中》|The Love Suicides at Sonezaki|
+《心中天网岛》|The Love Suicides at Amijima|
+《东海道四谷怪谈》|Yotsuya Kaidan|tamiya-iemon
+《播州皿屋敷》|Banchō Sarayashiki|okiku
+《牡丹灯笼》|The Peony Lantern|
+《白浪五人男》|Benten Kozō|
+《助六由缘江户樱》|Sukeroku|sukeroku
+《金云翘传》|The Tale of Kieu|thuy-kieu kim-trong thuy-van hoan-thu so-khanh
+《蓼云仙》|Lục Vân Tiên|luc-van-tien
+《丹与糠》|The Story of Tấm and Cám|
+《石生》|Thạch Sanh|thach-sanh ly-thong
+《昆昌昆平》|Khun Chang Khun Phaen|khun-phaen wanthong
+《帕阿派玛尼》|Phra Aphai Mani|phra-aphai-mani
+《辛赛》|Sang Sinxay|sinxay
+《拉姆昂传》|Biag ni Lam-ang|lam-ang
+《汉都亚传》|Hikayat Hang Tuah|
+《阔尔库特之书》|The Book of Dede Korkut|dede-korkut
+《希尔与兰贾》|Heer Ranjha|heer
+《松迪亚塔史诗》|Epic of Sundiata|
+《姆温多史诗》|The Mwindo Epic|mwindo
+《克卜拉·纳加斯特》|Kebra Nagast|
+《波波尔·乌》|Popol Vuh|xquic maya-hero-twins
+《失乐园》|Paradise Lost|
+《圣经》|The Bible|
+《圣经·创世记》|Book of Genesis|
+《不列颠诸王史》|The History of the Kings of Britain|
+《伊本·白图泰游记》|The Travels of Ibn Battuta|

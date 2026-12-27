@@ -12,6 +12,7 @@ import vm from "node:vm";
 import { spawn } from "node:child_process";
 import multer from "multer";
 import { parseMusicXml } from "./musicxml";
+import { matchActorName, recognizableActorNames } from "./actor-name-match";
 import { enqueueScoreRender, getScoreRenderJob, startScoreRenderWorker, setScoreImageGen } from "./score-queue";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
@@ -6767,6 +6768,8 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   // W2488 第五批补遗(查证后补进的吉布提/圣卢西亚) —— 前后端逐字同步。
   { match: ["吉布提·阿法尔"], lang: "aa" },
   { match: ["圣卢西亚"], lang: "acf" },
+  // W2492 第六批: 挪威(培尔·金特/娜拉/易卜生等) —— 前后端逐字同步。
+  { match: ["挪威", "Norway", "Norwegian"], lang: "nb" },
   // W2486 第五批(联合国成员国补齐) —— 标签一律「<国名>」或「<国名>·<民族>」, 母语按人物本人。
   // 排在整张表最前、长标签在前: 「几内亚」是「赤道几内亚/几内亚比绍/巴布亚新几内亚」的子串, 「刚果(布)」是「刚果(布)·刚果」的子串。前后端逐字同步。
   { match: ["毛里求斯·马达加斯加裔"], lang: "mg" },
@@ -7265,7 +7268,7 @@ const CIV_LANG_DISPLAY: Readonly<Record<string, string>> = {
   // W2482 — 第四批(中国少数民族)新增母语
   hmn: "Hmong (Miao)", ug: "Uyghur", mnc: "Manchu", kmc: "Kam (Dong)", ium: "Iu Mien (Yao)", bca: "Bai", lic: "Hlai (Li)", kk: "Kazakh", khb: "Tai Lü (Dai)", lhu: "Lahu", wbm: "Wa", swi: "Sui (Shui)", nxq: "Naxi", qxs: "Qiang", mjg: "Monguor (Tu)", sjo: "Xibe", kac: "Jingpo", slr: "Salar", blr: "Blang", srh: "Sarikoli (Tajik)", acn: "Achang", jiu: "Jino", ybe: "Western Yugur", orh: "Oroqen", gld: "Nanai (Hezhen)", adi: "Adi (Lhoba)", sce: "Dongxiang", evn: "Evenki", duu: "Derung",
   // W2486 — 第五批新增母语
-  aa: "Afar", acf: "Dominican Creole French", arn: "Mapudungun", ay: "Aymara", bax: "Bamum", bci: "Baoulé", be: "Belarusian", bem: "Bemba", bg: "Bulgarian", bi: "Bislama", bjg: "Bijago", bmi: "Bagirmi", bs: "Bosnian", bum: "Bulu", bvb: "Bubi", ca: "Catalan", cab: "Garifuna", cnr: "Montenegrin", crs: "Seychellois Creole", din: "Dinka", dua: "Duala", dv: "Dhivehi", dyu: "Dyula", dz: "Dzongkha", ee: "Ewe", emk: "Maninka", fan: "Fang", ff: "Fula", fuf: "Pular", gba: "Gbaya", gil: "Gilbertese", gn: "Guarani", gym: "Ngäbere", hr: "Croatian", hz: "Otjiherero", kea: "Cape Verdean Creole", kj: "Kwanyama", kjd: "Kiwai", lb: "Luxembourgish", lgl: "Lau", loz: "Silozi", lt: "Lithuanian", lu: "Tshiluba", lv: "Latvian", men: "Mende", meu: "Motu", mh: "Marshallese", mk: "Macedonian", mnk: "Mandinka", mos: "Mooré", mt: "Maltese", mye: "Myene", na: "Nauruan", nan: "Hokkien", naq: "Khoekhoe (Nama)", nus: "Nuer", ny: "Chichewa", nyo: "Runyoro", pa: "Punjabi", pau: "Palauan", pis: "Solomon Islands Pijin", pon: "Pohnpeian", pov: "Guinea-Bissau Creole", ppl: "Nawat (Pipil)", prs: "Dari Persian", ps: "Pashto", quc: "K'iche'", rn: "Kirundi", sd: "Sindhi", sg: "Sango", shk: "Shilluk", sk: "Slovak", sl: "Slovenian", so: "Somali", srn: "Sranan Tongo", ss: "siSwati", taq: "Tamasheq", tek: "Teke", tem: "Temne", tet: "Tetum", tg: "Tajik", ti: "Tigrinya", tk: "Turkmen", tn: "Setswana", to: "Tongan", tpi: "Tok Pisin", ts: "Xitsonga", tvl: "Tuvaluan", uk: "Ukrainian", vai: "Vai", vmw: "Makhuwa", wo: "Wolof", zdj: "Shingazidja (Comorian)",
+  aa: "Afar", nb: "Norwegian", acf: "Dominican Creole French", arn: "Mapudungun", ay: "Aymara", bax: "Bamum", bci: "Baoulé", be: "Belarusian", bem: "Bemba", bg: "Bulgarian", bi: "Bislama", bjg: "Bijago", bmi: "Bagirmi", bs: "Bosnian", bum: "Bulu", bvb: "Bubi", ca: "Catalan", cab: "Garifuna", cnr: "Montenegrin", crs: "Seychellois Creole", din: "Dinka", dua: "Duala", dv: "Dhivehi", dyu: "Dyula", dz: "Dzongkha", ee: "Ewe", emk: "Maninka", fan: "Fang", ff: "Fula", fuf: "Pular", gba: "Gbaya", gil: "Gilbertese", gn: "Guarani", gym: "Ngäbere", hr: "Croatian", hz: "Otjiherero", kea: "Cape Verdean Creole", kj: "Kwanyama", kjd: "Kiwai", lb: "Luxembourgish", lgl: "Lau", loz: "Silozi", lt: "Lithuanian", lu: "Tshiluba", lv: "Latvian", men: "Mende", meu: "Motu", mh: "Marshallese", mk: "Macedonian", mnk: "Mandinka", mos: "Mooré", mt: "Maltese", mye: "Myene", na: "Nauruan", nan: "Hokkien", naq: "Khoekhoe (Nama)", nus: "Nuer", ny: "Chichewa", nyo: "Runyoro", pa: "Punjabi", pau: "Palauan", pis: "Solomon Islands Pijin", pon: "Pohnpeian", pov: "Guinea-Bissau Creole", ppl: "Nawat (Pipil)", prs: "Dari Persian", ps: "Pashto", quc: "K'iche'", rn: "Kirundi", sd: "Sindhi", sg: "Sango", shk: "Shilluk", sk: "Slovak", sl: "Slovenian", so: "Somali", srn: "Sranan Tongo", ss: "siSwati", taq: "Tamasheq", tek: "Teke", tem: "Temne", tet: "Tetum", tg: "Tajik", ti: "Tigrinya", tk: "Turkmen", tn: "Setswana", to: "Tongan", tpi: "Tok Pisin", ts: "Xitsonga", tvl: "Tuvaluan", uk: "Ukrainian", vai: "Vai", vmw: "Makhuwa", wo: "Wolof", zdj: "Shingazidja (Comorian)",
   // W2477
   sr: "Serbian",
 };
@@ -32014,22 +32017,10 @@ async function __loadActorVoiceLexicon(): Promise<CssosActorVoice[]> {
       `SELECT actor_id, name_zh, name_en, name_native, name_latin, name_variants,
               gender, voice_style, style_descriptor, civilization
          FROM digital_actors
-        WHERE gender IS NOT NULL AND gender <> ''`));
+        WHERE gender IS NOT NULL AND gender <> ''
+          AND visibility = 'public'`));   // W2494 — 隐藏的演员不参加识别
     for (const a of (r.rows as Record<string, unknown>[])) {
-      const names: string[] = [];
-      for (const k of ["name_zh", "name_en", "name_native", "name_latin"]) {
-        const v = String(a[k] || "").trim();
-        if (v) names.push(v);
-      }
-      // name_variants 可能是 text[] 也可能是逗号串, 两种都吃。
-      const nv = a.name_variants;
-      if (Array.isArray(nv)) for (const v of nv) { const t = String(v || "").trim(); if (t) names.push(t); }
-      else if (typeof nv === "string" && nv.trim()) {
-        for (const v of nv.split(/[,、|]/)) { const t = v.trim(); if (t) names.push(t); }
-      }
-      for (const n of names) {
-        // 2 字以下的名字太容易误命中普通词, 一律不入词表。
-        if (n.length < 2) continue;
+      for (const n of recognizableActorNames(a)) {   // W2494 — 日常词名字已在里面剔掉
         rows.push({
           actor_id: String(a.actor_id || ""), name: n,
           gender: String(a.gender || "").toLowerCase(),
@@ -32053,18 +32044,7 @@ async function __loadActorVoiceLexicon(): Promise<CssosActorVoice[]> {
 async function cssosResolveActorFromText(text: string): Promise<CssosActorVoice | null> {
   const hay = String(text || "");
   if (hay.length < 2) return null;
-  const lex = await __loadActorVoiceLexicon();
-  const lowHay = hay.toLowerCase();
-  for (const row of lex) {
-    if (/^[\x00-\x7F]+$/.test(row.name)) {
-      // 拉丁名走词边界, 免得 "Li Bai" 命中 "Li Bailey" 之类。
-      const re = new RegExp("(^|[^A-Za-z])" + row.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^A-Za-z]|$)");
-      if (re.test(lowHay)) return row;
-    } else if (hay.includes(row.name)) {
-      return row;
-    }
-  }
-  return null;
+  return matchActorName(await __loadActorVoiceLexicon(), hay);
 }
 
 /** 调用方是否已经自己说了性别/唱腔 —— 说了就一个字都不改。 */
@@ -38892,12 +38872,14 @@ app.get("/api/civilizations/gates", async (req, res) => {
            FROM digital_actors
           WHERE civilization IS NOT NULL AND civilization <> ''
             AND cover_image IS NOT NULL AND cover_image <> ''
+            AND visibility = 'public'
           ORDER BY civilization, COALESCE(popularity_score,0) DESC, actor_id
        ),
        cnt AS (
          SELECT civilization, count(*)::int AS actor_count
            FROM digital_actors
           WHERE civilization IS NOT NULL AND civilization <> ''
+            AND visibility = 'public'
           GROUP BY civilization
        )
        SELECT f.civilization, f.actor_id, f.name_zh, f.name_en, f.cover_image, c.actor_count
@@ -54779,6 +54761,7 @@ app.get("/api/actors", async (req, res) => {
              model_3d_url, is_premium, cast_price_cents, license_model, curation_tier,
              popularity_score, cast_count, owner_user_id::text AS owner_user_id, creator_royalty,
              visibility, role_range, archetypes, sub_roles, solemn_only,   -- W2460 庄重演员: 前端据此把反派按钮变灰
+             source_work,                                     -- W2493 卡片显示「文明-《作品》」
              f2f_idle_url, f2f_talk_url                       -- W1830 面对面两态循环片(可为 NULL → 回落静态封面)
         FROM digital_actors
         WHERE ${where.join(" AND ")}
@@ -56350,7 +56333,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
        * 那会挂出「去充值/去登录」链接, 而这里既不是余额问题也不是登录问题。 */
       const rlId = String(req.params.id || "").trim();
       const rlRow = rlId ? (await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [rlId]))).rows[0] : null;
-      if (!rlRow) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+      if (!rlRow || await actorHiddenFromViewer(req, rlRow)) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
       const rlBody = req.body || {};
       const rlLocale = String(rlBody.mode || "").toLowerCase() === "modern"
         ? ((String(rlBody.uiLocale || "en").trim() || "en").slice(0, 12))
@@ -56368,7 +56351,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });   // W2494
 
     /* CSSOS_WAVE_2486 20261213 (Jing)「/ask 判 bot → 回一句静态开场白, 不调 LLM」
      *
@@ -57035,7 +57018,7 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
     if (!id || !text) return res.status(400).json({ ok: false, code: "INVALID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });   // W2494
     /* CSSOS_WAVE_2491 20261213 — 爬虫到此为止, **不合成语音**。
      * 位置选在计费闸之前: 爬虫连「匿名尝鲜 1 句」那个名额都不该占。
      * 回的是与下面「无权发声」逐字相同的形状(ok:true + 空 voice), 前端一字不用改 ——

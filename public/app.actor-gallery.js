@@ -365,6 +365,8 @@
       "#" + ROOT_ID + " .ag-meta{padding:11px 13px 13px;}" +
       "#" + ROOT_ID + " .ag-name{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
       "#" + ROOT_ID + " .ag-sub{font-size:12px;color:rgba(207,238,224,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}" +
+      // W2493 — 副标题带上作品名后一行放不下, 卡片上允许折成两行(否则切掉的正好是作品名)
+      "#" + ROOT_ID + " .ag-card .ag-meta>.ag-sub{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}" +
       "#" + ROOT_ID + " .ag-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:rgba(207,238,224,.8);}" +
       "#" + ROOT_ID + " .ag-skel{background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.11),rgba(255,255,255,.05));background-size:200% 100%;animation:agsk 1.2s infinite;border-radius:16px;height:280px;}" +
       "@keyframes agsk{0%{background-position:200% 0;}100%{background-position:-200% 0;}}" +
@@ -831,7 +833,7 @@
       '</div>' +
       '<div class="ag-meta">' +
         '<div class="ag-name">' + esc(a.name_en || a.name_zh) + '</div>' +
-        '<div class="ag-sub">' + (a.name_native && a.name_native !== a.name_en ? esc(a.name_native) + ' · ' : "") + (a.civilization ? esc(civDisplay(a.civilization)) : esc(T("Original", "原创合成"))) + '</div>' +
+        '<div class="ag-sub">' + (a.name_native && a.name_native !== a.name_en ? esc(a.name_native) + ' · ' : "") + esc(originLine(a) || T("Original", "原创合成")) + '</div>' +
         (sloganOf(a) ? '<div class="ag-slogan">' + esc(sloganOf(a)) + '</div>' : "") +
         '<div class="ag-row"><span>' + esc(a.voice_style || a.style_descriptor || "") + '</span></div>' +
         '<div class="ag-inline"></div>' +   // 就地展开: 同一框内接着显示详情(不另开框)
@@ -850,7 +852,7 @@
       if (state.archetype && !(Array.isArray(a.archetypes) && a.archetypes.indexOf(state.archetype) >= 0)) return false;
       if (state.search) {
         var q = state.search.toLowerCase();
-        var hay = (a.name_zh + " " + a.name_en + " " + (a.civilization || "") + " " + (a.persona || "")).toLowerCase();
+        var hay = (a.name_zh + " " + a.name_en + " " + (a.civilization || "") + " " + (typeof window.cssosActorWorkSearchText === "function" ? window.cssosActorWorkSearchText(a) : "") + " " + (a.persona || "")).toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -1061,6 +1063,11 @@
     // W2478 — 本表只是早期子集; 新文明统一记在 app.civ-meta-i18n.js(先于本文件加载), 落空时回落到那份共享表。
     try { if (typeof globalThis.cssosCivDisplay === "function") return globalThis.cssosCivDisplay(c); } catch (_e) {}
     return c;
+  }
+  // W2493 — 「文明-《作品》」(app.actor-work-titles.js); 那份没加载时回落成只有文明。
+  function originLine(a) {
+    try { if (typeof window.cssosActorOriginLine === "function") return window.cssosActorOriginLine(a, civDisplay); } catch (_e) {}
+    return a.civilization ? civDisplay(a.civilization) : "";
   }
   function archLabel(key) { for (var i = 0; i < ROLE_TAXONOMY.length; i++) if (ROLE_TAXONOMY[i].key === key) return ROLE_TAXONOMY[i]; return null; }
   // 图鉴筛选/卡片用的 en→本地化短标签。
@@ -2539,7 +2546,7 @@
           var head = document.createElement("div"); head.className = "ag-cover-head";
           // W1620 — 平时只显"🏛 名字"; 每 10 秒亮出完整信息一次(纯 CSS 动画, 无 JS 定时器 → 零内存/零泄漏)。
           head.innerHTML = (_orig ? "🏛" : "✨") + ' <span class="ag-ch-name">' + esc(a.name_en || a.name_zh || "") + '</span>' +
-            '<span class="ag-ch-rest"> · ' + esc(_orig ? T("Legend", "文明") : T("Original", "原创")) + (a.civilization ? ' · ' + esc(civDisplay(a.civilization)) : "") + _priceTxt + ' · ▶ ' + (a.cast_count || 0) + '</span>';
+            '<span class="ag-ch-rest"> · ' + esc(_orig ? T("Legend", "文明") : T("Original", "原创")) + (originLine(a) ? ' · ' + esc(originLine(a)) : "") + _priceTxt + ' · ▶ ' + (a.cast_count || 0) + '</span>';
           cov0.insertBefore(head, cov0.firstChild);
           track.addEventListener("click", function (ev) { ev.stopPropagation(); });   // 点胶囊不折叠卡片
           var covToggle = function () {

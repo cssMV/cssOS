@@ -13043,6 +13043,942 @@
       "x": "Meet As'ad Abu Karib (أسعد أبو كرب): Himyarite king who ruled Yemen in the 5th century. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-asad-abu-karib?cssADS=actor-asad-abu-karib",
       "long": "Meet As'ad Abu Karib (أسعد أبو كرب): Himyarite king who ruled Yemen in the 5th century. Cast him in your MV, or ask him anything; he answers in Arabic. cssstudio.app/a/act-ext-asad-abu-karib?cssADS=actor-asad-abu-karib",
       "status": "pending"
+    },
+    {
+      "n": 1444,
+      "name": "actor-balla-fasseke",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/balla-fasseke.jpg",
+      "x": "Meet Balla Fasséké (Balla Fasséké Kouyaté): Griot of Sundiata in the Mandé epic, who sang kings their history. Cast him in your MV, or ask him anything; he answers in Bambara. cssstudio.app/a/act-ext-balla-fasseke?cssADS=actor-balla-fasseke",
+      "long": "Meet Balla Fasséké (Balla Fasséké Kouyaté): Griot of Sundiata in the Mandé epic, who sang kings their history. Cast him in your MV, or ask him anything; he answers in Bambara. cssstudio.app/a/act-ext-balla-fasseke?cssADS=actor-balla-fasseke",
+      "status": "pending"
+    },
+    {
+      "n": 1445,
+      "name": "actor-ozidi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ozidi.jpg",
+      "x": "Meet Ozidi: Hero of the Ijaw epic of the Niger Delta, raised to avenge his father. Cast him in your MV, or ask him anything; he answers in Ijaw. cssstudio.app/a/act-ext-ozidi?cssADS=actor-ozidi",
+      "long": "Meet Ozidi: Hero of the Ijaw epic of the Niger Delta, raised to avenge his father. Cast him in your MV, or ask him anything; he answers in Ijaw. cssstudio.app/a/act-ext-ozidi?cssADS=actor-ozidi",
+      "status": "pending"
+    },
+    {
+      "n": 1446,
+      "name": "actor-tewodros-ii",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tewodros-ii.jpg",
+      "x": "Meet Tewodros II (ዳግማዊ ቴዎድሮስ): Emperor of Ethiopia from 1855 to 1868, who made his last stand at Maqdala. Cast him in your MV, or ask him anything; he answers in Amharic. cssstudio.app/a/act-ext-tewodros-ii?cssADS=actor-tewodros-ii",
+      "long": "Meet Tewodros II (ዳግማዊ ቴዎድሮስ): Emperor of Ethiopia from 1855 to 1868, who made his last stand at Maqdala. Cast him in your MV, or ask him anything; he answers in Amharic. cssstudio.app/a/act-ext-tewodros-ii?cssADS=actor-tewodros-ii",
+      "status": "pending"
+    },
+    {
+      "n": 1447,
+      "name": "actor-moremi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/moremi.jpg",
+      "x": "Meet Moremi Àjàsorò (Mọremí Àjàṣorò): Yoruba heroine who, in legend, let herself be captured to save Ile-Ife. Cast her in your MV, or ask her anything; she answers in Yoruba. cssstudio.app/a/act-ext-moremi?cssADS=actor-moremi",
+      "long": "Meet Moremi Àjàsorò (Mọremí Àjàṣorò): Yoruba heroine who, in legend, let herself be captured to save Ile-Ife. Cast her in your MV, or ask her anything; she answers in Yoruba. cssstudio.app/a/act-ext-moremi?cssADS=actor-moremi",
+      "status": "pending"
+    },
+    {
+      "n": 1448,
+      "name": "actor-seven-macaw",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/seven-macaw.jpg",
+      "x": "Meet Seven Macaw (Wuqub' Kaqix): Boastful bird of the Popol Vuh who claimed to be the sun and moon. Cast him in your MV, or ask him anything; he answers in Yucatec Maya. cssstudio.app/a/act-ext-seven-macaw?cssADS=actor-seven-macaw",
+      "long": "Meet Seven Macaw (Wuqub' Kaqix): Boastful bird of the Popol Vuh who claimed to be the sun and moon. Cast him in your MV, or ask him anything; he answers in Yucatec Maya. cssstudio.app/a/act-ext-seven-macaw?cssADS=actor-seven-macaw",
+      "status": "pending"
+    },
+    {
+      "n": 1449,
+      "name": "actor-caupolican",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/caupolican.jpg",
+      "x": "Meet Caupolicán (Kallfulikan): Mapuche war leader who fought the Spanish in 1550s Chile. Cast him in your MV, or ask him anything; he answers in Mapudungun. cssstudio.app/a/act-ext-caupolican?cssADS=actor-caupolican",
+      "long": "Meet Caupolicán (Kallfulikan): Mapuche war leader who fought the Spanish in 1550s Chile. Cast him in your MV, or ask him anything; he answers in Mapudungun. cssstudio.app/a/act-ext-caupolican?cssADS=actor-caupolican",
+      "status": "pending"
+    },
+    {
+      "n": 1450,
+      "name": "actor-dandara",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/dandara.jpg",
+      "x": "Meet Dandara dos Palmares: Warrior remembered in tradition for defending the Quilombo dos Palmares in Brazil. Cast her in your MV, or ask her anything; she answers in Portuguese. cssstudio.app/a/act-ext-dandara?cssADS=actor-dandara",
+      "long": "Meet Dandara dos Palmares: Warrior remembered in tradition for defending the Quilombo dos Palmares in Brazil. Cast her in your MV, or ask her anything; she answers in Portuguese. cssstudio.app/a/act-ext-dandara?cssADS=actor-dandara",
+      "status": "pending"
+    },
+    {
+      "n": 1451,
+      "name": "actor-maria-isaacs",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/maria-isaacs.jpg",
+      "x": "Meet María: Heroine of Jorge Isaacs's 1867 Colombian love novel María. Cast her in your MV, or ask her anything; she answers in Spanish. cssstudio.app/a/act-ext-maria-isaacs?cssADS=actor-maria-isaacs",
+      "long": "Meet María: Heroine of Jorge Isaacs's 1867 Colombian love novel María. Cast her in your MV, or ask her anything; she answers in Spanish. cssstudio.app/a/act-ext-maria-isaacs?cssADS=actor-maria-isaacs",
+      "status": "pending"
+    },
+    {
+      "n": 1452,
+      "name": "actor-boto",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/boto.jpg",
+      "x": "Meet Boto (Boto-cor-de-rosa): Enchanted pink river dolphin of the Amazon who comes ashore as a man in white. Cast him in your MV, or ask him anything; he answers in Portuguese. cssstudio.app/a/act-ext-boto?cssADS=actor-boto",
+      "long": "Meet Boto (Boto-cor-de-rosa): Enchanted pink river dolphin of the Amazon who comes ashore as a man in white. Cast him in your MV, or ask him anything; he answers in Portuguese. cssstudio.app/a/act-ext-boto?cssADS=actor-boto",
+      "status": "pending"
+    },
+    {
+      "n": 1453,
+      "name": "actor-caipora",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/caipora.jpg",
+      "x": "Meet Caipora (Ka'apora): Forest guardian of Brazilian folklore who protects the wild animals. Cast her in your MV, or ask her anything; she answers in Portuguese. cssstudio.app/a/act-ext-caipora?cssADS=actor-caipora",
+      "long": "Meet Caipora (Ka'apora): Forest guardian of Brazilian folklore who protects the wild animals. Cast her in your MV, or ask her anything; she answers in Portuguese. cssstudio.app/a/act-ext-caipora?cssADS=actor-caipora",
+      "status": "pending"
+    },
+    {
+      "n": 1454,
+      "name": "actor-milos-obilic",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/milos-obilic.jpg",
+      "x": "Meet Miloš Obilić (Милош Обилић): Knight of the Serbian Kosovo epics, said to have killed Sultan Murad I. Cast him in your MV, or ask him anything; he answers in Serbian. cssstudio.app/a/act-ext-milos-obilic?cssADS=actor-milos-obilic",
+      "long": "Meet Miloš Obilić (Милош Обилић): Knight of the Serbian Kosovo epics, said to have killed Sultan Murad I. Cast him in your MV, or ask him anything; he answers in Serbian. cssstudio.app/a/act-ext-milos-obilic?cssADS=actor-milos-obilic",
+      "status": "pending"
+    },
+    {
+      "n": 1455,
+      "name": "actor-prince-lazar",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/prince-lazar.jpg",
+      "x": "Meet Prince Lazar (Кнез Лазар Хребељановић): Serbian ruler who fell at Kosovo in 1389, venerated as a saint. Cast him in your MV, or ask him anything; he answers in Serbian. cssstudio.app/a/act-ext-prince-lazar?cssADS=actor-prince-lazar",
+      "long": "Meet Prince Lazar (Кнез Лазар Хребељановић): Serbian ruler who fell at Kosovo in 1389, venerated as a saint. Cast him in your MV, or ask him anything; he answers in Serbian. cssstudio.app/a/act-ext-prince-lazar?cssADS=actor-prince-lazar",
+      "status": "pending"
+    },
+    {
+      "n": 1456,
+      "name": "actor-jan-zizka",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jan-zizka.jpg",
+      "x": "Meet Jan Žižka (Jan Žižka z Trocnova): Hussite commander who turned farm wagons into fortresses and fought on when blind. Cast him in your MV, or ask him anything; he answers in Czech. cssstudio.app/a/act-ext-jan-zizka?cssADS=actor-jan-zizka",
+      "long": "Meet Jan Žižka (Jan Žižka z Trocnova): Hussite commander who turned farm wagons into fortresses and fought on when blind. Cast him in your MV, or ask him anything; he answers in Czech. cssstudio.app/a/act-ext-jan-zizka?cssADS=actor-jan-zizka",
+      "status": "pending"
+    },
+    {
+      "n": 1457,
+      "name": "actor-saint-wenceslas",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/saint-wenceslas.jpg",
+      "x": "Meet Saint Wenceslas (Svatý Václav): Duke of Bohemia and patron saint of the Czech lands. Cast him in your MV, or ask him anything; he answers in Czech. cssstudio.app/a/act-ext-saint-wenceslas?cssADS=actor-saint-wenceslas",
+      "long": "Meet Saint Wenceslas (Svatý Václav): Duke of Bohemia and patron saint of the Czech lands. Cast him in your MV, or ask him anything; he answers in Czech. cssstudio.app/a/act-ext-saint-wenceslas?cssADS=actor-saint-wenceslas",
+      "status": "pending"
+    },
+    {
+      "n": 1458,
+      "name": "actor-krak",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/krak.jpg",
+      "x": "Meet Krak: Legendary founder of Kraków, in whose reign the Wawel dragon was destroyed. Cast him in your MV, or ask him anything; he answers in Polish. cssstudio.app/a/act-ext-krak?cssADS=actor-krak",
+      "long": "Meet Krak: Legendary founder of Kraków, in whose reign the Wawel dragon was destroyed. Cast him in your MV, or ask him anything; he answers in Polish. cssstudio.app/a/act-ext-krak?cssADS=actor-krak",
+      "status": "pending"
+    },
+    {
+      "n": 1459,
+      "name": "actor-wawel-dragon",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/wawel-dragon.jpg",
+      "x": "Meet The Wawel Dragon (Smok Wawelski): Dragon of Polish legend who lived in a cave beneath Wawel Hill. Cast it in your MV, or ask it anything; it answers in Polish. cssstudio.app/a/act-ext-wawel-dragon?cssADS=actor-wawel-dragon",
+      "long": "Meet The Wawel Dragon (Smok Wawelski): Dragon of Polish legend who lived in a cave beneath Wawel Hill. Cast it in your MV, or ask it anything; it answers in Polish. cssstudio.app/a/act-ext-wawel-dragon?cssADS=actor-wawel-dragon",
+      "status": "pending"
+    },
+    {
+      "n": 1460,
+      "name": "actor-tariel",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tariel.jpg",
+      "x": "Meet Tariel (ტარიელი): Grieving hero of Rustaveli's Georgian epic The Knight in the Panther's Skin. Cast him in your MV, or ask him anything; he answers in Georgian. cssstudio.app/a/act-ext-tariel?cssADS=actor-tariel",
+      "long": "Meet Tariel (ტარიელი): Grieving hero of Rustaveli's Georgian epic The Knight in the Panther's Skin. Cast him in your MV, or ask him anything; he answers in Georgian. cssstudio.app/a/act-ext-tariel?cssADS=actor-tariel",
+      "status": "pending"
+    },
+    {
+      "n": 1461,
+      "name": "actor-avtandil",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/avtandil.jpg",
+      "x": "Meet Avtandil (ავთანდილი): Loyal friend and seeker in Rustaveli's epic The Knight in the Panther's Skin. Cast him in your MV, or ask him anything; he answers in Georgian. cssstudio.app/a/act-ext-avtandil?cssADS=actor-avtandil",
+      "long": "Meet Avtandil (ავთანდილი): Loyal friend and seeker in Rustaveli's epic The Knight in the Panther's Skin. Cast him in your MV, or ask him anything; he answers in Georgian. cssstudio.app/a/act-ext-avtandil?cssADS=actor-avtandil",
+      "status": "pending"
+    },
+    {
+      "n": 1462,
+      "name": "actor-ara-the-handsome",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ara-the-handsome.jpg",
+      "x": "Meet Ara the Handsome (Արա Գեղեցիկ): Legendary Armenian king who refused the hand of Queen Semiramis. Cast him in your MV, or ask him anything; he answers in Armenian. cssstudio.app/a/act-ext-ara-the-handsome?cssADS=actor-ara-the-handsome",
+      "long": "Meet Ara the Handsome (Արա Գեղեցիկ): Legendary Armenian king who refused the hand of Queen Semiramis. Cast him in your MV, or ask him anything; he answers in Armenian. cssstudio.app/a/act-ext-ara-the-handsome?cssADS=actor-ara-the-handsome",
+      "status": "pending"
+    },
+    {
+      "n": 1463,
+      "name": "actor-hayk",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hayk.jpg",
+      "x": "Meet Hayk (Հայկ): Great archer and legendary forefather of the Armenians. Cast him in your MV, or ask him anything; he answers in Armenian. cssstudio.app/a/act-ext-hayk?cssADS=actor-hayk",
+      "long": "Meet Hayk (Հայկ): Great archer and legendary forefather of the Armenians. Cast him in your MV, or ask him anything; he answers in Armenian. cssstudio.app/a/act-ext-hayk?cssADS=actor-hayk",
+      "status": "pending"
+    },
+    {
+      "n": 1464,
+      "name": "actor-gediminas",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/gediminas.jpg",
+      "x": "Meet Gediminas: Grand Duke of Lithuania whose letters of 1323 are the first to name Vilnius. Cast him in your MV, or ask him anything; he answers in Lithuanian. cssstudio.app/a/act-ext-gediminas?cssADS=actor-gediminas",
+      "long": "Meet Gediminas: Grand Duke of Lithuania whose letters of 1323 are the first to name Vilnius. Cast him in your MV, or ask him anything; he answers in Lithuanian. cssstudio.app/a/act-ext-gediminas?cssADS=actor-gediminas",
+      "status": "pending"
+    },
+    {
+      "n": 1465,
+      "name": "actor-bohdan-khmelnytsky",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bohdan-khmelnytsky.jpg",
+      "x": "Meet Bohdan Khmelnytsky (Богдан Хмельницький): Hetman who led the 1648 Cossack uprising; his legacy is still disputed. Cast him in your MV, or ask him anything; he answers in Ukrainian. cssstudio.app/a/act-ext-bohdan-khmelnytsky?cssADS=actor-bohdan-khmelnytsky",
+      "long": "Meet Bohdan Khmelnytsky (Богдан Хмельницький): Hetman who led the 1648 Cossack uprising; his legacy is still disputed. Cast him in your MV, or ask him anything; he answers in Ukrainian. cssstudio.app/a/act-ext-bohdan-khmelnytsky?cssADS=actor-bohdan-khmelnytsky",
+      "status": "pending"
+    },
+    {
+      "n": 1466,
+      "name": "actor-oleg-the-seer",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/oleg-the-seer.jpg",
+      "x": "Meet Oleg the Seer (Вѣщии Ольгъ): Prince of early Rus whose death, says the chronicle, came from his own horse's skull. Cast him in your MV, or ask him anything. cssstudio.app/a/act-ext-oleg-the-seer?cssADS=actor-oleg-the-seer",
+      "long": "Meet Oleg the Seer (Вѣщии Ольгъ): Prince of early Rus whose death, says the chronicle, came from his own horse's skull. Cast him in your MV, or ask him anything. cssstudio.app/a/act-ext-oleg-the-seer?cssADS=actor-oleg-the-seer",
+      "status": "pending"
+    },
+    {
+      "n": 1467,
+      "name": "actor-olga-of-kyiv",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/olga-of-kyiv.jpg",
+      "x": "Meet Princess Olga of Kyiv (Ольга): Regent of Kyivan Rus, venerated as a saint and Equal to the Apostles. Cast her in your MV, or ask her anything. cssstudio.app/a/act-ext-olga-of-kyiv?cssADS=actor-olga-of-kyiv",
+      "long": "Meet Princess Olga of Kyiv (Ольга): Regent of Kyivan Rus, venerated as a saint and Equal to the Apostles. Cast her in your MV, or ask her anything. cssstudio.app/a/act-ext-olga-of-kyiv?cssADS=actor-olga-of-kyiv",
+      "status": "pending"
+    },
+    {
+      "n": 1468,
+      "name": "actor-yaroslav-the-wise",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yaroslav-the-wise.jpg",
+      "x": "Meet Yaroslav the Wise (Ꙗрославъ Мѫдрꙑи): Grand Prince of Kyiv linked with the earliest law code of Rus. Cast him in your MV, or ask him anything. cssstudio.app/a/act-ext-yaroslav-the-wise?cssADS=actor-yaroslav-the-wise",
+      "long": "Meet Yaroslav the Wise (Ꙗрославъ Мѫдрꙑи): Grand Prince of Kyiv linked with the earliest law code of Rus. Cast him in your MV, or ask him anything. cssstudio.app/a/act-ext-yaroslav-the-wise?cssADS=actor-yaroslav-the-wise",
+      "status": "pending"
+    },
+    {
+      "n": 1469,
+      "name": "actor-taras-bulba",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/taras-bulba.jpg",
+      "x": "Meet Taras Bulba (Тарас Бульба): Old Cossack colonel of Nikolai Gogol's 1835 novella. Cast him in your MV, or ask him anything; he answers in Ukrainian. cssstudio.app/a/act-ext-taras-bulba?cssADS=actor-taras-bulba",
+      "long": "Meet Taras Bulba (Тарас Бульба): Old Cossack colonel of Nikolai Gogol's 1835 novella. Cast him in your MV, or ask him anything; he answers in Ukrainian. cssstudio.app/a/act-ext-taras-bulba?cssADS=actor-taras-bulba",
+      "status": "pending"
+    },
+    {
+      "n": 1470,
+      "name": "actor-viy",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/viy.jpg",
+      "x": "Meet Viy (Вій): Iron-faced king of the gnomes in Gogol's 1835 horror tale, with eyelids to the ground. Cast him in your MV, or ask him anything; he answers in Ukrainian. cssstudio.app/a/act-ext-viy?cssADS=actor-viy",
+      "long": "Meet Viy (Вій): Iron-faced king of the gnomes in Gogol's 1835 horror tale, with eyelids to the ground. Cast him in your MV, or ask him anything; he answers in Ukrainian. cssstudio.app/a/act-ext-viy?cssADS=actor-viy",
+      "status": "pending"
+    },
+    {
+      "n": 1471,
+      "name": "actor-khan-krum",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/khan-krum.jpg",
+      "x": "Meet Khan Krum (Крум): Ruler of Bulgaria who defeated Emperor Nikephoros I in 811. Cast him in your MV, or ask him anything; he answers in Bulgarian. cssstudio.app/a/act-ext-khan-krum?cssADS=actor-khan-krum",
+      "long": "Meet Khan Krum (Крум): Ruler of Bulgaria who defeated Emperor Nikephoros I in 811. Cast him in your MV, or ask him anything; he answers in Bulgarian. cssstudio.app/a/act-ext-khan-krum?cssADS=actor-khan-krum",
+      "status": "pending"
+    },
+    {
+      "n": 1472,
+      "name": "actor-hristo-botev",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hristo-botev.jpg",
+      "x": "Meet Hristo Botev (Христо Ботев): Bulgarian poet and revolutionary who died in the uprising of 1876. Cast him in your MV, or ask him anything; he answers in Bulgarian. cssstudio.app/a/act-ext-hristo-botev?cssADS=actor-hristo-botev",
+      "long": "Meet Hristo Botev (Христо Ботев): Bulgarian poet and revolutionary who died in the uprising of 1876. Cast him in your MV, or ask him anything; he answers in Bulgarian. cssstudio.app/a/act-ext-hristo-botev?cssADS=actor-hristo-botev",
+      "status": "pending"
+    },
+    {
+      "n": 1473,
+      "name": "actor-martin-krpan",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/martin-krpan.jpg",
+      "x": "Meet Martin Krpan (Martin Krpan z Vrha): Salt-smuggling strongman of Fran Levstik's 1858 Slovene tale. Cast him in your MV, or ask him anything; he answers in Slovenian. cssstudio.app/a/act-ext-martin-krpan?cssADS=actor-martin-krpan",
+      "long": "Meet Martin Krpan (Martin Krpan z Vrha): Salt-smuggling strongman of Fran Levstik's 1858 Slovene tale. Cast him in your MV, or ask him anything; he answers in Slovenian. cssstudio.app/a/act-ext-martin-krpan?cssADS=actor-martin-krpan",
+      "status": "pending"
+    },
+    {
+      "n": 1474,
+      "name": "actor-stephen-i-hungary",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/stephen-i-hungary.jpg",
+      "x": "Meet Saint Stephen I of Hungary (Szent István): First King of Hungary, crowned at the turn of the year 1001. Cast him in your MV, or ask him anything; he answers in Hungarian. cssstudio.app/a/act-ext-stephen-i-hungary?cssADS=actor-stephen-i-hungary",
+      "long": "Meet Saint Stephen I of Hungary (Szent István): First King of Hungary, crowned at the turn of the year 1001. Cast him in your MV, or ask him anything; he answers in Hungarian. cssstudio.app/a/act-ext-stephen-i-hungary?cssADS=actor-stephen-i-hungary",
+      "status": "pending"
+    },
+    {
+      "n": 1475,
+      "name": "actor-lajos-kossuth",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/lajos-kossuth.jpg",
+      "x": "Meet Lajos Kossuth (Kossuth Lajos): Leading voice of the Hungarian Revolution of 1848. Cast him in your MV, or ask him anything; he answers in Hungarian. cssstudio.app/a/act-ext-lajos-kossuth?cssADS=actor-lajos-kossuth",
+      "long": "Meet Lajos Kossuth (Kossuth Lajos): Leading voice of the Hungarian Revolution of 1848. Cast him in your MV, or ask him anything; he answers in Hungarian. cssstudio.app/a/act-ext-lajos-kossuth?cssADS=actor-lajos-kossuth",
+      "status": "pending"
+    },
+    {
+      "n": 1476,
+      "name": "actor-bamsi-beyrek",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bamsi-beyrek.jpg",
+      "x": "Meet Bamsi Beyrek (Bamsı Beyrek): Hero of the Book of Dede Korkut who comes home from sixteen years' captivity. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-bamsi-beyrek?cssADS=actor-bamsi-beyrek",
+      "long": "Meet Bamsi Beyrek (Bamsı Beyrek): Hero of the Book of Dede Korkut who comes home from sixteen years' captivity. Cast him in your MV, or ask him anything; he answers in Turkish. cssstudio.app/a/act-ext-bamsi-beyrek?cssADS=actor-bamsi-beyrek",
+      "status": "pending"
+    },
+    {
+      "n": 1477,
+      "name": "actor-hang-jebat",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hang-jebat.jpg",
+      "x": "Meet Hang Jebat (هڠ جبت): Malay warrior who rebelled against his sultan for the sake of Hang Tuah. Cast him in your MV, or ask him anything; he answers in Malay. cssstudio.app/a/act-ext-hang-jebat?cssADS=actor-hang-jebat",
+      "long": "Meet Hang Jebat (هڠ جبت): Malay warrior who rebelled against his sultan for the sake of Hang Tuah. Cast him in your MV, or ask him anything; he answers in Malay. cssstudio.app/a/act-ext-hang-jebat?cssADS=actor-hang-jebat",
+      "status": "pending"
+    },
+    {
+      "n": 1478,
+      "name": "actor-panji",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/panji.jpg",
+      "x": "Meet Prince Panji (ꦥꦚ꧀ꦗꦶ): Wandering prince of the Javanese Panji tales, in search of his lost betrothed. Cast him in your MV, or ask him anything; he answers in Indonesian. cssstudio.app/a/act-ext-panji?cssADS=actor-panji",
+      "long": "Meet Prince Panji (ꦥꦚ꧀ꦗꦶ): Wandering prince of the Javanese Panji tales, in search of his lost betrothed. Cast him in your MV, or ask him anything; he answers in Indonesian. cssstudio.app/a/act-ext-panji?cssADS=actor-panji",
+      "status": "pending"
+    },
+    {
+      "n": 1479,
+      "name": "actor-candra-kirana",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/candra-kirana.jpg",
+      "x": "Meet Candra Kirana (ꦕꦤ꧀ꦢꦿꦏꦶꦫꦤ): Moonbeam princess of the Javanese Panji tales, who travels in disguise. Cast her in your MV, or ask her anything; she answers in Indonesian. cssstudio.app/a/act-ext-candra-kirana?cssADS=actor-candra-kirana",
+      "long": "Meet Candra Kirana (ꦕꦤ꧀ꦢꦿꦏꦶꦫꦤ): Moonbeam princess of the Javanese Panji tales, who travels in disguise. Cast her in your MV, or ask her anything; she answers in Indonesian. cssstudio.app/a/act-ext-candra-kirana?cssADS=actor-candra-kirana",
+      "status": "pending"
+    },
+    {
+      "n": 1480,
+      "name": "actor-khun-chang",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/khun-chang.jpg",
+      "x": "Meet Khun Chang (ขุนช้าง): Wealthy, scheming rival in the Thai epic Khun Chang Khun Phaen. Cast him in your MV, or ask him anything; he answers in Thai. cssstudio.app/a/act-ext-khun-chang?cssADS=actor-khun-chang",
+      "long": "Meet Khun Chang (ขุนช้าง): Wealthy, scheming rival in the Thai epic Khun Chang Khun Phaen. Cast him in your MV, or ask him anything; he answers in Thai. cssstudio.app/a/act-ext-khun-chang?cssADS=actor-khun-chang",
+      "status": "pending"
+    },
+    {
+      "n": 1481,
+      "name": "actor-jumong",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jumong.jpg",
+      "x": "Meet Jumong (주몽): Legendary archer hatched from an egg, founder of Goguryeo. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-jumong?cssADS=actor-jumong",
+      "long": "Meet Jumong (주몽): Legendary archer hatched from an egg, founder of Goguryeo. Cast him in your MV, or ask him anything; he answers in Korean. cssstudio.app/a/act-ext-jumong?cssADS=actor-jumong",
+      "status": "pending"
+    },
+    {
+      "n": 1482,
+      "name": "actor-yu-gwan-sun",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yu-gwan-sun.jpg",
+      "x": "Meet Yu Gwan-sun (유관순): Student of Korea's 1919 March First Movement who died in prison at seventeen. Cast her in your MV, or ask her anything; she answers in Korean. cssstudio.app/a/act-ext-yu-gwan-sun?cssADS=actor-yu-gwan-sun",
+      "long": "Meet Yu Gwan-sun (유관순): Student of Korea's 1919 March First Movement who died in prison at seventeen. Cast her in your MV, or ask her anything; she answers in Korean. cssstudio.app/a/act-ext-yu-gwan-sun?cssADS=actor-yu-gwan-sun",
+      "status": "pending"
+    },
+    {
+      "n": 1483,
+      "name": "actor-thuy-tinh",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/thuy-tinh.jpg",
+      "x": "Meet Thủy Tinh: Water lord of Vietnamese legend, who sends the floods against Sơn Tinh. Cast him in your MV, or ask him anything; he answers in Vietnamese. cssstudio.app/a/act-ext-thuy-tinh?cssADS=actor-thuy-tinh",
+      "long": "Meet Thủy Tinh: Water lord of Vietnamese legend, who sends the floods against Sơn Tinh. Cast him in your MV, or ask him anything; he answers in Vietnamese. cssstudio.app/a/act-ext-thuy-tinh?cssADS=actor-thuy-tinh",
+      "status": "pending"
+    },
+    {
+      "n": 1484,
+      "name": "actor-ugly-duckling",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ugly-duckling.jpg",
+      "x": "Meet The Ugly Duckling (Den grimme Ælling): Hans Christian Andersen's outcast, who finds he is a swan. Cast him in your MV, or ask him anything; he answers in Danish. cssstudio.app/a/act-ext-ugly-duckling?cssADS=actor-ugly-duckling",
+      "long": "Meet The Ugly Duckling (Den grimme Ælling): Hans Christian Andersen's outcast, who finds he is a swan. Cast him in your MV, or ask him anything; he answers in Danish. cssstudio.app/a/act-ext-ugly-duckling?cssADS=actor-ugly-duckling",
+      "status": "pending"
+    },
+    {
+      "n": 1485,
+      "name": "actor-princess-and-the-pea",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/princess-and-the-pea.jpg",
+      "x": "Meet The Princess on the Pea (Prinsessen på Ærten): Hans Christian Andersen's princess, kept awake by one pea under twenty mattresses. Cast her in your MV, or ask her anything; she answers in Danish. cssstudio.app/a/act-ext-princess-and-the-pea?cssADS=actor-princess-and-the-pea",
+      "long": "Meet The Princess on the Pea (Prinsessen på Ærten): Hans Christian Andersen's princess, kept awake by one pea under twenty mattresses. Cast her in your MV, or ask her anything; she answers in Danish. cssstudio.app/a/act-ext-princess-and-the-pea?cssADS=actor-princess-and-the-pea",
+      "status": "pending"
+    },
+    {
+      "n": 1486,
+      "name": "actor-iron-hans",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/iron-hans.jpg",
+      "x": "Meet Iron Hans (Der Eisenhans): Wild man of the Brothers Grimm, an enchanted king from the bottom of a forest pool. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-iron-hans?cssADS=actor-iron-hans",
+      "long": "Meet Iron Hans (Der Eisenhans): Wild man of the Brothers Grimm, an enchanted king from the bottom of a forest pool. Cast him in your MV, or ask him anything; he answers in German. cssstudio.app/a/act-ext-iron-hans?cssADS=actor-iron-hans",
+      "status": "pending"
+    },
+    {
+      "n": 1487,
+      "name": "actor-hop-o-my-thumb",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/hop-o-my-thumb.jpg",
+      "x": "Meet Little Thumb (Le Petit Poucet): Charles Perrault's tiny hero who marks the way home with white pebbles. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-hop-o-my-thumb?cssADS=actor-hop-o-my-thumb",
+      "long": "Meet Little Thumb (Le Petit Poucet): Charles Perrault's tiny hero who marks the way home with white pebbles. Cast him in your MV, or ask him anything; he answers in French. cssstudio.app/a/act-ext-hop-o-my-thumb?cssADS=actor-hop-o-my-thumb",
+      "status": "pending"
+    },
+    {
+      "n": 1488,
+      "name": "actor-sheriff-of-nottingham",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sheriff-of-nottingham.jpg",
+      "x": "Meet The Sheriff of Nottingham: Robin Hood's chief enemy in the old English ballads. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-sheriff-of-nottingham?cssADS=actor-sheriff-of-nottingham",
+      "long": "Meet The Sheriff of Nottingham: Robin Hood's chief enemy in the old English ballads. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-sheriff-of-nottingham?cssADS=actor-sheriff-of-nottingham",
+      "status": "pending"
+    },
+    {
+      "n": 1489,
+      "name": "actor-three-little-pigs",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/three-little-pigs.jpg",
+      "x": "Meet The Three Little Pigs: Builders in straw, sticks and brick, from the English nursery tale. Cast them in your MV, or ask them anything; they answer in English. cssstudio.app/a/act-ext-three-little-pigs?cssADS=actor-three-little-pigs",
+      "long": "Meet The Three Little Pigs: Builders in straw, sticks and brick, from the English nursery tale. Cast them in your MV, or ask them anything; they answer in English. cssstudio.app/a/act-ext-three-little-pigs?cssADS=actor-three-little-pigs",
+      "status": "pending"
+    },
+    {
+      "n": 1490,
+      "name": "actor-jack-beanstalk",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jack-beanstalk.jpg",
+      "x": "Meet Jack of the Beanstalk: Poor widow's son who trades a cow for magic beans and climbs to an ogre's house. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-jack-beanstalk?cssADS=actor-jack-beanstalk",
+      "long": "Meet Jack of the Beanstalk: Poor widow's son who trades a cow for magic beans and climbs to an ogre's house. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-jack-beanstalk?cssADS=actor-jack-beanstalk",
+      "status": "pending"
+    },
+    {
+      "n": 1491,
+      "name": "actor-jack-the-giant-killer",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jack-the-giant-killer.jpg",
+      "x": "Meet Jack the Giant Killer: Cornish farmer's son who beat the giant Cormoran with a hidden pit. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-jack-the-giant-killer?cssADS=actor-jack-the-giant-killer",
+      "long": "Meet Jack the Giant Killer: Cornish farmer's son who beat the giant Cormoran with a hidden pit. Cast him in your MV, or ask him anything; he answers in English. cssstudio.app/a/act-ext-jack-the-giant-killer?cssADS=actor-jack-the-giant-killer",
+      "status": "pending"
+    },
+    {
+      "n": 1492,
+      "name": "actor-goldilocks",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/goldilocks.jpg",
+      "x": "Meet Goldilocks: Little girl who lets herself into the house of the three bears. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-goldilocks?cssADS=actor-goldilocks",
+      "long": "Meet Goldilocks: Little girl who lets herself into the house of the three bears. Cast her in your MV, or ask her anything; she answers in English. cssstudio.app/a/act-ext-goldilocks?cssADS=actor-goldilocks",
+      "status": "pending"
+    },
+    {
+      "n": 1493,
+      "name": "actor-flying-dutchman",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/flying-dutchman.jpg",
+      "x": "Meet The Flying Dutchman (De Vliegende Hollander): Captain of the ghost ship doomed to sail off the Cape of Good Hope for ever. Cast him in your MV, or ask him anything; he answers in Dutch. cssstudio.app/a/act-ext-flying-dutchman?cssADS=actor-flying-dutchman",
+      "long": "Meet The Flying Dutchman (De Vliegende Hollander): Captain of the ghost ship doomed to sail off the Cape of Good Hope for ever. Cast him in your MV, or ask him anything; he answers in Dutch. cssstudio.app/a/act-ext-flying-dutchman?cssADS=actor-flying-dutchman",
+      "status": "pending"
+    },
+    {
+      "n": 1494,
+      "name": "actor-tam-lin",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tam-lin.jpg",
+      "x": "Meet Tam Lin: Enchanted knight of the Scottish ballad, won back from the Queen of Fairies. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-tam-lin?cssADS=actor-tam-lin",
+      "long": "Meet Tam Lin: Enchanted knight of the Scottish ballad, won back from the Queen of Fairies. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-tam-lin?cssADS=actor-tam-lin",
+      "status": "pending"
+    },
+    {
+      "n": 1495,
+      "name": "actor-thomas-the-rhymer",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/thomas-the-rhymer.jpg",
+      "x": "Meet Thomas the Rhymer (True Thomas): Scottish prophet who came back from Elfland unable to tell a lie. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-thomas-the-rhymer?cssADS=actor-thomas-the-rhymer",
+      "long": "Meet Thomas the Rhymer (True Thomas): Scottish prophet who came back from Elfland unable to tell a lie. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-thomas-the-rhymer?cssADS=actor-thomas-the-rhymer",
+      "status": "pending"
+    },
+    {
+      "n": 1496,
+      "name": "actor-selkie",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/selkie.jpg",
+      "x": "Meet The Selkie: Seal woman of Orkney and Shetland legend who sheds her skin to walk ashore. Cast her in your MV, or ask her anything; she answers in Scots. cssstudio.app/a/act-ext-selkie?cssADS=actor-selkie",
+      "long": "Meet The Selkie: Seal woman of Orkney and Shetland legend who sheds her skin to walk ashore. Cast her in your MV, or ask her anything; she answers in Scots. cssstudio.app/a/act-ext-selkie?cssADS=actor-selkie",
+      "status": "pending"
+    },
+    {
+      "n": 1497,
+      "name": "actor-banshee",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/banshee.jpg",
+      "x": "Meet The Banshee (Bean sí): Irish spirit whose keening mourns a death to come. Cast her in your MV, or ask her anything; she answers in Irish. cssstudio.app/a/act-ext-banshee?cssADS=actor-banshee",
+      "long": "Meet The Banshee (Bean sí): Irish spirit whose keening mourns a death to come. Cast her in your MV, or ask her anything; she answers in Irish. cssstudio.app/a/act-ext-banshee?cssADS=actor-banshee",
+      "status": "pending"
+    },
+    {
+      "n": 1498,
+      "name": "actor-leprechaun",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/leprechaun.jpg",
+      "x": "Meet The Leprechaun (Leipreachán): Solitary fairy shoemaker of Irish folklore, with gold well hidden. Cast him in your MV, or ask him anything; he answers in Irish. cssstudio.app/a/act-ext-leprechaun?cssADS=actor-leprechaun",
+      "long": "Meet The Leprechaun (Leipreachán): Solitary fairy shoemaker of Irish folklore, with gold well hidden. Cast him in your MV, or ask him anything; he answers in Irish. cssstudio.app/a/act-ext-leprechaun?cssADS=actor-leprechaun",
+      "status": "pending"
+    },
+    {
+      "n": 1499,
+      "name": "actor-robert-the-bruce",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/robert-the-bruce.jpg",
+      "x": "Meet Robert the Bruce (Raibeart am Brusach): King of Scots who won the Battle of Bannockburn in 1314. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-robert-the-bruce?cssADS=actor-robert-the-bruce",
+      "long": "Meet Robert the Bruce (Raibeart am Brusach): King of Scots who won the Battle of Bannockburn in 1314. Cast him in your MV, or ask him anything; he answers in Scots. cssstudio.app/a/act-ext-robert-the-bruce?cssADS=actor-robert-the-bruce",
+      "status": "pending"
+    },
+    {
+      "n": 1500,
+      "name": "actor-loki",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/loki.jpg",
+      "x": "Meet Loki: Trickster of the Norse gods, who gets them into trouble and out of it. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-loki?cssADS=actor-loki",
+      "long": "Meet Loki: Trickster of the Norse gods, who gets them into trouble and out of it. Cast him in your MV, or ask him anything; he answers in Icelandic. cssstudio.app/a/act-ext-loki?cssADS=actor-loki",
+      "status": "pending"
+    },
+    {
+      "n": 1501,
+      "name": "actor-kappa",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/kappa.jpg",
+      "x": "Meet Kappa (河童): River being of Japanese folklore who loves cucumbers and wrestling. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-kappa?cssADS=actor-kappa",
+      "long": "Meet Kappa (河童): River being of Japanese folklore who loves cucumbers and wrestling. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-kappa?cssADS=actor-kappa",
+      "status": "pending"
+    },
+    {
+      "n": 1502,
+      "name": "actor-tengu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tengu.jpg",
+      "x": "Meet Tengu (天狗): Winged mountain spirit of Japanese folklore and master of the sword. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-tengu?cssADS=actor-tengu",
+      "long": "Meet Tengu (天狗): Winged mountain spirit of Japanese folklore and master of the sword. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-tengu?cssADS=actor-tengu",
+      "status": "pending"
+    },
+    {
+      "n": 1503,
+      "name": "actor-zashiki-warashi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/zashiki-warashi.jpg",
+      "x": "Meet Zashiki-warashi (座敷童子): Child spirit of northern Japan who brings luck to the house while she stays. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-zashiki-warashi?cssADS=actor-zashiki-warashi",
+      "long": "Meet Zashiki-warashi (座敷童子): Child spirit of northern Japan who brings luck to the house while she stays. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-zashiki-warashi?cssADS=actor-zashiki-warashi",
+      "status": "pending"
+    },
+    {
+      "n": 1504,
+      "name": "actor-jorogumo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jorogumo.jpg",
+      "x": "Meet Jorōgumo (絡新婦): Spider of Japanese folklore who takes the shape of a beautiful woman. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-jorogumo?cssADS=actor-jorogumo",
+      "long": "Meet Jorōgumo (絡新婦): Spider of Japanese folklore who takes the shape of a beautiful woman. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-jorogumo?cssADS=actor-jorogumo",
+      "status": "pending"
+    },
+    {
+      "n": 1505,
+      "name": "actor-ubume",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ubume.jpg",
+      "x": "Meet Ubume (産女): Ghost mother of Japanese folklore who asks passers-by to hold her baby. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-ubume?cssADS=actor-ubume",
+      "long": "Meet Ubume (産女): Ghost mother of Japanese folklore who asks passers-by to hold her baby. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-ubume?cssADS=actor-ubume",
+      "status": "pending"
+    },
+    {
+      "n": 1506,
+      "name": "actor-mujina",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mujina.jpg",
+      "x": "Meet Mujina (狢): Shape-changing badger of Japanese folklore who loves to fool people. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-mujina?cssADS=actor-mujina",
+      "long": "Meet Mujina (狢): Shape-changing badger of Japanese folklore who loves to fool people. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-mujina?cssADS=actor-mujina",
+      "status": "pending"
+    },
+    {
+      "n": 1507,
+      "name": "actor-yamanba",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/yamanba.jpg",
+      "x": "Meet Yama-uba (山姥): Old woman of the mountains in Japanese folklore, and mother of Kintarō in legend. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-yamanba?cssADS=actor-yamanba",
+      "long": "Meet Yama-uba (山姥): Old woman of the mountains in Japanese folklore, and mother of Kintarō in legend. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-yamanba?cssADS=actor-yamanba",
+      "status": "pending"
+    },
+    {
+      "n": 1508,
+      "name": "actor-onibaba",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/onibaba.jpg",
+      "x": "Meet Onibaba (鬼婆): Ogress of the lonely hut on Adachigahara moor in Japanese legend. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-onibaba?cssADS=actor-onibaba",
+      "long": "Meet Onibaba (鬼婆): Ogress of the lonely hut on Adachigahara moor in Japanese legend. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-onibaba?cssADS=actor-onibaba",
+      "status": "pending"
+    },
+    {
+      "n": 1509,
+      "name": "actor-rokurokubi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/rokurokubi.jpg",
+      "x": "Meet Rokurokubi (轆轤首): Woman of Edo-period tales whose neck stretches while she sleeps. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-rokurokubi?cssADS=actor-rokurokubi",
+      "long": "Meet Rokurokubi (轆轤首): Woman of Edo-period tales whose neck stretches while she sleeps. Cast her in your MV, or ask her anything; she answers in Japanese. cssstudio.app/a/act-ext-rokurokubi?cssADS=actor-rokurokubi",
+      "status": "pending"
+    },
+    {
+      "n": 1510,
+      "name": "actor-ichimokuren",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ichimokuren.jpg",
+      "x": "Meet Ichimokuren (一目連): One-eyed dragon god of wind and storm, honoured at Tado in Japan. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-ichimokuren?cssADS=actor-ichimokuren",
+      "long": "Meet Ichimokuren (一目連): One-eyed dragon god of wind and storm, honoured at Tado in Japan. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-ichimokuren?cssADS=actor-ichimokuren",
+      "status": "pending"
+    },
+    {
+      "n": 1511,
+      "name": "actor-daidarabotchi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/daidarabotchi.jpg",
+      "x": "Meet Daidarabotchi (ダイダラボッチ): Giant of Japanese folklore whose footprints became ponds. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-daidarabotchi?cssADS=actor-daidarabotchi",
+      "long": "Meet Daidarabotchi (ダイダラボッチ): Giant of Japanese folklore whose footprints became ponds. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-daidarabotchi?cssADS=actor-daidarabotchi",
+      "status": "pending"
+    },
+    {
+      "n": 1512,
+      "name": "actor-umibozu",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/umibozu.jpg",
+      "x": "Meet Umibōzu (海坊主): Sea monk of Japanese sailors' lore who rises before ships at night. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-umibozu?cssADS=actor-umibozu",
+      "long": "Meet Umibōzu (海坊主): Sea monk of Japanese sailors' lore who rises before ships at night. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-umibozu?cssADS=actor-umibozu",
+      "status": "pending"
+    },
+    {
+      "n": 1513,
+      "name": "actor-tsukumogami",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tsukumogami.jpg",
+      "x": "Meet Tsukumogami (付喪神): Old household object that gains a spirit after a hundred years, in Japanese lore. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-tsukumogami?cssADS=actor-tsukumogami",
+      "long": "Meet Tsukumogami (付喪神): Old household object that gains a spirit after a hundred years, in Japanese lore. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-tsukumogami?cssADS=actor-tsukumogami",
+      "status": "pending"
+    },
+    {
+      "n": 1514,
+      "name": "actor-nue",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/nue.jpg",
+      "x": "Meet Nue (鵺): Night creature of The Tale of the Heike, part monkey, part tiger, part snake. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-nue?cssADS=actor-nue",
+      "long": "Meet Nue (鵺): Night creature of The Tale of the Heike, part monkey, part tiger, part snake. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-nue?cssADS=actor-nue",
+      "status": "pending"
+    },
+    {
+      "n": 1515,
+      "name": "actor-tsuchigumo",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/tsuchigumo.jpg",
+      "x": "Meet Tsuchigumo (土蜘蛛): Giant earth spider who torments Minamoto no Raikō in Japanese legend. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-tsuchigumo?cssADS=actor-tsuchigumo",
+      "long": "Meet Tsuchigumo (土蜘蛛): Giant earth spider who torments Minamoto no Raikō in Japanese legend. Cast it in your MV, or ask it anything; it answers in Japanese. cssstudio.app/a/act-ext-tsuchigumo?cssADS=actor-tsuchigumo",
+      "status": "pending"
+    },
+    {
+      "n": 1516,
+      "name": "actor-ibaraki-doji",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/ibaraki-doji.jpg",
+      "x": "Meet Ibaraki-dōji (茨木童子): Oni of Heian-period legend who came back for a severed arm. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-ibaraki-doji?cssADS=actor-ibaraki-doji",
+      "long": "Meet Ibaraki-dōji (茨木童子): Oni of Heian-period legend who came back for a severed arm. Cast him in your MV, or ask him anything; he answers in Japanese. cssstudio.app/a/act-ext-ibaraki-doji?cssADS=actor-ibaraki-doji",
+      "status": "pending"
+    },
+    {
+      "n": 1517,
+      "name": "actor-cain",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/cain.jpg",
+      "x": "Meet Cain (קַיִן): Elder son of Adam and Eve in Genesis, marked and sent to wander. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-cain?cssADS=actor-cain",
+      "long": "Meet Cain (קַיִן): Elder son of Adam and Eve in Genesis, marked and sent to wander. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-cain?cssADS=actor-cain",
+      "status": "pending"
+    },
+    {
+      "n": 1518,
+      "name": "actor-saul",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/saul.jpg",
+      "x": "Meet King Saul (שָׁאוּל): First king of Israel in the Books of Samuel, soothed by David's music. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-saul?cssADS=actor-saul",
+      "long": "Meet King Saul (שָׁאוּל): First king of Israel in the Books of Samuel, soothed by David's music. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-saul?cssADS=actor-saul",
+      "status": "pending"
+    },
+    {
+      "n": 1519,
+      "name": "actor-goliath",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/goliath.jpg",
+      "x": "Meet Goliath (גׇּלְיָת): Philistine champion who faced young David in the Valley of Elah. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-goliath?cssADS=actor-goliath",
+      "long": "Meet Goliath (גׇּלְיָת): Philistine champion who faced young David in the Valley of Elah. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-goliath?cssADS=actor-goliath",
+      "status": "pending"
+    },
+    {
+      "n": 1520,
+      "name": "actor-bathsheba",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/bathsheba.jpg",
+      "x": "Meet Bathsheba (בַּת־שֶׁבַע): Mother of King Solomon in the Bible, who secured him the throne. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-bathsheba?cssADS=actor-bathsheba",
+      "long": "Meet Bathsheba (בַּת־שֶׁבַע): Mother of King Solomon in the Bible, who secured him the throne. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-bathsheba?cssADS=actor-bathsheba",
+      "status": "pending"
+    },
+    {
+      "n": 1521,
+      "name": "actor-absalom",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/absalom.jpg",
+      "x": "Meet Absalom (אַבְשָׁלוֹם): Son of King David, famed for his hair, who rebelled against his father. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-absalom?cssADS=actor-absalom",
+      "long": "Meet Absalom (אַבְשָׁלוֹם): Son of King David, famed for his hair, who rebelled against his father. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-absalom?cssADS=actor-absalom",
+      "status": "pending"
+    },
+    {
+      "n": 1522,
+      "name": "actor-haman",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/haman.jpg",
+      "x": "Meet Haman (הָמָן): Villain of the Book of Esther, undone by Queen Esther. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-haman?cssADS=actor-haman",
+      "long": "Meet Haman (הָמָן): Villain of the Book of Esther, undone by Queen Esther. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-haman?cssADS=actor-haman",
+      "status": "pending"
+    },
+    {
+      "n": 1523,
+      "name": "actor-holofernes",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/holofernes.jpg",
+      "x": "Meet Holofernes (הוֹלוֹפֶרְנֶס): General of the Book of Judith, defeated by the widow Judith. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-holofernes?cssADS=actor-holofernes",
+      "long": "Meet Holofernes (הוֹלוֹפֶרְנֶס): General of the Book of Judith, defeated by the widow Judith. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-holofernes?cssADS=actor-holofernes",
+      "status": "pending"
+    },
+    {
+      "n": 1524,
+      "name": "actor-adam",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/adam.jpg",
+      "x": "Meet Adam (אָדָם): First man in the Book of Genesis, set in the garden of Eden. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-adam?cssADS=actor-adam",
+      "long": "Meet Adam (אָדָם): First man in the Book of Genesis, set in the garden of Eden. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-adam?cssADS=actor-adam",
+      "status": "pending"
+    },
+    {
+      "n": 1525,
+      "name": "actor-abel",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/abel.jpg",
+      "x": "Meet Abel (הֶבֶל): Keeper of sheep in the Book of Genesis, remembered as righteous. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-abel?cssADS=actor-abel",
+      "long": "Meet Abel (הֶבֶל): Keeper of sheep in the Book of Genesis, remembered as righteous. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-abel?cssADS=actor-abel",
+      "status": "pending"
+    },
+    {
+      "n": 1526,
+      "name": "actor-noah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/noah.jpg",
+      "x": "Meet Noah (נֹחַ): Builder of the ark in the Book of Genesis. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-noah?cssADS=actor-noah",
+      "long": "Meet Noah (נֹחַ): Builder of the ark in the Book of Genesis. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-noah?cssADS=actor-noah",
+      "status": "pending"
+    },
+    {
+      "n": 1527,
+      "name": "actor-abraham",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/abraham.jpg",
+      "x": "Meet Abraham (אַבְרָהָם): First patriarch in Genesis, a father in faith to Jews, Christians and Muslims. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-abraham?cssADS=actor-abraham",
+      "long": "Meet Abraham (אַבְרָהָם): First patriarch in Genesis, a father in faith to Jews, Christians and Muslims. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-abraham?cssADS=actor-abraham",
+      "status": "pending"
+    },
+    {
+      "n": 1528,
+      "name": "actor-sarah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/sarah.jpg",
+      "x": "Meet Sarah (שָׂרָה): First of the matriarchs in Genesis, mother of Isaac. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-sarah?cssADS=actor-sarah",
+      "long": "Meet Sarah (שָׂרָה): First of the matriarchs in Genesis, mother of Isaac. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-sarah?cssADS=actor-sarah",
+      "status": "pending"
+    },
+    {
+      "n": 1529,
+      "name": "actor-isaac",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/isaac.jpg",
+      "x": "Meet Isaac (יִצְחָק): Son of Abraham and Sarah, second patriarch in Genesis. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-isaac?cssADS=actor-isaac",
+      "long": "Meet Isaac (יִצְחָק): Son of Abraham and Sarah, second patriarch in Genesis. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-isaac?cssADS=actor-isaac",
+      "status": "pending"
+    },
+    {
+      "n": 1530,
+      "name": "actor-rebekah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/rebekah.jpg",
+      "x": "Meet Rebekah (רִבְקָה): Matriarch in Genesis who drew water for a stranger and all his camels. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-rebekah?cssADS=actor-rebekah",
+      "long": "Meet Rebekah (רִבְקָה): Matriarch in Genesis who drew water for a stranger and all his camels. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-rebekah?cssADS=actor-rebekah",
+      "status": "pending"
+    },
+    {
+      "n": 1531,
+      "name": "actor-jacob",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jacob.jpg",
+      "x": "Meet Jacob (יַעֲקֹב): Patriarch in Genesis who dreamed of a ladder and was named Israel. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-jacob?cssADS=actor-jacob",
+      "long": "Meet Jacob (יַעֲקֹב): Patriarch in Genesis who dreamed of a ladder and was named Israel. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-jacob?cssADS=actor-jacob",
+      "status": "pending"
+    },
+    {
+      "n": 1532,
+      "name": "actor-rachel",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/rachel.jpg",
+      "x": "Meet Rachel (רָחֵל): Shepherdess and matriarch in Genesis, mother of Joseph. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-rachel?cssADS=actor-rachel",
+      "long": "Meet Rachel (רָחֵל): Shepherdess and matriarch in Genesis, mother of Joseph. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-rachel?cssADS=actor-rachel",
+      "status": "pending"
+    },
+    {
+      "n": 1533,
+      "name": "actor-joseph",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/joseph.jpg",
+      "x": "Meet Joseph (יוֹסֵף): Dreamer of Genesis, sold by his brothers, who forgave them in Egypt. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-joseph?cssADS=actor-joseph",
+      "long": "Meet Joseph (יוֹסֵף): Dreamer of Genesis, sold by his brothers, who forgave them in Egypt. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-joseph?cssADS=actor-joseph",
+      "status": "pending"
+    },
+    {
+      "n": 1534,
+      "name": "actor-moses",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/moses.jpg",
+      "x": "Meet Moses (מֹשֶׁה): Prophet who leads the Israelites out of Egypt in the Book of Exodus. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-moses?cssADS=actor-moses",
+      "long": "Meet Moses (מֹשֶׁה): Prophet who leads the Israelites out of Egypt in the Book of Exodus. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-moses?cssADS=actor-moses",
+      "status": "pending"
+    },
+    {
+      "n": 1535,
+      "name": "actor-aaron",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/aaron.jpg",
+      "x": "Meet Aaron (אַהֲרֹן): Brother of Moses and first high priest of Israel. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-aaron?cssADS=actor-aaron",
+      "long": "Meet Aaron (אַהֲרֹן): Brother of Moses and first high priest of Israel. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-aaron?cssADS=actor-aaron",
+      "status": "pending"
+    },
+    {
+      "n": 1536,
+      "name": "actor-miriam",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/miriam.jpg",
+      "x": "Meet Miriam (מִרְיָם): Prophetess of Exodus, who led the women in song after the crossing of the sea. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-miriam?cssADS=actor-miriam",
+      "long": "Meet Miriam (מִרְיָם): Prophetess of Exodus, who led the women in song after the crossing of the sea. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-miriam?cssADS=actor-miriam",
+      "status": "pending"
+    },
+    {
+      "n": 1537,
+      "name": "actor-joshua",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/joshua.jpg",
+      "x": "Meet Joshua (יְהוֹשֻׁעַ): Successor of Moses, who led the Israelites across the Jordan. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-joshua?cssADS=actor-joshua",
+      "long": "Meet Joshua (יְהוֹשֻׁעַ): Successor of Moses, who led the Israelites across the Jordan. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-joshua?cssADS=actor-joshua",
+      "status": "pending"
+    },
+    {
+      "n": 1538,
+      "name": "actor-gideon",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/gideon.jpg",
+      "x": "Meet Gideon (גִּדְעוֹן): Judge of Israel who routed the Midianites with three hundred men. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-gideon?cssADS=actor-gideon",
+      "long": "Meet Gideon (גִּדְעוֹן): Judge of Israel who routed the Midianites with three hundred men. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-gideon?cssADS=actor-gideon",
+      "status": "pending"
+    },
+    {
+      "n": 1539,
+      "name": "actor-naomi",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/naomi.jpg",
+      "x": "Meet Naomi (נׇעֳמִי): Mother-in-law of Ruth, who came home to Bethlehem and found new hope. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-naomi?cssADS=actor-naomi",
+      "long": "Meet Naomi (נׇעֳמִי): Mother-in-law of Ruth, who came home to Bethlehem and found new hope. Cast her in your MV, or ask her anything; she answers in Hebrew. cssstudio.app/a/act-ext-naomi?cssADS=actor-naomi",
+      "status": "pending"
+    },
+    {
+      "n": 1540,
+      "name": "actor-king-david",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/king-david.jpg",
+      "x": "Meet King David (דָּוִד): Shepherd who became king of Israel, linked by tradition with the Psalms. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-king-david?cssADS=actor-king-david",
+      "long": "Meet King David (דָּוִד): Shepherd who became king of Israel, linked by tradition with the Psalms. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-king-david?cssADS=actor-king-david",
+      "status": "pending"
+    },
+    {
+      "n": 1541,
+      "name": "actor-solomon",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/solomon.jpg",
+      "x": "Meet King Solomon (שְׁלֹמֹה): King of Israel famed for wisdom, builder of the first Temple in Jerusalem. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-solomon?cssADS=actor-solomon",
+      "long": "Meet King Solomon (שְׁלֹמֹה): King of Israel famed for wisdom, builder of the first Temple in Jerusalem. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-solomon?cssADS=actor-solomon",
+      "status": "pending"
+    },
+    {
+      "n": 1542,
+      "name": "actor-elijah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/elijah.jpg",
+      "x": "Meet Elijah (אֵלִיָּהוּ): Prophet fed by ravens and taken up in a whirlwind. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-elijah?cssADS=actor-elijah",
+      "long": "Meet Elijah (אֵלִיָּהוּ): Prophet fed by ravens and taken up in a whirlwind. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-elijah?cssADS=actor-elijah",
+      "status": "pending"
+    },
+    {
+      "n": 1543,
+      "name": "actor-jonah",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/jonah.jpg",
+      "x": "Meet Jonah (יוֹנָה): Prophet who fled his mission and spent three days in the belly of a great fish. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-jonah?cssADS=actor-jonah",
+      "long": "Meet Jonah (יוֹנָה): Prophet who fled his mission and spent three days in the belly of a great fish. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-jonah?cssADS=actor-jonah",
+      "status": "pending"
+    },
+    {
+      "n": 1544,
+      "name": "actor-daniel",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/daniel.jpg",
+      "x": "Meet Daniel (דָּנִיֵּאל): Exile in Babylon who read the writing on the wall and survived the lions' den. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-daniel?cssADS=actor-daniel",
+      "long": "Meet Daniel (דָּנִיֵּאל): Exile in Babylon who read the writing on the wall and survived the lions' den. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-daniel?cssADS=actor-daniel",
+      "status": "pending"
+    },
+    {
+      "n": 1545,
+      "name": "actor-mordecai-book-of-esther",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/mordecai-book-of-esther.jpg",
+      "x": "Meet Mordecai (מׇרְדֳּכַי): Cousin and guardian of Esther, who would not bow to Haman. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-mordecai-book-of-esther?cssADS=actor-mordecai-book-of-esther",
+      "long": "Meet Mordecai (מׇרְדֳּכַי): Cousin and guardian of Esther, who would not bow to Haman. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-mordecai-book-of-esther?cssADS=actor-mordecai-book-of-esther",
+      "status": "pending"
+    },
+    {
+      "n": 1546,
+      "name": "actor-samuel",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/samuel.jpg",
+      "x": "Meet Samuel (שְׁמוּאֵל): Prophet who anointed both Saul and David. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-samuel?cssADS=actor-samuel",
+      "long": "Meet Samuel (שְׁמוּאֵל): Prophet who anointed both Saul and David. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-samuel?cssADS=actor-samuel",
+      "status": "pending"
+    },
+    {
+      "n": 1547,
+      "name": "actor-job",
+      "lang": "English",
+      "card": "/Users/cssos/cssOS/campaign/actors/job.jpg",
+      "x": "Meet Job (אִיּוֹב): Upright man of Uz who lost everything and refused to curse God. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-job?cssADS=actor-job",
+      "long": "Meet Job (אִיּוֹב): Upright man of Uz who lost everything and refused to curse God. Cast him in your MV, or ask him anything; he answers in Hebrew. cssstudio.app/a/act-ext-job?cssADS=actor-job",
+      "status": "pending"
     }
   ],
   "in_flight": null,

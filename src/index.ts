@@ -12,6 +12,7 @@ import vm from "node:vm";
 import { spawn } from "node:child_process";
 import multer from "multer";
 import { parseMusicXml } from "./musicxml";
+import { matchActorName, recognizableActorNames } from "./actor-name-match";
 import { enqueueScoreRender, getScoreRenderJob, startScoreRenderWorker, setScoreImageGen } from "./score-queue";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
@@ -31505,22 +31506,10 @@ async function __loadActorVoiceLexicon(): Promise<CssosActorVoice[]> {
       `SELECT actor_id, name_zh, name_en, name_native, name_latin, name_variants,
               gender, voice_style, style_descriptor, civilization
          FROM digital_actors
-        WHERE gender IS NOT NULL AND gender <> ''`));
+        WHERE gender IS NOT NULL AND gender <> ''
+          AND visibility = 'public'`));   // W2494 — 隐藏的演员不参加识别
     for (const a of (r.rows as Record<string, unknown>[])) {
-      const names: string[] = [];
-      for (const k of ["name_zh", "name_en", "name_native", "name_latin"]) {
-        const v = String(a[k] || "").trim();
-        if (v) names.push(v);
-      }
-      // name_variants 可能是 text[] 也可能是逗号串, 两种都吃。
-      const nv = a.name_variants;
-      if (Array.isArray(nv)) for (const v of nv) { const t = String(v || "").trim(); if (t) names.push(t); }
-      else if (typeof nv === "string" && nv.trim()) {
-        for (const v of nv.split(/[,、|]/)) { const t = v.trim(); if (t) names.push(t); }
-      }
-      for (const n of names) {
-        // 2 字以下的名字太容易误命中普通词, 一律不入词表。
-        if (n.length < 2) continue;
+      for (const n of recognizableActorNames(a)) {   // W2494 — 日常词名字已在里面剔掉
         rows.push({
           actor_id: String(a.actor_id || ""), name: n,
           gender: String(a.gender || "").toLowerCase(),
@@ -31544,18 +31533,7 @@ async function __loadActorVoiceLexicon(): Promise<CssosActorVoice[]> {
 async function cssosResolveActorFromText(text: string): Promise<CssosActorVoice | null> {
   const hay = String(text || "");
   if (hay.length < 2) return null;
-  const lex = await __loadActorVoiceLexicon();
-  const lowHay = hay.toLowerCase();
-  for (const row of lex) {
-    if (/^[\x00-\x7F]+$/.test(row.name)) {
-      // 拉丁名走词边界, 免得 "Li Bai" 命中 "Li Bailey" 之类。
-      const re = new RegExp("(^|[^A-Za-z])" + row.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^A-Za-z]|$)");
-      if (re.test(lowHay)) return row;
-    } else if (hay.includes(row.name)) {
-      return row;
-    }
-  }
-  return null;
+  return matchActorName(await __loadActorVoiceLexicon(), hay);
 }
 
 /** 调用方是否已经自己说了性别/唱腔 —— 说了就一个字都不改。 */
@@ -38375,12 +38353,14 @@ app.get("/api/civilizations/gates", async (req, res) => {
            FROM digital_actors
           WHERE civilization IS NOT NULL AND civilization <> ''
             AND cover_image IS NOT NULL AND cover_image <> ''
+            AND visibility = 'public'
           ORDER BY civilization, COALESCE(popularity_score,0) DESC, actor_id
        ),
        cnt AS (
          SELECT civilization, count(*)::int AS actor_count
            FROM digital_actors
           WHERE civilization IS NOT NULL AND civilization <> ''
+            AND visibility = 'public'
           GROUP BY civilization
        )
        SELECT f.civilization, f.actor_id, f.name_zh, f.name_en, f.cover_image, c.actor_count
@@ -55814,7 +55794,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
        * 那会挂出「去充值/去登录」链接, 而这里既不是余额问题也不是登录问题。 */
       const rlId = String(req.params.id || "").trim();
       const rlRow = rlId ? (await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [rlId]))).rows[0] : null;
-      if (!rlRow) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
+      if (!rlRow || await actorHiddenFromViewer(req, rlRow)) return res.status(429).json({ ok: false, code: "RATE_LIMIT" });
       const rlBody = req.body || {};
       const rlLocale = String(rlBody.mode || "").toLowerCase() === "modern"
         ? ((String(rlBody.uiLocale || "en").trim() || "en").slice(0, 12))
@@ -55832,7 +55812,7 @@ app.post("/api/actors/:id/ask", express.json({ limit: "32kb" }), async (req, res
     if (!id) return res.status(400).json({ ok: false, code: "INVALID_ID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });   // W2494
 
     /* W2489 — 服务器端也要拦。前端手势闸(W2487)只管得住「渲染页面的爬虫」,
      * 管不住直接 POST 本端点的脚本: 不登录、换 IP, 每个 IP 每小时仍能白调 40 次 LLM。
@@ -56436,7 +56416,7 @@ app.post("/api/actors/:id/say", express.json({ limit: "16kb" }), async (req, res
     if (!id || !text) return res.status(400).json({ ok: false, code: "INVALID" });
     const ar = await withClient((c) => c.query<any>(`SELECT * FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
     const actor = ar.rows[0];
-    if (!actor) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
+    if (!actor || await actorHiddenFromViewer(req, actor)) return res.status(404).json({ ok: false, code: "NOT_FOUND" });   // W2494
     // W1634 — 柔性额度(Jing 设计, 取代硬 402): 自我介绍免费(缓存, 不走这里); 问答语音
     //   每演员每月免费额度(按档 free3/starter20/pro60/studio200)→ 用完走钱包按句扣 →
     //   钱包空 → 无声(文字永远免费)+ 柔性提醒。staff 无限。匿名每演员每会话尝鲜 1 句。

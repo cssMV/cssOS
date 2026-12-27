@@ -6599,6 +6599,8 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   { match: ["圣卢西亚"], lang: "acf" },
   // W2492 第六批: 挪威(培尔·金特/娜拉/易卜生等) —— 前后端逐字同步。
   { match: ["挪威", "Norway", "Norwegian"], lang: "nb" },
+  // W2496 第八批: 伊乔(奥齐迪) —— 前后端逐字同步。
+  { match: ["伊乔", "Ijaw", "Izon"], lang: "ijc" },
   // W2486 第五批(联合国成员国补齐) —— 标签一律「<国名>」或「<国名>·<民族>」, 母语按人物本人。
   // 排在整张表最前、长标签在前: 「几内亚」是「赤道几内亚/几内亚比绍/巴布亚新几内亚」的子串, 「刚果(布)」是「刚果(布)·刚果」的子串。前后端逐字同步。
   { match: ["毛里求斯·马达加斯加裔"], lang: "mg" },

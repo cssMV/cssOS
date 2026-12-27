@@ -26,6 +26,8 @@ const AMBIGUOUS_ZH = words(`
   余元 余化 乐和 乐进 史进 何进 范进 周进 周通 李云 李忠 张俊 张显 张让 张松 王英 王平 王佐
   法正 施全 石秀 石生 叶生 要离 方相 应龙 夫差 列子 关兴 关平 关胜 胜车 女英 女丑 白胜 白起
   比然 钟会 黄信 田丰 花荣 华雄 智化 春军 无种 高觉 金重 十八公
+  亚当 亚伯 雅各 约瑟 以撒 扫罗 撒拉 拉结 亚伦 约拿 约书亚 诺亚 摩西 所罗门 哈曼 玛丽亚 克拉克 小拇指 班西 维伊 天狗
+  maría ольга вій հայկ
 `);
 
 /** 拉丁字母写法: 日常词(含音乐制作用语)、品牌、地名、常见人名。一律小写。 */
@@ -36,6 +38,8 @@ const AMBIGUOUS_LATIN = words(`
   nike mercédès griffin maui europa orlando madri osan
   paul jason nancy olivia emilia miranda angelica marcela edgar hermann lotte gerda kay tara pip
   nanna norris brewer margot virginie vali tur
+  adam abel cain noah abraham sarah isaac rebekah jacob rachel joseph moses aaron miriam joshua gideon naomi
+  solomon elijah jonah daniel samuel job saul boto krak kappa viy
 `);
 
 const AMBIGUOUS = new Set<string>([...AMBIGUOUS_ZH, ...AMBIGUOUS_LATIN]);

@@ -150,10 +150,11 @@
     /* W2538 — 正在打字 = 键盘把视口压扁了(宽 > 高), 不是用户转了手机。
      * 这时弹「请转回竖屏」会盖住搜索框, 根本没法输入。等键盘收起再判。 */
     const overlay = ensureRotateOverlay();
-    if (document.body.classList.contains("cssos-typing")) { overlay.style.display = "none"; return; }
+    if (document.body.classList.contains("cssos-typing") || document.documentElement.hasAttribute("data-cssos-sys-landscape")) { overlay.style.display = "none"; return; }
     overlay.style.display = isLandscapeNow() ? "flex" : "none";
   }
 
+  globalThis.cssosSyncRotateGate = syncOverlay;   // W2539 — app.system-landscape.js 撤标记后重判
   function bindOverlay() {
     syncOverlay();
     const wrap = () => syncOverlay();

@@ -31,21 +31,24 @@
       var body = document.body;
       if (!body) return;
       // 1) 非 logo 面板处于前置/激活态 → 主屏魔镜变暗
+      // W2540 — 已关掉的面板不算: 播放器关掉后仍留着 panel-front, 首页 logo 会一直被压着。
       var nonLogoFront = !!document.querySelector(
-        ".panel.panel-front:not(#logo-panel):not(.logo-panel), .panel.panel-active:not(#logo-panel):not(.logo-panel)"
+        ".panel.panel-front:not(#logo-panel):not(.logo-panel):not(.hidden):not([hidden]), .panel.panel-active:not(#logo-panel):not(.logo-panel):not(.hidden):not([hidden])"
       );
       clsSet(body, "cssos-nonlogo-front", nonLogoFront);
       // 2) watch 面板可见
       var wp = document.getElementById("watch-panel");
       var watchOpen = !!(wp && !wp.classList.contains("hidden"));
       clsSet(html, "cssos-watch-open", watchOpen);
+      // W2540 — 由 app.watch-social-rail.js 在渲染时打上; 播放器关掉后它不再渲染, 在这里收。
+      if (!watchOpen) clsSet(body, "cssos-watch-on", false);
       // 3) 有【别的】面板最大化 / cinema 全屏 → 隐藏主界面 chrome(主题按钮/版本切换)。
       // CSSOS_WAVE_1210 — Jing「切主题主题按钮就消失」根因: logo-panel(主界面自己)在 fullscreen 布局下
       //   本身带 .maximized; 切主题 reapply 布局会(重新)给它打 .maximized → 误判"面板最大化" → 主题按钮被
       //   CSS display:none。主界面就是 logo-panel, 它最大化【不该】隐藏主题按钮。排除 logo-panel(及 watch 面板,
       //   watch 由 cssmv-cinema 另行判定), 只有【真·别的面板】最大化才隐藏。
-      var panelMax = !!document.querySelector(".panel.maximized:not(#logo-panel):not(.logo-panel):not(#watch-panel)")
-        || !!(wp && wp.classList.contains("cssmv-cinema"));
+      var panelMax = !!document.querySelector(".panel.maximized:not(#logo-panel):not(.logo-panel):not(#watch-panel):not(.hidden):not([hidden])")
+        || !!(watchOpen && wp.classList.contains("cssmv-cinema"));
       clsSet(body, "cssos-panel-max", panelMax);
       /* CSSOS_WAVE_2344 20261120 — Jing「播放中 MV 面板突然退出, 提示内存过载」。
        *

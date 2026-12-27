@@ -183,6 +183,12 @@
         globalThis.__cssosRotLatch = { w: __cw, landscape: landscape, rot: mismatch };
       } catch (_lkE) {}
 
+      /* W2539 — App 系统真横屏(app.system-landscape.js): 不转, 但与转屏时一样铺满。 */
+      var __sysL = landscape && typeof globalThis.cssosSysLandscape === "function" && globalThis.cssosSysLandscape();
+      var fillFlat = function (el) {
+        [["object-fit","cover"],["width","100%"],["height","100%"],["position","absolute"],["top","0"],["left","0"],
+         ["right","auto"],["bottom","auto"],["transform","none"]].forEach(function (kv) { el.style.setProperty(kv[0], kv[1], "important"); });
+      };
       /* CSSOS_WAVE_2368 20261123 — 把这个结论对外公布一次, 不要让别人再判一遍。
        * Jing:「系统竖屏，媒体横屏时，功能键也横屏。」功能键那一层
        * (app.mv-chrome-landscape.js)需要知道【画面到底转了没有】。
@@ -207,7 +213,8 @@
        * 状态天然就是"还没拿到真实尺寸", 不需要另设标志。 */
       try {
         var __panelForFlag = document.getElementById("watch-panel");
-        if (__panelForFlag) __panelForFlag.setAttribute("data-media-rotated", mismatch ? "1" : "0");
+        /* W2539 — App 系统真横屏时画面不用再转, 但功能键仍要按横幅画布摆 → 旗标照样写 "1"。 */
+        if (__panelForFlag) __panelForFlag.setAttribute("data-media-rotated", (mismatch || __sysL) ? "1" : "0");
       } catch (_pf) {}
       /* CSSOS_WAVE_1902 20260824 — 画幅铁律(CLAUDE.md「32:9 + 转屏不裁切」)的播放端落地。
        * Jing:「之前是要求剪裁 32:9 横图来适应屏幕, 现在起要求, 顺时针旋转 90 度来适应屏幕。」
@@ -233,6 +240,8 @@
         v.style.setProperty("bottom", "auto", "important");
         v.style.setProperty("transform-origin", "center center", "important");
         v.style.setProperty("transform", "translate(-50%,-50%) rotate(90deg)", "important");
+      } else if (__sysL) {
+        fillFlat(v);
       } else {
         ["object-fit","transform","width","height","position","top","left","right","bottom","transform-origin"].forEach(function (k) { try { v.style.removeProperty(k); } catch (_e) {} });
       }
@@ -257,6 +266,8 @@
             el.style.setProperty("bottom", "auto", "important");
             el.style.setProperty("transform-origin", "center center", "important");
             el.style.setProperty("transform", "translate(-50%,-50%) rotate(90deg)", "important");
+          } else if (__sysL) {
+            fillFlat(el);
           } else {
             ["object-fit","transform","width","height","position","top","left","right","bottom","transform-origin"].forEach(function (k) { try { el.style.removeProperty(k); } catch (_e) {} });
           }

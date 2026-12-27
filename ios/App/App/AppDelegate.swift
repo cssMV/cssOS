@@ -61,6 +61,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    // CSSOS_WAVE_2539 — 系统取【这里 ∩ 当前页面控制器】。横屏只有 MainViewController 在
+    // 播放器 / 生成界面才会放行, 其余时间它仍只报 Info.plist 里的竖屏, 所以平时转手机不会跟着转。
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        return UIDevice.current.userInterfaceIdiom == .phone ? [.portrait, .portraitUpsideDown, .landscape] : .all
+    }
+
     func applicationWillResignActive(_ application: UIApplication) {
         // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
         // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.

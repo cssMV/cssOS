@@ -13,6 +13,7 @@ import { spawn } from "node:child_process";
 import multer from "multer";
 import { parseMusicXml } from "./musicxml";
 import { matchActorName, recognizableActorNames } from "./actor-name-match";
+import { actorShareImageUrl } from "./actor-share-image";
 import { enqueueScoreRender, getScoreRenderJob, startScoreRenderWorker, setScoreImageGen } from "./score-queue";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
@@ -67608,7 +67609,7 @@ app.get("/a/:id", async (req, res) => {
 <meta property="og:type" content="profile" />
 <meta property="og:title" content="${escapeHtmlAttr(ogTitle)}" />
 <meta property="og:description" content="${escapeHtmlAttr(desc)}" />
-<meta property="og:image" content="${escapeHtmlAttr(img)}" />
+<meta property="og:image" content="${escapeHtmlAttr(actorShareImageUrl(a.cover_image) || img)}" />
 <meta property="og:url" content="${escapeHtmlAttr(url)}" />
 <meta property="og:site_name" content="CSS Studio" />
 <meta name="twitter:card" content="summary_large_image" />

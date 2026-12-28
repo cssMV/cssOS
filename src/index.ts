@@ -6011,6 +6011,10 @@ async function registerMediaVersion(opts: {
   if (!workId || !url) return;
   const lang = opts.lang ?? null;
   const makeCurrent = opts.makeCurrent !== false;
+  /* W2552 — duration_secs 这一列是 integer, 而厂商回的是 237.624 这样的小数 → 整行 INSERT 被拒,
+   * 新歌的 ♪1/♪2 从来没进过版本表。取整放在这个必经之处; 0/负数/NaN 算没量到, 交给下面实测。 */
+  const durRounded = Math.round(Number(opts.durationSecs));
+  const durationSecs = Number.isFinite(durRounded) && durRounded > 0 ? durRounded : null;
   try {
     await withClient(async (c) => {
       if (makeCurrent) {
@@ -6028,7 +6032,7 @@ async function registerMediaVersion(opts: {
                 $4, $5, $6, $7, $8
          ON CONFLICT DO NOTHING`,
         [workId, kind, lang, opts.label ?? null, url,
-         opts.subtitleUrl ?? null, opts.durationSecs ?? null, makeCurrent]);
+         opts.subtitleUrl ?? null, durationSecs, makeCurrent]);
     });
   } catch (e) {
     console.warn(`[media-version] 登记失败(不影响媒体本身) work=${workId} kind=${kind}:`,
@@ -6053,7 +6057,7 @@ async function registerMediaVersion(opts: {
    * 三条自保: 只在 kind='audio' 且没传时长时跑; 跑在 INSERT【之后】(绝不让一次探测
    * 失败连带丢掉这一行); `AND duration_secs IS NULL` 只填空格子, 量到的数再准也不覆盖
    * 已有的值。 */
-  if (kind === "audio" && !(Number(opts.durationSecs) > 0)) {
+  if (kind === "audio" && durationSecs === null) {
     try {
       const probed = await probeRemoteDurationSecs(url);
       if (probed && probed > 0) {

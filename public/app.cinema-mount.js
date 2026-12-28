@@ -57,11 +57,13 @@
    * 传 opts.alignTo(元素 id)= 左右两边跟它对齐; 右边仍不许越过右侧栏。
    * 搜索框空闲时是 display:none, 量不到 → 临时显示、量完当场原样放回(同一拍内, 屏幕上看不见)。 */
   function _alignSpan(el, id, rotated, from, to) {
-    var t = id && document.getElementById(id), rc = t && t.getBoundingClientRect();
+    /* W2549 — 搜索框外层比看得见的输入条两边各多 52px(给 ‹ 和 ⋯ 让位), 要量里面那条。 */
+    var t = id && document.getElementById(id), vis = t && (t.querySelector("#watch-search-inputwrap") || t);
+    var rc = vis && vis.getBoundingClientRect();
     if (t && !rc.width) {
       var pv = t.style.getPropertyValue("display"), pp = t.style.getPropertyPriority("display");
       t.style.setProperty("display", "flex", "important");
-      rc = t.getBoundingClientRect();
+      rc = vis.getBoundingClientRect();
       if (pv) t.style.setProperty("display", pv, pp); else t.style.removeProperty("display");
     }
     var a = rc ? (rotated ? rc.top : rc.left) : 0, b = rc ? (rotated ? rc.bottom : rc.right) : 0;

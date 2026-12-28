@@ -78,6 +78,10 @@
     } catch (_x) { return false; }
   }
 
+  /* W2550 — 创作画面(app.mv-pipeline-panel.js)正在放的那【一个】元素。它开口时会把主对停住,
+   * 所以仍然只有一个声音, 只是这段时间说话的是它(StagePicture 是配它的静音画面)。不认它的话, 边生成边播放永远是哑的。 */
+  function isStageSpeaker(e) { return !!e && (e === globalThis.__cssosStageSpeaker || e === globalThis.__cssosStagePicture); }
+
   function el(id) { return document.getElementById(id); }
   function fileOf(u) { try { return String(u || "").split("?")[0].split("/").pop() || ""; } catch (_e) { return ""; } }
   function ok(u) { u = String(u || "").trim(); return (u && u.indexOf("?") < 0 && /^https?:\/\//i.test(u)) ? u : ""; }
@@ -124,7 +128,7 @@
     var killed = 0;
     function consider(e) {
       try {
-        if (!e || e.id === V || e.id === A || EXEMPT[e.id]) return;
+        if (!e || e.id === V || e.id === A || EXEMPT[e.id] || isStageSpeaker(e)) return;
         /* W2416 — 两句都走 hasSource()。原来读 e.currentSrc, 那个值【永不清空】,
          * 守卫在播过的游离元素上永不成立 → 每轮照样 load()。见 hasSource 上面那段。 */
         var src = hasSource(e);
@@ -195,7 +199,7 @@
     HTMLMediaElement.prototype.play = function () {
       try {
         registry.add(this);
-        if (st.on && this.id !== V && this.id !== A && !EXEMPT[this.id] && !this.muted) {
+        if (st.on && this.id !== V && this.id !== A && !EXEMPT[this.id] && !isStageSpeaker(this) && !this.muted) {
           try { console.warn("[W1923] 拦下非主音源起播:", this.id || "(游离)", String(this.src || "").slice(-28)); } catch (_e) {}
           try { this.pause(); } catch (_e) {}
           return Promise.resolve();                  // 不让它响

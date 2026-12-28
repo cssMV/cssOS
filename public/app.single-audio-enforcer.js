@@ -87,7 +87,8 @@
       registry.forEach(function (e) { if (audible(e)) live.push(e); });
       if (live.length <= 1) return;
       // 只留主轨; 没有主轨就留最先开始的那个
-      var winner = live.filter(function (e) { return e.id === "watch-audio-preview"; })[0] || live[0];
+      var winner = live.filter(function (e) { return e === globalThis.__cssosStageSpeaker; })[0]   // W2550
+        || live.filter(function (e) { return e.id === "watch-audio-preview"; })[0] || live[0];
       enforce(winner);
     } catch (_e) {}
   }, 2000);

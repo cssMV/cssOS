@@ -958,7 +958,9 @@ async function openMarketWorkPreview(work = {}, options = {}) {
             pipelineState.prompt = draftTitle || (draftLyrics.split("\n")[0] || "");
           }
         } catch (_e) { /* draft state hydration best-effort */ }
-        if (typeof globalThis.showToast === "function") {
+        // W2550 — 有自己的音频 = 成品(音乐+幻灯), 不是草稿, 别叫用户去「Start Pipeline」。
+        if (!(targetWork?.audio_track_1_url || targetWork?.preview_audio_url)
+            && typeof globalThis.showToast === "function") {
           globalThis.showToast(
             "Draft hydrated — your saved lyrics are loaded. Press Start Pipeline to render the MV."
           );

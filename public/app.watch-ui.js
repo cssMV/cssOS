@@ -9840,7 +9840,10 @@ function openWatchPanelShellModule(restoredLayout = false) {
       globalThis.__cssosMvPipelineRunId ||
       (pipelinePanel && pipelinePanel.dataset.pipelineActive === "true")
     );
-    if (pipelinePanel && pipelinePanel.classList.contains("hidden") && (!_isMobile || _hasActiveRun)) {
+    /* W2550 — 平台现在同时只开一个面板(W999)。这里再亮出生成面板, 面板管理器会当场把
+     * 【刚打开的播放器】收走 → 刚生成完的歌只剩声音、没有画面。上限为 1 时不亮。 */
+    const _onePanelOnly = Number(globalThis.getPanelMaxOpen?.() || 1) <= 1;
+    if (!_onePanelOnly && pipelinePanel && pipelinePanel.classList.contains("hidden") && (!_isMobile || _hasActiveRun)) {
       pipelinePanel.classList.remove("hidden");
       pipelinePanel.dataset.minimized = "false";
       // Don't focus it (Watch is foreground), but ensure it's positioned

@@ -3470,6 +3470,9 @@
   function cssmvTryEarlyPlay(state) {
     try {
       if (globalThis.CSSMV_EARLY_PLAY === false) return;
+      /* W2550 — 创作画面开着时, 声音只归它一家。两边抢着放同一首歌, 就会一边响着
+       * 一边弹「Your song is ready — tap to play」(Jing 2026-12-28 录屏)。 */
+      if (cinemaLiveActive()) return;
       if (!state || state.__earlyPlayStarted) return;
       if (!state.audioUrl) return;
       const audioEl = document.getElementById("watch-audio-preview");
@@ -4914,6 +4917,8 @@
           void detectCoverFaceFocusOnce(output.image_url).catch(() => {});
           // Slideshow start — fire-and-forget UX enhancement.
           try {
+            // W2550 — 底下的播放器此刻绑着【上一首】, 别把新歌的图塞给它。
+            if (cinemaLiveActive()) return;
             if (typeof globalThis.cssmvSetCoverSlides === "function") {
               globalThis.cssmvSetCoverSlides([output.image_url]);
             }
@@ -5209,7 +5214,12 @@
                     if (plateRun.workId) attachLatePlates(plateRun);
                   }
                   if (state.plateRun !== plateRun) return;   // 页面已经在做下一首: 图存好就行, 不动它的界面
-                  if (typeof globalThis.cssmvAddCoverSlide === "function") {
+                  /* W2550 — 好一张就给创作画面一张。播放器那边只在它正放着【这一首】时才加,
+                   * 否则晚到的图会混进用户已经切过去的别的歌。 */
+                  const _onStage = cinemaLiveAddSlide(extra.image_url);
+                  const _playerWid = String(globalThis.__cssosCurrentWorkId || "");
+                  const _playerIsThis = plateRun.workId ? _playerWid === String(plateRun.workId) : !_onStage;
+                  if (_playerIsThis && typeof globalThis.cssmvAddCoverSlide === "function") {
                     globalThis.cssmvAddCoverSlide(extra.image_url);
                   }
                   _coverDone += 1;
@@ -8488,7 +8498,8 @@
         try {
           const _a = document.getElementById("watch-audio-preview");
           const _src = state.audioUrl || "";
-          if (_a && _src) {
+          // W2550 — 创作画面还在放这首歌时不另起一份, 由 cinemaHandOffToPlayer 交接。
+          if (_a && _src && !cinemaLiveActive()) {
             if (_a.src !== _src) _a.src = _src;
             const _pr = _a.play();
             if (_pr && typeof _pr.catch === "function") {
@@ -9195,9 +9206,7 @@
             // CSSOS_WAVE_1446t→撤回 20260627 — Jing 复议:「空闲藏(画面干净)+ 用户一操作就显示
             // (随时能查进度)」才是最佳平衡, 不必强制常驻挡画面。恢复出片即藏 hero(配合
             // armCinemaInfoAutoHide 的"10s 藏 / 活动即显")。
-            const loading = stage.querySelector(".cinema-loading");
-            if (loading) loading.hidden = true;
-            cinemaPlayCurrent();
+            cinemaShowFirstWork(wid);
           } else if (cinemaSt._waitingAtEnd) {
             // CSSOS_WAVE_1446k — 多部影院: 之前播到末尾在等下一部, 现在新 take 入队 → 续播,
             // 不打断、不重播。前一首自然 ended 后停在末尾, 这里把它推进到刚入队的下一首。
@@ -9245,6 +9254,9 @@
         if (v) { try { v.pause(); } catch (_e) {} }
         stage.style.display = "none";
       }
+      cinemaLiveStop();
+      cinemaSpeaker(null);
+      cinemaReleaseSound();
     } catch (_e) {}
     try { delete document.body.dataset.cinema; } catch (_e) {}
     if (panel) {
@@ -9281,6 +9293,9 @@
     try { if (cinemaSt && typeof cinemaSt._infoAutoHide === "function") cinemaSt._infoAutoHide(); } catch (_e) {}
     try { delete document.body.dataset.cinema; } catch (_e) {}
     if (!cinemaSt) return;
+    cinemaLiveStop();
+    cinemaSpeaker(null);
+    cinemaReleaseSound();
     const panel = cinemaSt.panel;
     if (panel) {
       delete panel.dataset.cinema;
@@ -9294,6 +9309,7 @@
     if (stage) {
       const v = stage.querySelector(".cinema-video");
       if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (_e) {} }
+      cinemaPictureStop(stage);
       stage.style.display = "none";
     }
     if (cinemaSt.keyHandler) {
@@ -9541,16 +9557,238 @@
       if (el) { el.hidden = true; el.style.backgroundImage = ""; } // 收起+释放图(OOM 安全)
     } catch (_e) {}
   }
+  // 原图是 8K, 手机解一张就要一百多 MB —— 上屏一律用代理缩好的那份。
+  function _cinemaDisplayUrl(url) {
+    try { return (globalThis.cssosThumb && globalThis.cssosThumb(url, 1024)) || url; } catch (_e) { return url; }
+  }
+
+  /* CSSOS_WAVE_2550 20261228 — 边生成边播放(Jing:「第一张封面图生成完毕就开始显示…有两张以上就
+   * 轮流幻灯片…音乐生成完毕就开始播放, 暂停背景正在播放的其他音乐…一直重复播放直到真视频完毕」)。
+   *
+   * 创作画面自己有一份「现场」: 一层图 + 一个 <audio>。歌词/封面/音乐哪样先好就先上哪样,
+   * 作品存好之后, 等播放器真的出声了才撤 —— 中间任何一步慢了、失败了, 屏幕上都还有图有歌。 */
+  function cinemaLiveActive() {
+    return !!(cinemaSt && cinemaSt.live && cinemaSt.stage && cinemaSt.stage.style.display !== "none");
+  }
+  function cinemaLiveStart(stage) {
+    cinemaLiveStop();
+    if (!cinemaSt || !stage) return null;
+    const layer = document.createElement("div");
+    layer.className = "cinema-live is-dim";   // 生成中压暗, 让歌词看得清
+    layer.innerHTML = '<div class="cinema-live-img"></div><div class="cinema-live-img"></div>';
+    stage.insertBefore(layer, stage.firstChild);
+    const audio = document.createElement("audio");
+    audio.setAttribute("data-cinema-audio", "");   // runAll 的「单音频裁判」靠这个属性放行
+    audio.preload = "auto";
+    audio.setAttribute("playsinline", "");
+    stage.appendChild(audio);
+    const tap = document.createElement("button");
+    tap.type = "button";
+    tap.className = "cinema-hero-tapplay";
+    tap.textContent = "▶";
+    tap.hidden = true;
+    stage.appendChild(tap);
+    const live = { layer: layer, audio: audio, tap: tap, slides: [], seen: [], shown: -1, front: 0, timer: 0, takes: [], ti: 0 };
+    tap.addEventListener("click", function () {
+      if (typeof live.onTap === "function") { live.onTap(); return; }
+      tap.hidden = true;
+      cinemaLivePlay(live);
+    });
+    // ♪1 → ♪2 → ♪1 …(播放顺序铁律: 连胞胎连着放), 直到交接给播放器。
+    audio.addEventListener("ended", function () {
+      if (!live.takes.length) return;
+      live.ti = (live.ti + 1) % live.takes.length;
+      if (live.takes.length > 1) audio.src = live.takes[live.ti];
+      else { try { audio.currentTime = 0; } catch (_e) {} }
+      cinemaLivePlay(live);
+    });
+    cinemaSt.live = live;
+    return live;
+  }
+  function cinemaLiveStop() {
+    const live = cinemaSt && cinemaSt.live;
+    if (!live) return;
+    cinemaSt.live = null;
+    clearInterval(live.timer);
+    cinemaSpeaker(null);
+    try { live.audio.pause(); live.audio.removeAttribute("src"); live.audio.load(); } catch (_e) {}
+    [live.layer, live.audio, live.tap].forEach(function (el) { try { el.remove(); } catch (_e) {} });
+  }
+  function cinemaLiveShow(live, i) {
+    const imgs = live.layer.children;
+    const next = live.shown < 0 ? 0 : 1 - live.front;
+    imgs[next].style.backgroundImage = "url('" + String(live.slides[i]).replace(/'/g, "%27") + "')";
+    imgs[next].classList.add("is-shown");
+    if (next !== live.front) imgs[live.front].classList.remove("is-shown");
+    live.front = next;
+    live.shown = i;
+  }
+  // 返回 true = 创作画面收下了(正在后台载入, 载好才上屏, 不会闪一下黑)。
+  function cinemaLiveAddSlide(url) {
+    const src = String(url || "").trim();
+    if (!src || !cinemaLiveActive()) return false;
+    const live = cinemaSt.live;
+    if (live.seen.indexOf(src) !== -1) return true;
+    live.seen.push(src);
+    const put = function (shownUrl) {
+      if (!cinemaSt || cinemaSt.live !== live) return;
+      live.slides.push(shownUrl);
+      if (live.slides.length === 1) { cinemaLiveShow(live, 0); return; }
+      if (!live.timer) {
+        live.timer = setInterval(function () {
+          if (document.hidden || live.slides.length < 2) return;
+          cinemaLiveShow(live, (live.shown + 1) % live.slides.length);
+        }, 6000);
+      }
+    };
+    const display = _cinemaDisplayUrl(src);
+    const pre = new Image();
+    pre.onload = function () { put(display); };
+    pre.onerror = function () { if (display !== src) put(src); };
+    pre.src = display;
+    return true;
+  }
+  // 告诉「独播器」(app.solo-player.js)现在说话的是谁, 否则它会把这里的 play() 拦成哑的。
+  function cinemaSpeaker(el) { globalThis.__cssosStageSpeaker = el || null; }
+  function cinemaLivePlay(live) {
+    try {
+      cinemaSpeaker(live.audio);
+      live.audio.muted = false;
+      const p = live.audio.play();
+      if (p && typeof p.then === "function") {
+        p.then(function () {
+          if (!cinemaSt || cinemaSt.live !== live) return;
+          if (!live.onTap) live.tap.hidden = true;
+          cinemaHoldSound();   // 新歌真出声了, 才让背景那首停 —— 中间不留空白
+        }).catch(function (err) {
+          if (err && err.name === "AbortError") return;
+          if (cinemaSt && cinemaSt.live === live) live.tap.hidden = false;
+        });
+      }
+    } catch (_e) { live.tap.hidden = false; }
+  }
+  function cinemaLiveMusic(urls) {
+    const live = cinemaSt && cinemaSt.live;
+    const list = (urls || []).map(function (u) { return String(u || "").trim(); })
+      .filter(function (u, i, a) { return u && a.indexOf(u) === i; });
+    if (!live || live.takes.length || !list.length) return;
+    live.takes = list;
+    live.ti = 0;
+    live.audio.src = list[0];
+    cinemaLivePlay(live);
+  }
+
+  /* 让背景停下来, 并且【一直】停着。平台有好几条「救活播放」的路, 只 pause 一次会被播回来:
+   * 立 W1676 让位契约 + 谁再开口就当场按住。 */
+  let _cinemaSound = null;
+  function cinemaHoldSound() {
+    if (_cinemaSound || !cinemaSt || !cinemaSt.stage) return;
+    const stage = cinemaSt.stage;
+    const foreign = function (el) {
+      return el && typeof el.pause === "function" && !stage.contains(el) && el.id !== "mic-capture-audio";
+    };
+    const onPlay = function (ev) { if (foreign(ev.target)) { try { ev.target.pause(); } catch (_e) {} } };
+    _cinemaSound = { prev: !!globalThis.cssosAudioIntentPaused, onPlay: onPlay };
+    globalThis.cssosAudioIntentPaused = true;
+    document.addEventListener("play", onPlay, true);
+    document.querySelectorAll("audio,video").forEach(function (el) {
+      if (foreign(el) && !el.paused) { try { el.pause(); } catch (_e) {} }
+    });
+  }
+  function cinemaReleaseSound() {
+    if (!_cinemaSound) return;
+    document.removeEventListener("play", _cinemaSound.onPlay, true);
+    globalThis.cssosAudioIntentPaused = _cinemaSound.prev;
+    _cinemaSound = null;
+  }
+
+  function cinemaShowFirstWork(wid) {
+    if (!cinemaSt || !cinemaSt.stage || cinemaSt.stage.style.display === "none") return;
+    const loading = cinemaSt.stage.querySelector(".cinema-loading");
+    if (loading) loading.hidden = true;
+    if (cinemaSt.live) cinemaSt.live.layer.classList.remove("is-dim");
+    // 单曲: 交给真正的播放器(字幕/右侧栏/胶囊/价格都在那儿)。多部/多风格连播仍在这块画面里放。
+    if (cinemaSt.live && !cinemaSt.multipart && !cinemaSt._storm) void cinemaHandOffToPlayer(wid);
+    else { cinemaLiveStop(); cinemaPlayCurrent(); }
+  }
+
+  async function cinemaHandOffToPlayer(wid) {
+    const st = cinemaSt;
+    const live = st.live;
+    const mine = function () { return cinemaSt === st && st.live === live; };
+    const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const until = async function (fn, ms) {
+      const end = Date.now() + ms;
+      while (mine() && Date.now() < end) { if (fn()) return true; await wait(100); }
+      return false;
+    };
+    const getJson = function (path) {
+      return fetch(path, { credentials: "include" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    };
+    /* 作品先建行、素材晚一两秒才存进去。太早打开, 播放器会认定「没有音频」并且不再重试 ——
+     * 所以先等到音频和音轨都在。等的时候图照放、歌照唱。 */
+    let urls = [];
+    for (let n = 0; n < 60 && mine(); n++) {
+      const got = await Promise.all([
+        getJson("/api/works/public/" + encodeURIComponent(wid)),
+        getJson("/api/works/" + encodeURIComponent(wid) + "/language-tracks")
+      ]);
+      const w = (got[0] && (got[0].data || got[0].work || got[0])) || {};
+      const tracks = ((got[1] && got[1].tracks) || []).filter(function (t) { return t && t.status === "ready" && t.audio_url; });
+      if (w.audio_track_1_url && tracks.length) {
+        urls = tracks.reduce(function (a, t) { return a.concat(t.audio_url, t.alt_audio_url); },
+          [w.audio_track_1_url, w.audio_track_2_url]).filter(Boolean);
+        break;
+      }
+      await wait(n < 20 ? 1500 : 10000);
+    }
+    if (!mine() || !urls.length || typeof globalThis.cssosOpenWorkById !== "function") return;   // 没存好就留在这里接着放
+
+    if (live.takes.length) cinemaHoldSound();
+    try { await globalThis.cssosOpenWorkById(wid); } catch (_e) {}
+    const a = document.getElementById("watch-audio-preview");
+    const onNewSong = function () {
+      const cur = String((a && (a.currentSrc || a.src)) || "");
+      return a && a.readyState >= 1 && urls.some(function (u) { return cur === u || cur.endsWith(u); });
+    };
+    const loaded = await until(onNewSong, 20000);
+
+    const leave = function () {
+      if (!mine()) return;
+      try { live.audio.pause(); } catch (_e) {}
+      const stage = st.stage;
+      stage.style.transition = "opacity .6s ease";
+      stage.style.opacity = "0";
+      setTimeout(function () {
+        if (mine()) exitCinemaMode();
+        stage.style.transition = "";
+        stage.style.opacity = "";
+      }, 620);
+    };
+    const start = function () {
+      cinemaReleaseSound();
+      globalThis.cssosAudioIntentPaused = false;
+      if (live.ti === 0 && !live.audio.paused) { try { a.currentTime = live.audio.currentTime; } catch (_e) {} }   // 接着唱, 不从头
+      return Promise.resolve(a.play()).then(function () { return true; }, function () { return false; });
+    };
+    if (loaded && await start() && await until(function () { return !a.paused; }, 1500)) { leave(); return; }
+    if (!mine()) return;
+    // 浏览器不许播放器自动出声: 这里继续放, 露出 ▶, 点一下就过去。
+    try { a.pause(); } catch (_e) {}
+    cinemaLivePlay(live);   // 播放器那次 play() 已经把它顶停了, 接着唱
+    live.onTap = function () { live.tap.hidden = true; void start(); leave(); };
+    live.tap.hidden = false;
+  }
   function _cinemaSlideshowStart(slides) {
     _cinemaSlideshowStop();
     if (!cinemaSt || !cinemaSt.stage) return;
     var el = cinemaSt.stage.querySelector(".cinema-slideshow");
     if (!el) return;
-    var list = (slides || []).filter(Boolean);
+    var list = (slides || []).filter(Boolean).map(_cinemaDisplayUrl);
     if (!list.length) { el.hidden = true; return; }
     // video(z0)<slideshow(z1)<subs(z5): 幻灯在黑底视频之上、字幕之下。
     el.style.cssText = "position:absolute;inset:0;z-index:1;background-position:center;" +
-      "background-size:cover;background-repeat:no-repeat;transition:opacity .8s ease;opacity:1;";
+      "background-size:contain;background-repeat:no-repeat;transition:opacity .8s ease;opacity:1;"; // 画幅铁律: 不裁切
     el.hidden = false;
     var i = 0;
     var show = function (idx) {
@@ -9565,6 +9803,41 @@
       }, 6000); // 6s/帧
     }
   }
+  /* 静音循环的画面层。它跟着主角(歌)走停; 两者差不多长时顺手对齐时间。 */
+  function cinemaPictureStop(stage) {
+    globalThis.__cssosStagePicture = null;
+    const old = stage && stage.querySelector(".cinema-picture");
+    if (!old) return;
+    if (typeof old._off === "function") old._off();
+    try { old.pause(); old.removeAttribute("src"); old.load(); } catch (_e) {}
+    old.remove();
+  }
+  function cinemaPictureStart(stage, main, url) {
+    const pic = document.createElement("video");
+    pic.className = "cinema-picture";
+    pic.muted = true; pic.loop = true; pic.playsInline = true; pic.preload = "auto";
+    pic.setAttribute("muted", ""); pic.setAttribute("playsinline", "");
+    globalThis.__cssosStagePicture = pic;   // 平台的「唯一音源」裁判据此放行(它本来就不出声)
+    const go = function () { try { const p = pic.play(); if (p && p.catch) p.catch(function () {}); } catch (_e) {} };
+    const halt = function () { try { pic.pause(); } catch (_e) {} };
+    const sync = function () {
+      if (Math.abs((pic.duration || 0) - (main.duration || 0)) > 3) return;   // 短片段循环, 不对齐
+      if (Math.abs(pic.currentTime - main.currentTime) > 0.6) { try { pic.currentTime = main.currentTime; } catch (_e) {} }
+    };
+    pic.addEventListener("playing", function () { if (pic.isConnected) _cinemaSlideshowStop(); }, { once: true });
+    pic.addEventListener("error", function () { pic.style.display = "none"; });   // 坏了就露出下面的幻灯
+    main.addEventListener("play", go);
+    main.addEventListener("pause", halt);
+    main.addEventListener("timeupdate", sync);
+    pic._off = function () {
+      main.removeEventListener("play", go);
+      main.removeEventListener("pause", halt);
+      main.removeEventListener("timeupdate", sync);
+    };
+    pic.src = url;
+    main.insertAdjacentElement("afterend", pic);
+  }
+
   async function cinemaPlayCurrent() {
     if (!cinemaSt || !cinemaSt.queue.length) return;
     const wid = cinemaSt.queue[cinemaSt.idx];
@@ -9589,7 +9862,9 @@
     const stage = cinemaSt.stage;
     const video = stage.querySelector(".cinema-video");
     const strip = stage.querySelector(".cinema-strip");
-    let videoUrl = null, title = "", creator = "";
+    /* W2550 — w 原来声明在 try{} 里面, 下面取音频/幻灯/价格却在外面用它 → 每次都
+     * ReferenceError, 停在黑底上(W1449 起)。 */
+    let videoUrl = null, title = "", creator = "", w = {};
     try {
       // CSSOS_PHASE2_CINEMA_RESOLVER 20260507 — Wave 2.6 polish — Jing
       // /api/works/public/:id is the canonical public-readable work fetch.
@@ -9600,7 +9875,7 @@
       const j = await r.json().catch(function(){ return null; });
       // Ownership guard: queue advanced while this fetch was in flight.
       if (!__stillOwner()) return;
-      const w = (j && (j.data || j.work || j)) || {};
+      w = (j && (j.data || j.work || j)) || {};
       videoUrl = w.final_mv_url || w.preview_video_url || w.video_url || w.url ||
         (w.assets && (w.assets.video_url || w.assets.video || (w.assets.video && w.assets.video.url))) || null;
       title = w.title || w.name || "";
@@ -9645,18 +9920,24 @@
     const _slides = (Array.isArray(w.cover_slides) && w.cover_slides.length)
       ? w.cover_slides
       : (w.cover_image ? [w.cover_image] : (w.preview_image_url ? [w.preview_image_url] : []));
-    const _playSrc = videoUrl || _audioUrl;
+    /* W2550 — 成片视频按四轨分离【没有音轨】, 只放它就是哑剧。有歌就由歌当主角(计时/字幕/
+     * 接下一首都认它), 视频静音当画面。只有老作品没有独立音频时, 才放视频自己的声音。 */
+    const _playSrc = _audioUrl || videoUrl;
     if (!_playSrc) {
       // 既无视频也无音频 → 跳到下一首
       _cinemaSlideshowStop();
       if (cinemaSt.idx < cinemaSt.queue.length - 1) { cinemaSt.idx += 1; return cinemaPlayCurrent(); }
       return;
     }
-    if (!videoUrl && _audioUrl) {
-      _cinemaSlideshowStart(_slides); // 无视频: 起幻灯视觉
+    cinemaPictureStop(stage);
+    if (_audioUrl) {
+      _cinemaSlideshowStart(_slides);  // 视频真动起来之前(或没有视频)放封面/幻灯, 不留黑
+      if (videoUrl) cinemaPictureStart(stage, video, videoUrl);
     } else {
-      _cinemaSlideshowStop();          // 有真视频: 收起幻灯层
+      _cinemaSlideshowStop();
     }
+    cinemaHoldSound();
+    cinemaSpeaker(video);
     video.src = _playSrc;
     video.muted = false;
     video.autoplay = true;
@@ -10042,10 +10323,9 @@
       //  • cinema-hero-lyrics: 左下角歌词打字机, lyrics stage 一出就开始走字.
       //  • cinema-hero-audio: 音乐 stage 一完成就 src+play (同手势链路自动播放),
       //    play() 被拦截则露出 tap-to-play 兜底按钮.
-      '<div class="cinema-hero-cover" data-cinema-cover aria-hidden="true"></div>' +
-      '<div class="cinema-hero-lyrics" data-cinema-lyrics aria-hidden="true"></div>' +
-      '<audio data-cinema-audio preload="auto" playsinline></audio>' +
-      '<button type="button" class="cinema-hero-tapplay" data-cinema-tapplay hidden>▶</button>';
+      // W2550 — 图和声音搬到 .cinema-live(见 cinemaLiveStart), 这里只留歌词:
+      // 它们若长在加载层里, 加载层一收起就一起没了, 剩下的正是那块黑屏。
+      '<div class="cinema-hero-lyrics" data-cinema-lyrics aria-hidden="true"></div>';
     loading.hidden = false;
 
     // Wire listeners (idempotent — detach any prior listeners first).
@@ -10255,22 +10535,10 @@
       } catch (_e) {}
     };
     // CSSOS_WAVE_349 20260522 — Jing「边出边播」逐阶段揭示 wiring.
-    const coverEl = loading.querySelector("[data-cinema-cover]");
     const lyricsEl = loading.querySelector("[data-cinema-lyrics]");
-    const audioEl = loading.querySelector("[data-cinema-audio]");
-    const tapPlayEl = loading.querySelector("[data-cinema-tapplay]");
-    // ---- 封面"若隐若现"幻灯: cover-ready → crossfade 真封面进来 ----
+    cinemaLiveStart(stage);
     const onCoverReady = function (ev) {
-      try {
-        const url = ev && ev.detail && String(ev.detail.coverUrl || "").trim();
-        if (!url || !coverEl) return;
-        const pre = new Image();
-        pre.onload = function () {
-          coverEl.style.backgroundImage = "url('" + url.replace(/'/g, "%27") + "')";
-          coverEl.classList.add("is-shown"); // CSS: 淡入 + 缓慢 ken-burns 呼吸
-        };
-        pre.src = url;
-      } catch (_e) {}
+      cinemaLiveAddSlide(ev && ev.detail && ev.detail.coverUrl);
     };
     // ---- 左下角歌词打字机: lyrics-updated → 逐字走字 ----
     let _typeTimer = null;
@@ -10301,37 +10569,10 @@
         tick();
       } catch (_e) {}
     };
-    // ---- 音乐一好就响: music-durations 带 audioUrl → src+play ----
-    let _musicStarted = false;
-    const startMusic = function (url) {
-      if (_musicStarted || !audioEl || !url) return;
-      _musicStarted = true;
-      try {
-        audioEl.src = url;
-        audioEl.loop = true;
-        audioEl.muted = false;
-        const p = audioEl.play();
-        if (p && typeof p.catch === "function") {
-          p.catch(function () {
-            // 自动播放被拦截(手势窗口过期) → 露出一键播放兜底.
-            if (tapPlayEl) tapPlayEl.hidden = false;
-          });
-        }
-      } catch (_e) {
-        if (tapPlayEl) tapPlayEl.hidden = false;
-      }
-    };
-    if (tapPlayEl) {
-      tapPlayEl.addEventListener("click", function () {
-        try { audioEl.muted = false; audioEl.play(); tapPlayEl.hidden = true; } catch (_e) {}
-      });
-    }
+    // ---- 音乐一好就响: music-durations 带两首的地址 ----
     const onMusicReady = function (ev) {
-      try {
-        const d = (ev && ev.detail) || {};
-        const url = String(d.audioUrl || d.altAudioUrl || "").trim();
-        if (url) startMusic(url);
-      } catch (_e) {}
+      const d = (ev && ev.detail) || {};
+      cinemaLiveMusic([d.audioUrl, d.altAudioUrl]);
     };
 
     try { window.addEventListener("cssos:run_progress", onProgress); } catch (_e) {}
@@ -10349,7 +10590,6 @@
         try { document.removeEventListener("cssmv:lyrics-updated", onLyrics); } catch (_e) {}
         try { globalThis.removeEventListener("cssmv:music-durations", onMusicReady); } catch (_e) {}
         try { clearTimeout(_typeTimer); } catch (_e) {}
-        try { if (audioEl) { audioEl.pause(); audioEl.removeAttribute("src"); audioEl.load(); } } catch (_e) {}
       };
     }
     // Initial paint of stage chips at 0%.
@@ -11235,9 +11475,7 @@
         const wasEmpty = cinemaSt.queue.length === 0;
         cinemaSt.queue.push(wid);
         if (wasEmpty) {
-          const loading = stage && stage.querySelector(".cinema-loading");
-          if (loading) loading.hidden = true;
-          cinemaPlayCurrent();
+          cinemaShowFirstWork(wid);
         }
       } catch (_e) {}
     };

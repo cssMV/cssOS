@@ -105,11 +105,13 @@
       var mainV = document.getElementById("watch-video");
       globalThis.__cssosAudioWinner = winner || null;
       [].forEach.call(document.querySelectorAll("audio"), function (a) {
+        if (a === globalThis.__cssosStageSpeaker) return;   // W2550 — 创作画面正在唱的那一个
         if (a === winner) { a.muted = false; try { a.volume = 1; } catch (_e) {} }
         else { try { a.pause(); } catch (_e) {} a.muted = true; }
       });
       [].forEach.call(document.querySelectorAll("video"), function (v) {
         if (v.getAttribute && v.getAttribute("data-live-capture") === "1") return;   // 摄像头采集预览: 裁判豁免, 绝不暂停
+        if (v === globalThis.__cssosStageSpeaker || v === globalThis.__cssosStagePicture) return;   // W2550 — 同上
         if (v === winner) { v.muted = false; try { v.volume = 1; } catch (_e) {} }
         // CSSOS_WAVE_587c — 主视频 muted=true(保留可自动播放, 又不放出烧录原声); 杂散视频 pause+mute。
         else if (v === mainV) { v.muted = true; }

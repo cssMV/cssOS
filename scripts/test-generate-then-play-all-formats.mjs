@@ -45,7 +45,7 @@ ok("导演台也改用共用短语", /let fmtPhrase = cssGenFormatPhrase\(format
 
 /* ───────── ② 结构数字必须说死 ───────── */
 for (const [f, needle] of [
-  ["opera", /exactly 3 acts and exactly 2 scenes in each act/],
+  ["opera", /exactly 5 acts and exactly 4 scenes in each act/],
   ["film", /exactly 3 chapters and exactly 2 scenes in each chapter/],
   ["series", /exactly 1 season of exactly 3 episodes/],
   ["shortplay", /exactly 6 episodes/],

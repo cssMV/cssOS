@@ -2309,7 +2309,7 @@
     <script src="app.music-civ-inject.js?v=20260603-w593-civmeta"></script>
     <!-- CSSOS_WAVE_117_STEP_2 — lazy panel loader API (small, sync) -->
     <!-- CSSOS_WAVE_524 — 面板源清单(name→src): 内核动态注入的唯一真相源. 必须在 panel-loader 之前. -->
-    <script src="app.panel-manifest.js?v=20261228-w2547"></script>
+    <script src="app.panel-manifest.js?v=20261228-w2548"></script>
     <script src="app.panel-loader.js?v=20260530-w527-deps"></script>
     <!-- CSSOS_WAVE_499 — 通用面板路由(内核动态注入按需加载的地基). -->
     <script src="app.panel-router.js?v=20260530-w535-cw"></script>
@@ -2355,7 +2355,7 @@
          fetch is in flight before the rest of boot. The router waits
          for openMarketWorkPreview to be defined before invoking, so
          load-order timing isn't critical — this is just the head start. -->
-    <script src="app.share-link-router.js?v=20261227-w2538-manualtake"></script>
+    <script src="app.share-link-router.js?v=20261228-w2549"></script>
     <script src="app.download-menu.js?v=20260506-phase-b"></script>
     <script src="app.mv-language-picker-shim.js?v=20260606-w666"></script>
     <!-- W2116 第3步 — ♪N 无上限: 「这首有几版」的唯一判据。必须在播放器/队列/字幕之前。 -->
@@ -2367,7 +2367,7 @@
          绑定时按 typeof 检查 cssosBindLoadMoreSentinel, 先加载才绑得上。 -->
     <script src="app.list-load-more.js?v=20261128-w2394"></script>
     <!-- CSSOS_WAVE_286 — App 端 watch 顶部纯搜索框(异步检索+无限滚动+点击进队列). -->
-    <script src="app.watch-search.js?v=20261128-w2394"></script>
+    <script src="app.watch-search.js?v=20261228-w2548"></script>
     <!-- CSSOS_WAVE_294 — 可复用苹果风浮层搜索: 自动接管 [data-search-float="swipe"]
          的搜索壳(Works Center 等), 下滑显示/上滑隐藏. -->
     <script src="app.floating-search.js?v=20260521-w294-floatsearch"></script>
@@ -2451,7 +2451,7 @@
     <script src="app.watch-bottom-stack.js?v=20261213-w2481-subcenter"></script>
     <script src="app.lang-flag-pills.js?v=20261209-w2473-bullet2"></script>
     <!-- CSSOS_WAVE_1880 — 多画面胶囊(幻灯/混合视频/真视频), 必须在 lang-flag-pills 之后 -->
-    <script src="app.watch-visual-pills.js?v=20261228-w2544-backtomain"></script>
+    <script src="app.watch-visual-pills.js?v=20261228-w2549"></script>
     <!-- CSSOS_WAVE_581 20260531 — Jing — 给现有作品加语言的弹窗(选语言→报价→提交). -->
     <!-- CSSOS_WAVE_584 20260531 — Jing — 多声线: 给现有作品加声线(同语言换音色重唱). -->
     <script src="app.my-voice-entry.js?v=20260602-w587y-langrow"></script>
@@ -2474,7 +2474,7 @@
     <script src="app.watch-price-strip.js?v=20260602-w588f-icons"></script>
     <!-- CSSOS_WAVE_1118 — 影院右轨(TikTok 位)重启: 纯叠加层(评论/聆听/观赏/打赏/买断/AI + 计数),
          只藏价格条/AI FAB/旧头像, 绝不碰 emotion-fx / 字幕行 / 多语言(上次"只显两字"的元凶不再). -->
-    <script src="app.watch-social-rail.js?v=20261228-w2547"></script>
+    <script src="app.watch-social-rail.js?v=20261228-w2548"></script>
     <!-- CSSOS_WAVE_1119 — 右轨配套: 左下标题摘要(标题·进度·@作者·时长·摘要)+ 弹幕(评论左下窄道弹入上飘)。
          纯叠加层, 不碰 emotion-fx/字幕/bottom-stack。 -->
     <script src="app.watch-cinema-caption.js?v=20260925-w2187-takedur"></script>
@@ -2621,7 +2621,7 @@
     <!-- CSSOS_PERSON_MV_WAVE64+65 20260508 — Jing — UI surface for waves 51/54/55 + shortcuts cheatsheet. -->
     <script src="app.rating-badges.js?v=20260508-wave64"></script>
     <script src="app.person-mv-comments-share.js?v=20260508-wave12"></script>
-    <script src="app.cinema-mount.js?v=20261228-w2547"></script>
+    <script src="app.cinema-mount.js?v=20261228-w2548"></script>
     <script src="app.resizable.js?v=20260623-w1164"></script>
     <script src="app.work-comments.js?v=20261128-w2394"></script>
     <script src="app.card-context-menu.js?v=20260623-w1147"></script>
@@ -2641,7 +2641,7 @@
          必须排在 app.watch-face-crop.js 之后: 转不转的唯一判据
          (#watch-panel[data-media-rotated]) 由它写, 这边只读。
          还原 = 删掉这一行。 -->
-    <script src="app.mv-chrome-landscape.js?v=20261228-w2547"></script>
+    <script src="app.mv-chrome-landscape.js?v=20261228-w2548"></script>
     <!-- W2493 — 生成面板整块转横屏(Jing 选 A)。必须排在 panel-drag / panel-shell-actions
          之后无所谓: 它们只在运行时按 data-mv-pipe-rot 查一次全局函数, 不在加载期耦合。 -->
     <script src="app.mv-pipeline-landscape.js?v=20261227-w2539-syslandscape"></script>
@@ -3062,13 +3062,27 @@
               return true;
             } catch (_e) { return false; }   /* 判不了就不调, 宁可少一次 */
           }
-          function wake() {
+          /* CSSOS_WAVE_2548 20261228 — Jing 已同意(「就按你建议的做」): 手指触摸时, 等手指抬起、
+           * 这一下点击结算完再放出按钮。原来 touchstart 当场把一批 display:none 的按钮放出来,
+           * iOS 看到页面在触摸期间冒出新内容, 就把这一下当成 hover, 只给 touchend 不给 click
+           * → 静置后的第一下点什么都没反应。鼠标 / 滚轮 / 键盘 / 外部唤出一律照旧当场显示;
+           * 10 秒计时、隐藏名单、恢复声音都没动。 */
+          var touchShowTimer = null;
+          function showAfterTap(ms) {
+            if (!hidden.length) return;
+            if (touchShowTimer) clearTimeout(touchShowTimer);
+            touchShowTimer = setTimeout(function () { touchShowTimer = null; showChrome(); }, ms);
+          }
+          function isTouch(e) {
+            return !!e && (e.type === "touchstart" || e.pointerType === "touch");
+          }
+          function wake(e) {
             if (!inCinema()) {
               showChrome();
               if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
               return;
             }
-            showChrome();
+            if (!isTouch(e)) showChrome();   // W2548 — 触摸: 留给下面的 touchend / click
             /* W335 20260522 — first user gesture in cinema → try to unblock
              * audio. iOS Safari blocks autoplay on load; this is the earliest
              * moment we have a real user-gesture context to call play(). */
@@ -3092,6 +3106,11 @@
           ["pointermove","pointerdown","wheel","keydown","touchstart"].forEach(function (ev) {
             window.addEventListener(ev, wake, { capture: true, passive: true });
           });
+          /* W2548 — 有 click: click 之后立刻显示; 没有 click(滑动 / 长按): 抬手 400ms 后显示。 */
+          ["touchend","touchcancel"].forEach(function (ev) {
+            window.addEventListener(ev, function () { showAfterTap(400); }, { capture: true, passive: true });
+          });
+          window.addEventListener("click", function () { showAfterTap(0); }, { capture: true, passive: true });
           /* CSSOS_WAVE_2208 20260926 — 对外暴露 wake, 给【主动唤出搜索框】的入口用
            * (/ 键 W2207; 右轨 🔍 那个入口已于 W2264 按 Jing 要求删除, 这里保持不变 ——
            *  它暴露的是 wake 本身, 有几个入口在用不影响)。

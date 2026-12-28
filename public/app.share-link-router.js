@@ -743,7 +743,8 @@
     } catch (_e) {}
     stripShareParam();
     try {
-      var res = await fetch("/api/works/public/" + encodeURIComponent(id), {
+      // W2549 — follow=1: a work merged into another one opens the merged work.
+      var res = await fetch("/api/works/public/" + encodeURIComponent(id) + "?follow=1", {
         credentials: "include",
         headers: { "Accept": "application/json" }
       });

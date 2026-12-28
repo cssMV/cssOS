@@ -25,7 +25,7 @@ const html = read("public/index.html");
 ok("showBar 不再对影院态早退",
    !/classList\.contains\("maximized"\)\) \{\s*\n\s*box\.style\.transform = "translateY\(-140%\)"/.test(ws),
    "那段一在, 鼠标动一下框就被按回收起位");
-ok("showBar 无条件露出", /function showBar\(force\) \{\s*\n\s*box\.style\.transform = "translateY\(0\)";/.test(ws));
+ok("showBar 无条件露出", /function showBar\(force\) \{\s*\n\s*setBarShift\("translateY\(0\)"\);\s*\n\s*box\.style\.opacity = "1";/.test(ws));
 
 // ② 顶边 16px 仍归 seek —— 框让位, 不是又被收起
 const band = (ui.match(/_BP = (\d+)/) || [])[1];

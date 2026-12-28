@@ -465,7 +465,7 @@
       || document.body;
     mount.appendChild(root);
     // CSSOS_WAVE_1193 — Jing: 统一定位到右轨(顶对齐、等高、不遮右轨)。
-    try { if (typeof globalThis.cssosAnchorPopupToRail === "function") globalThis.cssosAnchorPopupToRail(card, { gap: 12 }); } catch (_e) {}
+    try { if (typeof globalThis.cssosAnchorPopupToRail === "function") globalThis.cssosAnchorPopupToRail(card, { gap: 12, alignTo: "watch-search-box" }); } catch (_e) {}
     // CSSOS_WAVE_118 — Jing「分享面板和 Dock 打架 / 只看到一半」: 分享卡整卡上移到 Dock 之上完整可见,
     //   底部留一个 Dock(话筒)高度的间隙; 若过高则限高卡内滚动。rAF 后测量(等 rail 定位完成)。
     function fitAboveDock() {

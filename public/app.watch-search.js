@@ -442,8 +442,15 @@
      *
      * force 旁路保留: / 键(W2207)与右轨 🔍(W2208)走 summon(), 它们还要负责清掉
      * CHROME 空闲系统的 display:none —— 那一半跟本波无关, 不动。 */
+    /* W2548 — Jing:「搜索框不再竖屏/横屏跳转, 稳定显示为横屏。」画面转横屏时, transform 里装的是
+     * 【旋转】(app.mv-chrome-landscape.js 写的)。这里每次触摸、每敲一个字都写 translateY,
+     * 等于把旋转冲掉 → 闪一下竖屏, 等下一拍才转回来。转着的时候只管透明度。 */
+    function setBarShift(v) {
+      if (box.getAttribute("data-mv-chrome-rot") === "1") return;
+      box.style.transform = v;
+    }
     function showBar(force) {
-      box.style.transform = "translateY(0)";
+      setBarShift("translateY(0)");
       box.style.opacity = "1";
       // 影院模式: 显隐由统一系统(display:none)接管, 这里不自行计时淡隐.
       if (!inCinema()) armIdleHide();
@@ -451,7 +458,7 @@
     function hideBar() {
       if (inCinema()) return; // 影院由统一系统隐藏
       if (document.activeElement === input || String(input.value || "").trim()) return; // 输入/看结果时不隐
-      box.style.transform = "translateY(-140%)";
+      setBarShift("translateY(-140%)");
       box.style.opacity = "0";
     }
     function armIdleHide() {

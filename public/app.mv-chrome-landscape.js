@@ -498,6 +498,19 @@
     } catch (_e) {}
   }
 
+  /* W2548 — 搜索框和 ⋯ 空闲时是 display:none, 那时量到的高是 0 → 摆出来差半个身位;
+   * 搜索框出结果时又会突然变高。ResizeObserver 在【排版之后、画到屏幕之前】触发,
+   * 正好赶在露面那一帧之前摆好, 不必等 500ms 的下一拍。 */
+  function watchSize(el, spec) {
+    if (el.__cssosRotRO || typeof ResizeObserver !== "function") return;
+    el.__cssosRotRO = new ResizeObserver(function () {
+      if (rotFlag() !== "1" || !el.offsetHeight) return;
+      var a = window.innerWidth, b = window.innerHeight, L = sysL();
+      try { placeOne(el, spec, L ? a : b, L ? b : a); } catch (_e) {}
+    });
+    el.__cssosRotRO.observe(el);
+  }
+
   function sync() {
     var p = panel();
     if (!p) return;
@@ -541,6 +554,7 @@
     ITEMS.forEach(function (spec) {
       var el = document.getElementById(spec.id);
       if (!el) return;
+      if (spec.clearRail) watchSize(el, spec);
       try {
         if (on && Lw > 0 && Lh > 0) placeOne(el, spec, Lw, Lh);
         else clearOne(el);

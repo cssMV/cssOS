@@ -933,10 +933,11 @@
   //     (setChromeHidden 由 watchOpen() 守着), 外面的求助入口必须一直在。
   //   · 栏自己的 pointer-events 不去碰。它在 CSS 里本来就是 none(让点击从图标之间的
   //     空隙穿过去落到画面上), 写成 "auto" 会把整条栏变成一块挡板。
-  var _idleTimer = null;
+  var _idleTimer = null, _tapTimer = null, _railHidden = false;
   var IDLE_HIDE_IDS = ["cssos-watch-backbtn", "watch-search-box", "cssos-lang-fold",
                        "cssos-watch-social-rail"];
   function setChromeHidden(hidden) {
+    _railHidden = !!hidden;
     IDLE_HIDE_IDS.forEach(function (id) {
       var e = document.getElementById(id); if (!e) return;
       e.style.transition = "opacity .45s ease";
@@ -984,9 +985,20 @@
     ["mousemove", "pointerdown", "touchstart", "keydown", "wheel"].forEach(function (ev) {
       document.addEventListener(ev, function (e) {
         if (ev === "mousemove" && !realMouseMove(e)) return;
+        /* W2548 — 与 index.html 影院态空闲系统同一条规矩: 手指触摸时等抬手再显示,
+         * 否则 iOS 见页面在触摸期间冒出新内容, 会吞掉这一下 click。 */
+        if (_railHidden && (ev === "touchstart" || e.pointerType === "touch")) return;
         if (watchOpen()) bumpIdle();
       }, { passive: true });
     });
+    function bumpAfterTap(ms) {
+      if (_tapTimer) clearTimeout(_tapTimer);
+      _tapTimer = setTimeout(function () { _tapTimer = null; if (watchOpen()) bumpIdle(); }, ms);
+    }
+    ["touchend", "touchcancel"].forEach(function (ev) {
+      document.addEventListener(ev, function () { bumpAfterTap(400); }, { capture: true, passive: true });
+    });
+    document.addEventListener("click", function () { if (_tapTimer) bumpAfterTap(0); }, { capture: true, passive: true });
     ["cssos:work-changed", "cssos:work-id-changed", "cssos:playlist-advance",
      "cssos:open-watch-for-run", "cssos:cinema-toggle", "fullscreenchange",
      "cssos:author-info-changed",                          // W1132 — 作者头像解析好后重渲染

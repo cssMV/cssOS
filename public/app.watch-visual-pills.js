@@ -229,6 +229,9 @@
       return a.filter(function (v) { return v && typeof v.url === "string" && v.url.trim(); });
     } catch (_e) { return []; }
   }
+  /* W2549 — 合并进来的版本行 lang = "merged-<作品 id 前 8 位>"。带作品 id 是因为 cssos.visual.mode
+   * 是全局偏好: 不带的话, 在这一首选的「第 5 版」会套到下一首合并作品上。 */
+  function isMerged(v) { return String((v && v.lang) || "").indexOf("merged-") === 0; }
   function verKey(v) { return "ver:" + String(v.key || (String(v.lang || "") + "|" + v.version)); }
   /* CSSOS_WAVE_2474c — 哪一条版本行是【幻灯渲染版】。
    * 两个判据都认, 因为两者各自会漏:
@@ -305,6 +308,8 @@
   function verSpec(v) {
     var u = String((v && v.url) || "").trim();
     if (!u) return "";
+    // W2549 — 合并作品一次列十几版, 时长库里都有; 不为了分辨率同时开十几个 <video>。
+    if (isMerged(v) && v.duration_secs) return fmtDur(v.duration_secs);
     var m = probeMeta(u);
     var res = (m && m.res) || "";
     var dur = fmtDur((v && v.duration_secs) || (m && m.dur) || 0);
@@ -424,7 +429,9 @@
      * 两版以上才展开: 只有一版时多一格是噪音。 */
     var vers = versionList(w);
     var sel = pref();
-    if (vers.length >= 2 && (sel === "video" || String(sel).indexOf("ver:") === 0)) {
+    /* W2549 — 同名合并的作品: 并进来的每一版画面都要选得到。它们多是幻灯, 没有「真视频」
+     * 可展开, 所以直接列出来。其它作品的展开规则不变。 */
+    if (vers.length >= 2 && (vers.some(isMerged) || sel === "video" || String(sel).indexOf("ver:") === 0)) {
       vers.forEach(function (ver) {
         out.push({
           key: verKey(ver), glyph: "\ud83c\udfa5", label: verLabel(ver),

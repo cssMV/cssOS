@@ -39,6 +39,7 @@ const cin = read("public/app.cinema-mount.js"), sh = read("public/app.share-dial
 ok("转横屏时, 右侧栏弹窗按横幅画布定位", /if \(_placeRotated\(el, rail, vw, vh, gap, opts\.alignTo\)\) return;/.test(cin));
 ok("分享框: Dock 隐藏时不压扁, 转横屏后不改位置", /!dockR\.height\) return/.test(sh) && /rotate\/\.test\(card\.style\.transform\)\) return/.test(sh));
 ok("分享框左右跟搜索框对齐(避开灵动岛)", /alignTo: "watch-search-box"/.test(sh));
+ok("对齐的是看得见的输入条, 不是两边多出 52px 的外层", /querySelector\("#watch-search-inputwrap"\)/.test(cin));
 const idx = read("public/index.html"), srch = read("public/app.watch-search.js");
 ok("手指触摸: 抬手后才放出按钮(否则 iOS 吞掉第一下点击)", /if \(!isTouch\(e\)\) showChrome\(\);/.test(idx) && /_railHidden && \(ev === "touchstart"/.test(rail));
 ok("抬手后一定会放出来(有 click / 没 click 两条路)", /showAfterTap\(400\)/.test(idx) && /"click", function \(\) \{ showAfterTap\(0\)/.test(idx) && /bumpAfterTap\(400\)/.test(rail));

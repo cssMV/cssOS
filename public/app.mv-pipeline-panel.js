@@ -9765,13 +9765,25 @@
         stage.style.opacity = "";
       }, 620);
     };
+    let pos = 0;
     const start = function () {
       cinemaReleaseSound();
       globalThis.cssosAudioIntentPaused = false;
-      if (live.ti === 0 && !live.audio.paused) { try { a.currentTime = live.audio.currentTime; } catch (_e) {} }   // 接着唱, 不从头
-      return Promise.resolve(a.play()).then(function () { return true; }, function () { return false; });
+      if (live.ti === 0) {   // 接着唱, 不从头
+        if (!live.audio.paused) pos = live.audio.currentTime;
+        if (Math.abs(a.currentTime - pos) > 1) { try { a.currentTime = pos; } catch (_e) {} }
+      }
+      return Promise.resolve(a.play()).then(function () { return "ok"; },
+        function (err) { return err && err.name === "NotAllowedError" ? "blocked" : "retry"; });
     };
-    if (loaded && await start() && await until(function () { return !a.paused; }, 1500)) { leave(); return; }
+    /* W2551 — 播放器刚开门时还会换一次源, 那一下的中断(AbortError / 瞬间 pause)不是
+     * 「浏览器不许出声」, 再试就好。只有 NotAllowedError 才是真的不许。 */
+    for (let n = 0; loaded && n < 6 && mine(); n++) {
+      const got = await start();
+      if (got === "blocked") break;
+      if (got === "ok") { await wait(300); if (!a.paused) { leave(); return; } }
+      else await wait(300);
+    }
     if (!mine()) return;
     // 浏览器不许播放器自动出声: 这里继续放, 露出 ▶, 点一下就过去。
     try { a.pause(); } catch (_e) {}

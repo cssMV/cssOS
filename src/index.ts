@@ -57613,11 +57613,22 @@ app.get("/api/llm/providers", (_req, res) => {
 app.get("/api/works/public/:id", async (req, res) => {
   noStore(res);
   try {
-    const id = String(req.params.id || "").trim();
+    let id = String(req.params.id || "").trim();
     if (!/^[0-9a-fA-F-]{8,64}$/.test(id)) {
       return res
         .status(400)
         .json({ ok: false, code: "INVALID_WORK_ID" });
+    }
+    /* W2549 — 同名合并: 旧作品的分享链接打开合并后的那一首。
+     * 只有分享入口带 ?follow=1 才跟随; 其它按 ID 读取的地方行为不变(原作品仍能按 ID 打开)。 */
+    if (String(req.query.follow || "") === "1") {
+      try {
+        const mg = await withClient((c) => c.query<{ into_work_id: string }>(
+          `SELECT into_work_id FROM work_merges WHERE work_id::text = $1 LIMIT 1`, [id.toLowerCase()]));
+        if (mg.rows[0]?.into_work_id) id = String(mg.rows[0].into_work_id);
+      } catch (e) {
+        console.warn("[works/public] 读合并去向失败(按原 ID 打开):", (e as Error)?.message?.slice(0, 120));
+      }
     }
     const viewer = await getSessionUser(req);
     type Row = WorkTreeRow & {

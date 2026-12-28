@@ -1229,7 +1229,7 @@
          * 三个毛病同一个根: 拿【存的文案】当显示名。改成【算出来的】♪N · m:ss 之后,
          * 三个一起消失, 而且对任何语言的用户都一样可读。
          * 库里的 label 列没有动, 仍原样存着, 只是不再拿来显示。 */
-        b.title = "\u266a" + tk + (_dur ? " \u00b7 " + _dur : "");
+        b.title = "\u266a" + tk + (_dur ? " \u2022 " + _dur : "");
         b.addEventListener("click", function (e) {
           e.stopPropagation();
           switchToLanguage(cur, tk);

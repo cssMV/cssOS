@@ -343,6 +343,7 @@
   /* CSSOS_WAVE_2474c 20261209 — 原来这段换 src 的逻辑只长在 switchVersion 里。
    * 形态格(幻灯/混合/真视频)也要换片源了(见下面 applyForm), 抽出来【复用同一份】,
    * 而不是在 applyForm 里再写一遍 —— 上面那三条硬规矩抄一遍就等于埋三个坑。 */
+  var _detour = "";      // 本模块自己换上去的那条片源(见 backToMain)
   function switchToUrl(url) {
     var want = String(url || "").trim();
     if (!want) return;
@@ -350,6 +351,7 @@
     if (!v) return;
     var now = String(v.currentSrc || v.src || "");
     if (now && samePath(now, want)) return;          // 已经是这一版
+    _detour = want;
     var a = document.getElementById("watch-audio-preview");
     var usable = function (el) {
       return !!(el && (el.currentSrc || el.src) && isFinite(el.duration) && el.duration > 0);
@@ -370,6 +372,22 @@
         if (wasPlaying) { try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (_e2) {} }
       }, false);
     } catch (_e) {}
+  }
+
+  /* CSSOS_WAVE_2544 20261228 — 切回主片源, 但【只撤销本模块自己换过的】。
+   *
+   * W2474c 的第一版是混合/真视频格无条件 switchToUrl(videoUrl(w))。而混合格是绝大多数作品的
+   * 【默认落位】, 每次进作品都会跑到这里; videoUrl() 又先取 final_mv_url —— 实测 133 部作品的
+   * final_mv 和播放器正在放的 preview_video_url 不是同一条(final 是没剥音轨的旧成片) →
+   * 用户什么都没点, 画面就被换掉, 还会带出第二份声音。
+   * 选片源是播放器的事; 这里只负责把自己从幻灯/版本格绕出去的那一步绕回来。 */
+  function backToMain(w) {
+    if (!_detour) return;
+    var v = document.getElementById("watch-video");
+    var now = String((v && (v.currentSrc || v.src)) || "");
+    var mine = !!now && samePath(now, _detour);
+    if (mine) switchToUrl((w && w.preview_video_url) || videoUrl(w));
+    _detour = "";
   }
 
   /* W2469b(Jing 2026-12-09)——【三种形态恒列】, 版本挂在真视频之下。
@@ -469,12 +487,14 @@
          * 《白鹤报恩》是第一个同时有三形态的作品, 这个毛病从它起看得见。
          *
          * 改法分三种情形, 一种都不能漏:
-         *  a) 库里有幻灯渲染版(canon-*)→ 切过去。这是 Jing 要的那条。
+         *  a) 主片源是真视频、库里又有幻灯渲染版(canon-*)→ 切过去。这是 Jing 要的那条。
+         *     W2544: 必须限定【真视频作品】。纯幻灯作品的主片源本来就是幻灯, 而版本列表里
+         *     常有新旧两条 canon-*(《小野小町》各场都是), 取第一条会把画面换回旧版。
          *  b) 没有渲染版, 但作品的主片源【是真视频】→ 不能拿真视频冒充幻灯,
          *     挂回落层 + 放封面图。这正是 W789 给"浏览器拦视频"做的那条图片路径,
          *     也是纯音频场景真正顶上去的东西(canon 同样是视频, 拦视频时一样被拦)。
          *  c) 没有渲染版, 主片源本来就是幻灯 mp4 → 原样不动(今天绝大多数作品)。 */
-        var canonUrl = slideshowRenderUrl(w);
+        var canonUrl = isRealVideoWork(w) ? slideshowRenderUrl(w) : "";
         if (canonUrl) {
           switchToUrl(canonUrl);                                   // (a)
           if (ws) ws.classList.remove("watch-screen-audio-fallback");
@@ -494,14 +514,14 @@
         /* 混合: 视频照放, 幻灯层留着垫底 —— 视频有空档/放不出时画面不会塌成黑屏。
          * W2474c: 必须【切回主片源】。幻灯格现在会把 src 换成 canon-*,
          * 不切回来的话, 从幻灯点回混合/真视频, 放的还是那条幻灯渲染版。 */
-        switchToUrl(videoUrl(w));
+        backToMain(w);
         if (ws) ws.classList.remove("watch-screen-audio-fallback");
         if (typeof globalThis.cssmvSetCoverSlides === "function") {
           globalThis.cssmvSetCoverSlides(slides.slice(0, Math.min(slides.length, coverCount())));
         }
       } else {
         /* 真视频: 撤掉幻灯回落层, 画面完全交给视频。(W2474c: 同上, 切回主片源。) */
-        switchToUrl(videoUrl(w));
+        backToMain(w);
         if (ws) ws.classList.remove("watch-screen-audio-fallback");
       }
     } catch (_e) {}

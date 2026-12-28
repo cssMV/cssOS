@@ -3529,6 +3529,9 @@ async function backfillSeedLyrics(): Promise<number> {
      * 所以占位标记 [seed] 永远落在【第二行】—— LIKE '[seed]%' 一个都匹配不到,
      * 这个 worker 从上线起就是空转。实测 20261216: 一部 20 场歌剧有 14 个种子叶子,
      * 原判据数出来 0 个; 而音乐点火那处判错的代价是【拿 129 字梗概去喂 Suno】。 */
+    /* CSSOS_WAVE_2544 20261228 — take2 行不补词: 它的词永远从本部(take1)复制而来, 自己单写一份
+     * 就和 ♪1 对不上了。判据改成"包含"之后, 《時代を売らない》三条早已作废的 take2 残行
+     * 会被重新捞起来写新词, 所以必须在这里排除。 */
     // 取一小批种子叶子(每轮最多 8 个候选, 过权益门槛后实际跑前几个)。
     const rows = await withClient((c) => c.query<{
       id: string; user_id: string; title: string | null; style: string | null;
@@ -3537,6 +3540,7 @@ async function backfillSeedLyrics(): Promise<number> {
       `SELECT id, user_id, title, style, civilization, lyrics_preview, language
          FROM user_works
         WHERE lyrics_preview LIKE '%[seed]%'
+          AND structure_role IS DISTINCT FROM 'take2'
           AND status <> 'deleted'
         ORDER BY created_at ASC
         LIMIT 8`,
@@ -6213,7 +6217,7 @@ function persistBase64Cover(b64: string, userId: unknown): string {
      * 21:9 下是 3840×1646 ≈ 6.3MP ≈ 25MB 解码, 远在危险线以下。
      * `withoutEnlargement` 保证【小图不会被放大】—— 低于 3840 的图原样通过, 行为与改动前一致。 */
     const DISPLAY_MAX_W = CINEMA_LANDSCAPE.w;   // 3836 — 精确 21/9, 约 4K 宽
-    void sharp(buf, { failOn: "none" })
+    const displayDone = sharp(buf, { failOn: "none" })
       .resize({ width: DISPLAY_MAX_W, withoutEnlargement: true })
       .webp({ quality: 80 }).toFile(webpPath).then(() => {
       try { fs.chmodSync(webpPath, 0o644); } catch {}
@@ -6247,7 +6251,7 @@ function persistBase64Cover(b64: string, userId: unknown): string {
       console.warn("[mv-cover-fallback] master save failed:", (e as Error)?.message);
     });
     /* Thumb is always 400px wide, q=75 — matches generateThumbnail. */
-    void sharp(buf, { failOn: "none" })
+    const thumbDone = sharp(buf, { failOn: "none" })
       .resize({ width: 400, withoutEnlargement: true })
       .webp({ quality: 75 })
       .toFile(thumbPath).then(() => {
@@ -6255,8 +6259,12 @@ function persistBase64Cover(b64: string, userId: unknown): string {
       }).catch((e) => {
         console.warn("[mv-cover-fallback] thumb encode failed:", (e as Error)?.message);
       });
-    /* Mirror to R2 once webp lands (best-effort fire-and-forget). */
-    setTimeout(() => { optimizeAndUploadAsync(webpPath, "artifacts/mv-fallback"); }, 250);
+    /* Mirror to R2 once webp lands (best-effort fire-and-forget).
+     * CSSOS_WAVE_2544 20261228 — 原来是固定等 250ms。那是按 1.6MP 小图定的; 换成 8K 源图之后
+     * 解码+缩放要数秒, 250ms 时文件还没写完 → 漏传或传上半张。改成【真写完了】再传。 */
+    void Promise.all([displayDone, thumbDone]).then(() => {
+      optimizeAndUploadAsync(webpPath, "artifacts/mv-fallback");
+    });
     return absUrl;
   } catch (e) {
     console.warn("[mv-cover-fallback] persist failed, using data: URL:", e);

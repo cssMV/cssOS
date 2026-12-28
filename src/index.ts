@@ -549,8 +549,58 @@ function assertNoAudioBurnIn(rawArgs: string[]): string[] {
 
 function spawnFfmpeg(rawArgs: string[]): Promise<{ code: number; stderr: string }> {
   const args = assertNoAudioBurnIn(rawArgs);
+  /* CSSOS_WAVE_2528 20261215 — 让渲染永远排在"播放"后面。
+   *
+   * 这台机器【同时】是 API、静态站和渲染工。W2528 把幻灯抬到 4398x1886 之后,
+   * 一次渲染实测跑满 4 核十几分钟(load 7.78), 而后台 canon-reconcile 还有约 1240 首
+   * 没渲过的作品要陆续过一遍 —— 等于生产机连着好几天满载。
+   *
+   * 两道闸, 都只动"抢多少", 不动"渲什么":
+   *   · nice 19  —— 只要有请求要处理, 内核就先给请求。ffmpeg 只吃剩下的。
+   *   · -threads (核数-1) —— 永远给 Node 的事件循环留一整个核。
+   *     不留的话, x264 把 4 核全占满时连健康检查都会排队。
+   *
+   * 为什么不用 cpulimit / cgroup: 那是按百分比硬砍, 机器空闲时也砍, 白白拖慢渲染。
+   * nice 是"有人要就让、没人要就全速", 正是这里想要的。
+   *
+   * CSSOS_WAVE_2537 20261216 — 【上面那两道闸只挡住了 CPU, 磁盘没挡, 整站 504 了】。
+   *
+   * 事故: 两条 4398x1886 的渲染同时在跑时, 全站对外 504, 连 sshd 都连不进去。
+   * 现场读数把"CPU 不够"这个假设直接否掉了:
+   *     Node 进程  %CPU = 1.3    STAT = Dsl   ← D = 不可中断的磁盘 I/O 等待
+   *     两个 ffmpeg %CPU = 63 / 32, NI = 19   ← nice 确实生效了, CPU 让得干干净净
+   *     load 4.41 / 4 核, 内存还剩 3.9G, 磁盘 74% 没满
+   * 也就是说: CPU 我让到位了, Node 闲着, 但它卡在等磁盘 —— 一个请求都回不了。
+   *
+   * 【nice 管 CPU, 完全不管块设备 I/O】。这是上一波我漏掉的那一半:
+   * 4K 视频编码是 I/O 猛兽(读母版 + 写中间过采样 + 写成片), 把队列占满之后,
+   * Node 读一个静态文件都要排在它后面。所以必须再加 ionice:
+   *   -c 3 (idle)  = 只在块设备队列空闲时才给 I/O, 跟 nice 对 CPU 的意思一一对应。
+   * ionice 在 CFQ/BFQ 下生效; 若内核用的调度器不支持 idle 类, 它会被忽略 ——
+   * 【不报错、也不致命】, 所以 ionice 不在就直接退回只有 nice 的旧行为(见下面的 fallback)。
+   *
+   * 不改画质: nice 和 threads 都不影响输出的一个比特(x264 多线程是切片并行,
+   * 线程数会微幅影响码率分配, 但 -crf 不变 → 观感不变)。 */
+  let niced = args;
+  try {
+    const cores = Math.max(1, os.cpus().length);
+    if (cores > 1 && !args.includes("-threads")) {
+      const i = args.indexOf("-y");
+      const withThreads = i >= 0
+        ? [...args.slice(0, i + 1), "-threads", String(cores - 1), ...args.slice(i + 1)]
+        : ["-threads", String(cores - 1), ...args];
+      niced = withThreads;
+    }
+  } catch { /* 取不到核数就按原样跑 */ }
   return new Promise((resolve) => {
-    const ff = spawn("/usr/bin/ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
+    /* CSSOS_WAVE_2537 — ionice -c 3 (idle I/O) 套在 nice 外面。
+     * 顺序是 ionice → nice → ffmpeg: ionice 把 I/O 类传给它 exec 出来的整条后代链。
+     * ionice 不存在时退回原来的 nice-only 写法, 绝不因为少一个工具就不渲染。 */
+    const ff = fs.existsSync("/usr/bin/ionice")
+      ? spawn("/usr/bin/ionice", ["-c", "3", "/usr/bin/nice", "-n", "19", "/usr/bin/ffmpeg", ...niced],
+          { stdio: ["ignore", "ignore", "pipe"] })
+      : spawn("/usr/bin/nice", ["-n", "19", "/usr/bin/ffmpeg", ...niced],
+          { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     ff.stderr.on("data", (chunk) => { stderr += String(chunk).slice(0, 8000); });
     ff.on("error", (err) => {
@@ -3587,7 +3637,17 @@ app.post("/api/works/:id/ensure-canonical", async (req, res) => {
   const id = String(req.params.id || "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ ok: false, error: "invalid_work_id" });
   try {
-    const r = await ensureCanonicalMV(id);
+    /* CSSOS_WAVE_2528 — ?force=1 重渲(回灌用), 必须持 admin 令牌。
+     * 本端点本身是【无鉴权】的懒回填入口(任何端播放前都会调), 所以 force 不能跟着一起开放 ——
+     * 那等于给任何人一个"让服务器跑十分钟 ffmpeg"的按钮。 */
+    let force = false;
+    if (String(req.query.force || "") === "1" || (req.body && (req.body as any).force)) {
+      const expected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+      const provided = String(req.headers["x-admin-token"] || req.query.token || "").trim();
+      if (!expected || provided !== expected) return res.status(401).json({ ok: false, code: "ADMIN_ONLY" });
+      force = true;
+    }
+    const r = await ensureCanonicalMV(id, { force });
     return res.json(r);
   } catch (e) {
     return res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) });
@@ -29467,8 +29527,37 @@ async function ffprobeDurationSecs(filePath: string): Promise<number> {
 }
 
 const _canonInflight = new Set<string>();
-async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: string; skipped?: string; error?: string }> {
+
+/* CSSOS_WAVE_2531 20261215 — 全平台同一时刻只渲一条幻灯。
+ *
+ * `_canonInflight` 只挡【同一首歌】重复渲, 挡不住【两首歌同时渲】。实测代价:
+ *   单独跑        21 分 47 秒
+ *   和后台调和器撞一起 72 分钟      ← 同一首歌, 3.3 倍
+ * 因为两条各 3 线程挤 4 核, 一边抢一边切上下文, 两条都慢, 总吞吐反而更差。
+ * 回灌(串行)和 canon-reconcile(每轮 3 首)是两条独立入口, 必然会撞上。
+ *
+ * 排队而不是拒绝: 拒绝的话, reconcile 的退避是【按错误指纹】的, 连续收到同一个
+ * "busy" 会被当成确定性错误, 间隔一路翻倍到 1 小时 —— 等于把它饿死。
+ *
+ * 两小时的保险丝: 万一某条 ffmpeg 真的卡住, 不至于把整条链永久锁死。
+ * 保险丝只放行后面的人, 不杀前面那条 —— 杀了会留下半截文件。 */
+let _canonRenderChain: Promise<void> = Promise.resolve();
+const CANON_SLOT_FUSE_MS = 2 * 60 * 60 * 1000;
+function withCanonRenderSlot<T>(fn: () => Promise<T>): Promise<T> {
+  const mine = _canonRenderChain.then(fn, fn);
+  _canonRenderChain = new Promise<void>((resolve) => {
+    const fuse = setTimeout(resolve, CANON_SLOT_FUSE_MS);
+    void mine.then(() => { clearTimeout(fuse); resolve(); },
+                   () => { clearTimeout(fuse); resolve(); });
+  });
+  return mine;
+}
+async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Promise<{ ok: boolean; url?: string; skipped?: string; error?: string }> {
   if (!workId || _canonInflight.has(workId)) return { ok: false, skipped: "inflight" };
+  /* CSSOS_WAVE_2528 20261215 — force: 重渲一条已经存在的 canon mp4。
+   * 只给 W2528 的回灌用(把 LIMIT 1 时代的单图片成片换成真幻灯 + 抬到 4398x1886)。
+   * 落盘是内容哈希, 新片必然是新地址, 旧字节一个比特都不动 —— 符合版本铁律。
+   * 绝不对外开放: 调用方必须自带 CSSOS_ADMIN_TOKEN(见 /api/works/:id/ensure-canonical)。 */
   _canonInflight.add(workId);
   const tmp: string[] = [];
   try {
@@ -29477,27 +29566,89 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       `SELECT preview_audio_url AS audio, preview_video_url AS video, cover_image AS cover FROM user_works WHERE id=$1::uuid`, [workId]);
     const w = wr.rows[0];
     if (!w) return { ok: false, error: "not_found" };
-    if (w.video) return { ok: true, url: w.video, skipped: "has_video" };   // 已有真视频 → 不动
+    const _force = !!opts?.force;
+    if (w.video && !_force) return { ok: true, url: w.video, skipped: "has_video" };   // 已有真视频 → 不动
     if (!w.audio) return { ok: false, skipped: "no_audio" };                 // 无音频(纯叙事)→ 不归这条
     const mk = await pool.query<{ url: string }>(
       `SELECT url FROM work_assets WHERE work_id=$1::uuid AND asset_type='canonical_mv' AND url IS NOT NULL LIMIT 1`, [workId]);
-    if (mk.rows[0]?.url) {                                                    // 幂等: 已渲染过, 回填 preview 即可
+    if (mk.rows[0]?.url && !_force) {                                          // 幂等: 已渲染过, 回填 preview 即可
       await pool.query(`UPDATE user_works SET preview_video_url=COALESCE(preview_video_url,$2) WHERE id=$1::uuid`, [workId, mk.rows[0].url]);
       return { ok: true, url: mk.rows[0].url, skipped: "exists" };
     }
+    /* CSSOS_WAVE_2527 20261215 — 幻灯片终于真的是【幻灯片】了。
+     *
+     * Jing:「画面胶囊里显示 幻灯片, 8img…可是整首歌始终只显示一张图,
+     *        不应该是 8 张图做的幻灯吗? 就算不做幻灯, 8 张图切换一下也好呀。」
+     *
+     * 他是对的, 而且这不是显示 bug —— 原来这一行写的是 **LIMIT 1**:
+     * 渲染器从库里取【第一张】帧, 然后 `-loop 1` 把它铺满整首歌, 只加一点 Ken Burns。
+     * 胶囊上那个 "8 img" 数的是【库里的帧数】, 两个数各说各话, 所以从界面上看
+     * 像是幻灯没翻页, 其实那条 mp4 里本来就只有一张图。
+     *
+     * 实测证据(Act I Scene 3, 294s, 库里 8 帧):
+     *   ffmpeg 场景检测 scene>0.08 → **0 个切点**;
+     *   t=40/90/150/210/270s 五帧抽出来比对 → **sha 完全相同**。
+     *
+     * 改成取全部帧(上限 MAX_FRAMES), 均分时长, 相邻之间 xfade 交叉淡入。
+     * 只有一张时走回原来那条单图路径, 一个像素不变 —— 纯音乐/只有封面的作品不受影响。 */
     const fr = await pool.query<{ url: string }>(
       `SELECT url FROM work_assets WHERE work_id=$1::uuid AND asset_type='slideshow_frame' AND url IS NOT NULL
-         ORDER BY (meta->>'seq')::int NULLS LAST, created_at LIMIT 1`, [workId]).catch(() => ({ rows: [] as { url: string }[] }));
+         ORDER BY (meta->>'seq')::int NULLS LAST, created_at`, [workId]).catch(() => ({ rows: [] as { url: string }[] }));
+    const MAX_FRAMES = 12;          // 封顶: 一首歌再多帧也不让 ffmpeg 的 xfade 链无限长
     /* W2359 — 同上: 这里下一步就是 fetch(imgUrl), 相对路径会抛 Failed to parse URL。 */
-    const imgUrl = absolutizeSiteUrl(fr.rows[0]?.url || w.cover);
-    if (!imgUrl) return { ok: false, skipped: "no_image" };
+    const imgUrls = fr.rows.slice(0, MAX_FRAMES)
+      .map((r) => absolutizeSiteUrl(r.url)).filter((u): u is string => !!u);
+    if (!imgUrls.length) { const c = absolutizeSiteUrl(w.cover); if (c) imgUrls.push(c); }
+    if (!imgUrls.length) return { ok: false, skipped: "no_image" };
+    const imgUrl = imgUrls[0];
     const dir = os.tmpdir(); const tag = crypto.randomBytes(5).toString("hex");
     const aPath = path.join(dir, `canon-${tag}.aud`); tmp.push(aPath);
     { const r = await fetch(w.audio); if (!r.ok) return { ok: false, error: "audio_fetch_" + r.status };
       fs.writeFileSync(aPath, Buffer.from(await r.arrayBuffer())); }
-    const imgPath = path.join(dir, `canon-${tag}.img`); tmp.push(imgPath);
-    { const r = await fetch(imgUrl); if (!r.ok) return { ok: false, error: "img_fetch_" + r.status };
-      fs.writeFileSync(imgPath, Buffer.from(await r.arrayBuffer())); }
+    /* W2527 — 逐张下载。任何一张取不到就跳过它(不让一张 404 毁掉整首歌的幻灯),
+     * 但第一张必须成功 —— 一张都没有就没法渲染。 */
+    const imgPaths: string[] = [];
+    for (let i = 0; i < imgUrls.length; i++) {
+      const u = imgUrls[i];
+      if (!u) continue;
+      const p = path.join(dir, `canon-${tag}-${i}.img`); tmp.push(p);
+      try {
+        /* CSSOS_WAVE_2528 20261215 — 母版优先。
+         *
+         * W2520 起落盘是两层: <base>.webp 是【播放版】(≤3836 宽), <base>.master.webp 是
+         * 【母版】(8K, 12244 宽)。成片既然要出到 4398 宽, 拿播放版就等于先降到 3836 再
+         * 升回 4398 —— 白糊一道。拿母版则是一路向下采样, 清晰度不丢。
+         *
+         * 必须能回落: 母版是 W2520 之后才有的, 更早的帧【没有 .master.webp】(实测
+         * cover-317f1e76-1797306153053-* 的母版是 404, 而同一首歌 1797323238568-* 的
+         * 母版是 3.5MB 的 200)。所以一首歌里两种帧混着存在是常态, 不能假设全有。 */
+        let rr: Response | null = null;
+        if (/\.webp$/i.test(u) && !/\.master\./i.test(u)) {
+          /* CSSOS_WAVE_2529 — 母版有【两种扩展名】, 必须都试。
+           *   .master.jpg / .png —— 【原始字节】, 引擎给什么就是什么;
+           *   .master.webp     —— W2520 第一版顺手转出来的有损重编码。
+           *
+           * 顺序必须是【原始在前】。实测同一张 64MP 封面:
+           *     .master.jpg  = 35.7 MB   ← 原始
+           *     .master.webp =  3.56 MB  ← 同一张图, 10 倍压缩(0.055 bit/px)
+           * 把 .webp 放前面就等于永远拿那张压烂的 —— 它再被缩到 6597 宽, 压缩痕迹还在。
+           * 代价只是存量作品多一次 404, 换 10 倍的像素信息, 划算。
+           * 三种都拿不到就走播放版 —— 回落是强制的, 见下面那段。 */
+          for (const ext of [".master.jpg", ".master.png", ".master.webp"]) {
+            try {
+              const m = await fetch(u.replace(/\.webp$/i, ext));
+              if (m.ok) { rr = m; break; }
+            } catch { /* 这一种没有, 试下一种 */ }
+          }
+        }
+        if (!rr) rr = await fetch(u);
+        if (!rr.ok) { if (i === 0) return { ok: false, error: "img_fetch_" + rr.status }; continue; }
+        fs.writeFileSync(p, Buffer.from(await rr.arrayBuffer()));
+        imgPaths.push(p);
+      } catch { if (i === 0) return { ok: false, error: "img_fetch_throw" }; }
+    }
+    const imgPath = imgPaths[0];
+    if (!imgPath) return { ok: false, skipped: "no_image" };
     // CSSOS_WAVE_1473c — 顺手 ffprobe 音频时长, 回填 duration_secs(铁律: 每张卡都显时长)。
     let durSecs = 0;
     try {
@@ -29510,26 +29661,116 @@ async function ensureCanonicalMV(workId: string): Promise<{ ok: boolean; url?: s
       durSecs = Math.round(Number(probe) || 0);
     } catch { /* noop */ }
     const outPath = path.join(dir, `canon-${tag}.mp4`); tmp.push(outPath);
-    // 源放大→裁 2.39→zoompan 缓慢推近(Ken Burns)→1470x630 yuv420p; -shortest 自动对齐音频时长。
-    const vf = "scale=2940:1260:force_original_aspect_ratio=increase,crop=2940:1260," +
-      "zoompan=z='min(1.0+0.00018*on,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1470x630:fps=25,format=yuv420p";
-    const r = await spawnFfmpeg(["-y", "-loglevel", "error",
-      "-loop", "1", "-framerate", "25", "-i", imgPath, "-i", aPath,
-      /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
-       * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
-       * 改用上面 ffprobe 得到的 durSecs 显式定长, 成片时长不变。 */
-      "-vf", vf, "-map", "0:v", "-an",
-      "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p",
-      ...(durSecs > 0 ? ["-t", String(durSecs)] : []),
-      "-movflags", "+faststart", outPath]);
+    /* CSSOS_WAVE_2528 20261215 — 抬到视频铁律的分辨率。Jing:「请一起抬。」
+     *
+     * 旧值 1470x630 是 W2521 之前的遗留。分辨率铁律现在写的是【视频锁定 4398x1886】,
+     * 而这条 canon mp4 就是视频 —— 一个作品的幻灯版和真视频应该是同一个画幅同一个尺寸,
+     * 播放端才会一视同仁。
+     *
+     * 中间过采样取【1.5 倍 = 6597x2829】, 不是原来那种 2 倍:
+     *   · 1.5 > ZOOM_MAX(1.18), 所以推到最近时仍然不需要放大, 全程不糊;
+     *   · 6597x2829 是 4398x1886 的【精确 1.5 倍】, 宽高比一模一样 ——
+     *     zoompan 按输入宽高比裁、再缩到 s=, 比例对不上就会有一点点拉伸。
+     *     原来 2940:1260 对 1470:630 也正是精确 2 倍, 同一个道理, 别随手改成不成比例的数。
+     *   · 2 倍(8796x3772, 33MP)在 zoompan 里又慢又吃内存, 而 1.18 的推近根本用不到。 */
+    const OUT_W = 4398, OUT_H = 1886, FPS = 25, ZOOM_MAX = 1.18;
+    const OVER_W = 6597, OVER_H = 2829;          // = OUT × 1.5, 精确同比
+    // 源放大→裁 21:9→zoompan 缓慢推近(Ken Burns)→4398x1886 yuv420p
+    const SRC_VF = `scale=${OVER_W}:${OVER_H}:force_original_aspect_ratio=increase,crop=${OVER_W}:${OVER_H}`;
+    /* CSSOS_WAVE_2530 20261215 — 显式 CRF 26。Jing:「压一档…体积降三到四成。」
+     *
+     * ⚠ 改之前必须知道: 原来【没写 -crf】不等于"没压缩" —— ffmpeg 的 -crf 默认是 -1
+     * (= 不设), 于是由 libx264 自己的默认值 **23** 接管。所以"压一档到 22"会让文件
+     * 【变大】, 方向正好反了。要降三到四成, 得往【大】的方向走。
+     *
+     * 实测阶梯(同一段近无损中间片, 4398x1886, 本段真帧):
+     *     crf 23 = 18.31 MB  ← 现状(默认值)
+     *     crf 25 = 13.42 MB  ← 降 30%
+     *     crf 26 = 11.58 MB  ← 降 40%   ← 选它
+     *     crf 27 = 10.11 MB  ← 降 50%
+     *     crf 28 =  8.83 MB  ← 降 60%
+     *
+     * 「肉眼基本看不出」不靠感觉, 靠 SSIM(对同一段近无损源):
+     *     crf 23 → 0.981210
+     *     crf 26 → 0.974816   ← 差 0.0064, 在视觉无损区间内
+     *     crf 27 → 0.972029
+     * 这是缓推的静帧, 没有运动复杂度, 所以同一个 CRF 比在真实拍摄素材上更干净。
+     *
+     * 改这个值要先拿 Jing 的 yes —— 它直接决定画质。 */
+    const CODEC = ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high",
+                   "-pix_fmt", "yuv420p", "-crf", "26"];
+    /* W1881 — 只出画面, 不出声。音频仍以独立音轨存在(preview_audio_url / audio_track_1),
+     * 播放端实时对齐两条轨。原来靠 -shortest 跟住音频时长, 现在没有音频流可跟,
+     * 改用上面 ffprobe 得到的 durSecs 显式定长, 成片时长不变。 */
+    let ffArgs: string[];
+    if (imgPaths.length < 2 || durSecs <= 0) {
+      // 单图(纯音乐 / 只有封面 / 量不到时长)—— 原路径, 一个像素不变
+      const vf = SRC_VF + `,zoompan=z='min(1.0+0.00018*on,${ZOOM_MAX})':x='iw/2-(iw/zoom/2)':` +
+        `y='ih/2-(ih/zoom/2)':d=1:s=${OUT_W}x${OUT_H}:fps=${FPS},format=yuv420p`;
+      ffArgs = ["-y", "-loglevel", "error",
+        "-loop", "1", "-framerate", String(FPS), "-i", imgPath, "-i", aPath,
+        "-vf", vf, "-map", "0:v", "-an", ...CODEC,
+        ...(durSecs > 0 ? ["-t", String(durSecs)] : []),
+        "-movflags", "+faststart", outPath];
+    } else {
+      /* W2527 多图幻灯。
+       *
+       * 时长怎么分: N 段各 seg 秒, 相邻重叠 cf 秒做交叉淡入, 拼完总长
+       *     N*seg - (N-1)*cf = durSecs   →   seg = (durSecs + (N-1)*cf) / N
+       * 所以成片时长仍然精确等于音频时长, 和单图那条一致(播放端四轨分离, 对不齐就露馅)。
+       *
+       * xfade 的 offset 是【到目前为止拼出来的长度减去一个 cf】。拼了 k+1 段时长度
+       * L_k = (k+1)*seg - k*cf, 于是第 k 次 xfade 的 offset = L_(k-1) - cf = k*(seg-cf)。
+       * 这个闭式是为了【不要在循环里累加浮点】—— 累加会漂, 最后一段会对不上音频尾巴。
+       *
+       * Ken Burns 的速率按【每一段自己的长度】算(0.18 / 段内总帧数), 这样不论一首歌
+       * 切成 2 段还是 12 段, 每张图都是从 1.00 稳稳推到 1.18, 不会短段几乎不动、
+       * 长段早早推到头就僵住。 */
+      const N = imgPaths.length;
+      const cf = Math.max(0.3, Math.min(1.2, durSecs / N / 6));   // 段越短, 淡入越短
+      const seg = (durSecs + (N - 1) * cf) / N;
+      const rate = (ZOOM_MAX - 1) / Math.max(1, Math.round(seg * FPS));
+      const inputs: string[] = [];
+      const parts: string[] = [];
+      for (let i = 0; i < N; i++) {
+        inputs.push("-loop", "1", "-framerate", String(FPS), "-t", seg.toFixed(3), "-i", String(imgPaths[i]));
+        parts.push(`[${i}:v]${SRC_VF},zoompan=z='min(1.0+${rate.toFixed(8)}*on,${ZOOM_MAX})':` +
+          `x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${OUT_W}x${OUT_H}:fps=${FPS},` +
+          `setsar=1,format=yuv420p,setpts=PTS-STARTPTS[v${i}]`);
+      }
+      let prev = "v0";
+      for (let k = 1; k < N; k++) {
+        const out = k === N - 1 ? "vout" : `x${k}`;
+        parts.push(`[${prev}][v${k}]xfade=transition=fade:duration=${cf.toFixed(3)}:` +
+          `offset=${(k * (seg - cf)).toFixed(3)}[${out}]`);
+        prev = out;
+      }
+      ffArgs = ["-y", "-loglevel", "error", ...inputs,
+        "-filter_complex", parts.join(";"), "-map", "[vout]", "-an", ...CODEC,
+        "-t", String(durSecs), "-movflags", "+faststart", outPath];
+    }
+    const r = await withCanonRenderSlot(() => spawnFfmpeg(ffArgs));   // W2531 — 全平台一次只渲一条
     if (r.code !== 0 || !fs.existsSync(outPath)) { console.warn("[canon] ffmpeg failed:", r.stderr.slice(0, 300)); return { ok: false, error: "ffmpeg" }; }
     const buf = fs.readFileSync(outPath);
     const sha = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 24);
     const url = await uploadBufferToR2(buf, `artifacts/mv/canon-${workId.slice(0, 8)}-${sha}.mp4`, "video/mp4").catch(() => null);
     if (!url) return { ok: false, error: "r2" };
-    await pool.query(`UPDATE user_works SET preview_video_url=COALESCE(preview_video_url,$2),
+    /* CSSOS_WAVE_2528 — force 回灌时, 旧地址必须自己留一行。
+     *
+     * 旧【字节】本来就安全: 落盘是内容哈希, 新片内容不同 → 地址必然不同 → R2 里那条旧 mp4
+     * 一个比特都没动。但下面那个 upsert 会把 canonical_mv 行的 url 【改写】成新地址,
+     * 于是旧地址【没人记得了】—— W2061 那 17 首丢掉的, 正是这种"字节还在、没人指得到"。
+     * 所以先把旧地址抄进 canonical_mv_prev_w2528 一行。DO NOTHING: 万一跑第二遍,
+     * 留住的仍然是【最初】那一版, 不会被第一次回灌的产物顶掉。 */
+    if (_force && mk.rows[0]?.url && mk.rows[0].url !== url) {
+      await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta)
+         VALUES ($1::uuid,'canonical_mv_prev_w2528',$2,'{"why":"w2528-backfill"}'::jsonb)
+         ON CONFLICT (work_id, asset_type) WHERE asset_type <> 'slideshow_frame' DO NOTHING`,
+        [workId, mk.rows[0].url]).catch(() => {});
+    }
+    await pool.query(`UPDATE user_works SET preview_video_url=CASE WHEN $4::bool THEN $2 ELSE COALESCE(preview_video_url,$2) END,
         duration_secs=CASE WHEN (duration_secs IS NULL OR duration_secs=0) AND $3::int>0 THEN $3::int ELSE duration_secs END,
-        updated_at=now() WHERE id=$1::uuid`, [workId, url, durSecs || 0]);
+        updated_at=now() WHERE id=$1::uuid`, [workId, url, durSecs || 0, _force]);
     await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta) VALUES ($1::uuid,'canonical_mv',$2,'{}'::jsonb)
        ON CONFLICT (work_id, asset_type) WHERE asset_type <> 'slideshow_frame' DO UPDATE SET url=EXCLUDED.url`, [workId, url]).catch(() => {});
     console.log(`[canon] rendered work=${workId.slice(0, 8)} -> ${url}`);

@@ -543,7 +543,9 @@
 
     // 签名: 形态集合 + 选中项 + 规格文字。没变就不动 DOM(避免 MutationObserver 自激)。
     var sig = list.map(function (f) { return f.key + ":" + (f.spec || ""); }).join(",") + "|" + sel;
-    if (bar.dataset.visualSig === sig) return;
+    /* W2549 — 签名没变【且格子还在】才跳过。语言轨晚到时 render() 会 innerHTML="" 整条重画,
+     * 签名却留着 → 画面格被清掉后再也不补, 整个「画面」组是空的(线上实测)。 */
+    if (bar.dataset.visualSig === sig && (!list.length || bar.querySelector(".cssos-cell-visual[data-visual]"))) return;
     bar.dataset.visualSig = sig;
 
     // 清掉旧的画面 cell

@@ -2893,6 +2893,7 @@ function renderWatchKaraokeOverlayModule(progress = 0) {
     // line-break trigger). The CSS classes is-weight-high / is-weight-low
     // are removed so any leftover styles in style.watch.css that targeted
     // them stop applying.
+    const _wordCls = [];   // W2547 — 每个字此刻的 class, 同一句内只换它, 不重写 DOM
     const renderedCurrent = (() => {
       if (!(Array.isArray(cueWords) && cueWords.length)) {
         return escapeHtml(resolvedCueText);
@@ -2927,6 +2928,7 @@ function renderWatchKaraokeOverlayModule(progress = 0) {
         if (sung) cls.push("is-sung");
         if (active) cls.push("is-active");
         if (emotion) cls.push(`is-${emotion}`);
+        if (word?.note_color) cls.push("is-note"); // W2547 — 无歌声段的随机音符, 逐个随机色
         if (word?.adlib) cls.push("is-adlib"); // CSSOS_WAVE_679 — 即兴拟声: 斜体+柔光, 与书面词区分
         // CSSOS_WAVE_668 — 峰值字"爆": 强度 ≥ 阈值(参数化, app.emotion-fx.js)→ is-burst(更大缩放+全屏闪)。
         if (active && emphasisFx >= (typeof globalThis.cssosEmotionBurstThreshold === "function" ? globalThis.cssosEmotionBurstThreshold() : 0.8)) {
@@ -2953,6 +2955,7 @@ function renderWatchKaraokeOverlayModule(progress = 0) {
         const _emo = _emojiOn ? cssmvEmotionEmojiModule(emotion, wordText) : "";
         const _emoHtml = _emo ? `<span class="cssmv-emo-emoji" aria-hidden="true">${_emo}</span>` : "";
         const _wcls = cls.join(" ") + (_emo ? " has-emo-emoji" : "");
+        _wordCls.push(_wcls);
         // 音高 → 静止态纵向位移基线(高音上浮、低音下沉)。NUM∈[-1,1], 高音→负(上)。
         let _pitchCss = "";
         const _pv = Number(word?.pitch || 0);
@@ -2961,7 +2964,7 @@ function renderWatchKaraokeOverlayModule(progress = 0) {
           const _num = ((0.5 - _relP) * 2).toFixed(3);       // 1(低)..-1(高)
           _pitchCss = `;--kara-pitch-y:calc(${_num} * var(--cssfx-pitch-spread, 14px))`;
         }
-        return `<span class="${_wcls}" style="--karaoke-word-emphasis:${emphasisFx.toFixed(3)};--karaoke-word-beat:${beatWeight.toFixed(3)}${_pitchCss}${famCss}">${escapeHtml(wordText)}${_emoHtml}</span>`;
+        return `<span class="${_wcls}" style="--karaoke-word-emphasis:${emphasisFx.toFixed(3)};--karaoke-word-beat:${beatWeight.toFixed(3)}${_pitchCss}${famCss}${word?.note_color ? ";--note-c:" + word.note_color : ""}">${escapeHtml(wordText)}${_emoHtml}</span>`;
       });
       return wordSpans.join(" ");
     })();
@@ -3033,10 +3036,20 @@ function renderWatchKaraokeOverlayModule(progress = 0) {
           }
         }
       } catch (_e) {}
+      /* W2547 — 一句只画一次: 换句、或字幕被别人动过(字数对不上)才重写整行; 同一句里唱到哪个字,
+       * 只换那个字的 class(颜色擦除照旧)。原来每个字都重写整行, 屏幕上就是一闪一闪。 */
+      const _lineSig = currentIndex + "|" + resolvedCueText;
+      const _lineSpans = watchSubtitle.querySelectorAll(":scope > .watch-karaoke-word");
+      if (watchSubtitle.dataset.lineSig !== _lineSig || _lineSpans.length !== _wordCls.length ||
+          !_wordCls.length || globalThis.cssosEmojiInTrack === true) {
+        if (_wordCls.length || watchSubtitle.innerHTML !== renderedCurrent) watchSubtitle.innerHTML = renderedCurrent;
+        watchSubtitle.dataset.lineSig = _lineSig;
+      } else {
+        _lineSpans.forEach((el, i) => { if (el.className !== _wordCls[i]) el.className = _wordCls[i]; });
+      }
       const _emoSig = resolvedCueText + "#" + activeWordIndex;
       if (watchSubtitle.dataset.emoSig !== _emoSig) {
         watchSubtitle.dataset.emoSig = _emoSig;
-        watchSubtitle.innerHTML = renderedCurrent;
         // CSSOS_WAVE_668 — 当前咬字是峰值字 → 偶尔触发夸张全屏闪(每字最多一次, 由 emoSig 守卫)。
         try {
           var _aw = (Array.isArray(cueWords) && activeWordIndex >= 0) ? cueWords[activeWordIndex] : null;
@@ -5721,6 +5734,15 @@ function safeSetWatchSubtitleModule(text) {
   if (!watchSubtitle) return;
   if (typeof globalThis.cssosKaraokeOwnsSubtitle === "function" &&
       globalThis.cssosKaraokeOwnsSubtitle()) {
+    return;
+  }
+  /* CSSOS_WAVE_2547 20261228 — Jing:「可否让传统字幕不要闪烁…能不能一直稳定的显示?」
+   * 实测 20 秒里歌词被清空约 40 次: 渲染器写入时贴的 cssmvOrigin="lyric" 是一次性的,
+   * status-split 看一眼就删掉它 → setWatchPlaybackUiSuppressedModule 以为是旧状态文案,
+   * 传 "" 进来清空 → 空到下一个字才补回来 = 闪。
+   * 判据改成【屏幕上就是歌词 span, 且当前作品的字幕时间轴还在】, 不再依赖那个会被撕掉的标签。
+   * 切歌时时间轴先被清空, 所以旧歌词照样清得掉, 不会串台。 */
+  if (watchSubtitle.querySelector(".watch-karaoke-word") && watchKaraokeTimelineCache?.data?.length) {
     return;
   }
   const next = String(text == null ? "" : text);

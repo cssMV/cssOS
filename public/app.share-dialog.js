@@ -470,8 +470,13 @@
     //   底部留一个 Dock(话筒)高度的间隙; 若过高则限高卡内滚动。rAF 后测量(等 rail 定位完成)。
     function fitAboveDock() {
       try {
+        if (/rotate/.test(card.style.transform)) return;   // W2547 — 已按转横屏的画布定位好, 别再按竖屏改
         var dock = document.querySelector(".dock") || document.querySelector("#dock");
-        var dockTop = dock ? dock.getBoundingClientRect().top : (window.innerHeight - 96);
+        var dockR = dock ? dock.getBoundingClientRect() : null;
+        /* W2547 — 影院态 Dock 是 display:none, 量出来 top=0 → 下面 maxH 恒为 200, 分享框被压扁显示不全。
+         * 量不到高度 = 屏幕上没有 Dock, 不用让位。 */
+        if (dockR && !dockR.height) return;
+        var dockTop = dockR ? dockR.top : (window.innerHeight - 96);
         var gap = 14;
         var r = card.getBoundingClientRect();
         var maxH = Math.max(200, dockTop - gap - 12);           // 顶部至少留 12px

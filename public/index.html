@@ -131,7 +131,7 @@
     <!-- CSSOS_WAVE_714 — 真凶: style.watch.css(承载全部字幕/卡拉OK/情绪爆样式, 38 条 .watch-karaoke-word
          规则)此前【从未被任何页面加载】→ 字幕词无颜色规则、继承父淡绿白 = Jing 的"还绿"; 随机色/稳定/
          中央爆/[Music...] 一整轮 CSS 全部失效。在 style.css 之后加载它, 让 watch 面板按设计生效。 -->
-    <link rel="stylesheet" href="style.watch.css?v=20261213-w2481-subcenter" />
+    <link rel="stylesheet" href="style.watch.css?v=20261228-w2547" />
     <!-- CSSOS_WAVE_525 — style.mv-pipeline.css 已移除: 改由 cssosLoadPanel("mv-pipeline") 启动面板时动态注入(见 app.panel-manifest.js CSSOS_PANEL_CSS). -->
 
     <!-- CSSOS_WAVE_1836 — Meta Pixel 补装到主应用页。
@@ -2249,7 +2249,7 @@
     <!-- CSSOS_WAVE_518 — diag probe removed (crash investigation done). -->
 
     <!-- CSSOS_WAVE_490k — :has() storm fix: maintain document-level state classes in JS. -->
-    <script src="app.has-class-bridge.js?v=20261227-w2540b"></script>
+    <script src="app.has-class-bridge.js?v=20261228-w2547"></script>
     <script src="app.build-guard.js?v=20260530-w516b-clean"></script>
     <script src="app.crash-guard.js?v=20260530-w536-quiet"></script>
     <!-- CSSOS_WAVE_365 20260523 — Jing: 重新挂回内存遥测探针(此前未在 index.html
@@ -2309,7 +2309,7 @@
     <script src="app.music-civ-inject.js?v=20260603-w593-civmeta"></script>
     <!-- CSSOS_WAVE_117_STEP_2 — lazy panel loader API (small, sync) -->
     <!-- CSSOS_WAVE_524 — 面板源清单(name→src): 内核动态注入的唯一真相源. 必须在 panel-loader 之前. -->
-    <script src="app.panel-manifest.js?v=20261228-w2546"></script>
+    <script src="app.panel-manifest.js?v=20261228-w2547"></script>
     <script src="app.panel-loader.js?v=20260530-w527-deps"></script>
     <!-- CSSOS_WAVE_499 — 通用面板路由(内核动态注入按需加载的地基). -->
     <script src="app.panel-router.js?v=20260530-w535-cw"></script>
@@ -2395,7 +2395,7 @@
     <script defer src="app.flagship-badges.js?v=20261202-w2439-badgeguard"></script>
     <script defer src="app.video-slideshow-fallback.js?v=20261127-w2392c-respectuserpause"></script>
     <script src="app.karaoke-active-word.js?v=20260507-emotion"></script>
-    <script src="app.emotion-subtitle-engine.js?v=20261227-w2538-manualsub"></script>
+    <script src="app.emotion-subtitle-engine.js?v=20261228-w2547"></script>
     <script src="app.karaoke-settings-ui.js?v=20260507-fs-panel"></script>
     <script src="app.js?v=20261208-w2461-cleanup"></script>
     <!-- CSSOS_MV_FLOW_RESTORE 20260505 — block moved further down
@@ -2444,7 +2444,7 @@
     <script src="app.emotion-fx-panel.js?v=20260720-w1765-tune-tooltip-t"></script>
     <script src="app.subtitle-tune.js?v=20260618-w995"></script>
     <script src="app.subtitle-wave-editor.js?v=20260720-w1766-tune-hub"></script>
-    <script src="app.watch-ui.js?v=20261227-w2540b"></script>
+    <script src="app.watch-ui.js?v=20261228-w2547"></script>
     <script src="app.audio-diag.js?v=20260604-w630-cleanup"></script>
     <script src="app.watch-control-capsule.js?v=20261202-w2434-noreorderloop"></script>
     <!-- CSSOS_WAVE_561 20260531 — Jing — 底部信息互相礼让堆叠 + 多语言国旗胶囊. -->
@@ -2474,7 +2474,7 @@
     <script src="app.watch-price-strip.js?v=20260602-w588f-icons"></script>
     <!-- CSSOS_WAVE_1118 — 影院右轨(TikTok 位)重启: 纯叠加层(评论/聆听/观赏/打赏/买断/AI + 计数),
          只藏价格条/AI FAB/旧头像, 绝不碰 emotion-fx / 字幕行 / 多语言(上次"只显两字"的元凶不再). -->
-    <script src="app.watch-social-rail.js?v=20261209-w2473b-autohide"></script>
+    <script src="app.watch-social-rail.js?v=20261228-w2547"></script>
     <!-- CSSOS_WAVE_1119 — 右轨配套: 左下标题摘要(标题·进度·@作者·时长·摘要)+ 弹幕(评论左下窄道弹入上飘)。
          纯叠加层, 不碰 emotion-fx/字幕/bottom-stack。 -->
     <script src="app.watch-cinema-caption.js?v=20260925-w2187-takedur"></script>
@@ -2621,7 +2621,7 @@
     <!-- CSSOS_PERSON_MV_WAVE64+65 20260508 — Jing — UI surface for waves 51/54/55 + shortcuts cheatsheet. -->
     <script src="app.rating-badges.js?v=20260508-wave64"></script>
     <script src="app.person-mv-comments-share.js?v=20260508-wave12"></script>
-    <script src="app.cinema-mount.js?v=20260623-w1147"></script>
+    <script src="app.cinema-mount.js?v=20261228-w2547"></script>
     <script src="app.resizable.js?v=20260623-w1164"></script>
     <script src="app.work-comments.js?v=20261128-w2394"></script>
     <script src="app.card-context-menu.js?v=20260623-w1147"></script>
@@ -2635,13 +2635,13 @@
     <script src="app.watch-media-chrome.js?v=20260506-pip-allow"></script>
     <script src="app.watch-media-overlays.js?v=20260823-w1889"></script>
     <script src="app.watch-deadmedia-fallback.js?v=20260820-w1842-logo"></script>
-    <script src="app.watch-media-layout-p2100.js?v=20261123-w2379-stagew"></script>
+    <script src="app.watch-media-layout-p2100.js?v=20261228-w2547"></script>
     <script src="app.watch-face-crop.js?v=20261227-w2539-sysfill"></script>
     <!-- CSSOS_WAVE_2368 — 媒体转横屏时, MV 面板的功能键也跟着转 90°。
          必须排在 app.watch-face-crop.js 之后: 转不转的唯一判据
          (#watch-panel[data-media-rotated]) 由它写, 这边只读。
          还原 = 删掉这一行。 -->
-    <script src="app.mv-chrome-landscape.js?v=20261227-w2540b"></script>
+    <script src="app.mv-chrome-landscape.js?v=20261228-w2547"></script>
     <!-- W2493 — 生成面板整块转横屏(Jing 选 A)。必须排在 panel-drag / panel-shell-actions
          之后无所谓: 它们只在运行时按 data-mv-pipe-rot 查一次全局函数, 不在加载期耦合。 -->
     <script src="app.mv-pipeline-landscape.js?v=20261227-w2539-syslandscape"></script>

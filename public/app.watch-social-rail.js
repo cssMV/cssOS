@@ -362,6 +362,34 @@
     }
   }
 
+  /* CSSOS_WAVE_2547 20261228 — Jing:「App 端的右侧栏按钮都不工作, 点分享点不动。」
+   * 真因(模拟器日志坐实): 影院 10s 空闲会把搜索框 / ⋯ 设成 display:none, 手指一按下
+   * (touchstart)又把它们显示出来。iOS 发现"按下的瞬间冒出了新的可点元素", 就把这一下
+   * 当成悬停, 只发 touchend【不发 click】 —— 于是每次空闲后的第一下都落空。
+   * 修法: 右侧栏自己认 touchend, 不等系统补发的 click。preventDefault 让系统不再补发,
+   * 所以绝不会触发两次。长按(≥450ms)和拖动不算点按, 交回原有手势。 */
+  function wireRailTaps(rail) {
+    var btn = null, x0 = 0, y0 = 0, t0 = 0, lastAi = 0;
+    rail.addEventListener("touchstart", function (e) {
+      var t = e.touches.length === 1 ? e.touches[0] : null;
+      btn = t && e.target.closest ? e.target.closest("button") : null;
+      if (btn) { x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); }
+    }, { capture: true, passive: true });
+    rail.addEventListener("touchcancel", function () { btn = null; }, { capture: true, passive: true });
+    rail.addEventListener("touchend", function (e) {
+      var b = btn, t = e.changedTouches[0]; btn = null;
+      if (!b || b.disabled || !t || !e.cancelable) return;
+      if (Date.now() - t0 >= 450 || Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0) > 10) return;
+      e.preventDefault();
+      b.click();
+      if (b.id === "cssos-rail-ai") {           // 双击 = 惊喜生成(W1788), 系统不补发就自己补
+        var now = Date.now();
+        if (now - lastAi < 350) { lastAi = 0; b.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })); }
+        else lastAi = now;
+      }
+    }, { capture: true, passive: false });
+  }
+
   function buildRail() {
     var host = railHost();
     if (!host) return null;
@@ -372,6 +400,7 @@
       rail.dataset.noFrameToggle = "1";
       if (getComputedStyle(host).position === "static") host.style.position = "relative";
       host.appendChild(rail);
+      wireRailTaps(rail);
     } else if (rail.parentNode !== host) {
       host.appendChild(rail);
     }
@@ -869,6 +898,7 @@
   function startRailAiSelfHeal() {
     setInterval(function () {
       try {
+        noteOpenState();
         var el = document.getElementById("cssos-rail-ai");
         if (el && !el.style.left) {
           var p = readAiPos();
@@ -924,10 +954,26 @@
     if (_idleTimer) clearTimeout(_idleTimer);
     _idleTimer = setTimeout(function () { if (watchOpen()) setChromeHidden(true); }, 10000);
   }
+  /* W2547 — Jing:「右侧栏在所有平台都要自动隐藏。」两个漏洞:
+   *   ① 计时器在播放器关着时走完, 再打开就没人重新计时 → 栏一直挂着;
+   *   ② 电脑上鼠标搁着也会有 1~2px 的抖动, 每抖一下就重新计时 → 永远等不到 10s。
+   * 所以: 播放器由关到开时重新计时; 鼠标挪动不足 4px 不算"用户在操作"。 */
+  var _wasOpen = false;
+  function noteOpenState() {
+    var open = watchOpen();
+    if (open && !_wasOpen) { _wasOpen = true; schedule(); bumpIdle(); }
+    else if (!open) _wasOpen = false;
+  }
+  var _mx = null, _my = null;
+  function realMouseMove(e) {
+    if (_mx !== null && Math.abs(e.clientX - _mx) + Math.abs(e.clientY - _my) < 4) return false;
+    _mx = e.clientX; _my = e.clientY;
+    return true;
+  }
   globalThis.cssosWatchChromeBump = bumpIdle;
 
   var raf = false;
-  function schedule() { if (raf) return; raf = true; requestAnimationFrame(function () { raf = false; try { render(); if (watchOpen() && !_idleTimer) bumpIdle(); } catch (e) { console.warn("[social-rail]", e); } }); }
+  function schedule() { if (raf) return; raf = true; requestAnimationFrame(function () { raf = false; try { render(); noteOpenState(); } catch (e) { console.warn("[social-rail]", e); } }); }
   globalThis.cssosRenderSocialRail = schedule;
 
   function start() {
@@ -936,7 +982,10 @@
     // CSSOS_WAVE_1134 — Jing 指令: 停止每 2.5s 全量重渲染(耗内存 DOM churn + 头像被反复 detach)。
     //   改【纯事件驱动】: 只在真有变化时渲染(换歌/换 workId/作者解析好/面板开关/全屏切换)。
     ["mousemove", "pointerdown", "touchstart", "keydown", "wheel"].forEach(function (ev) {
-      document.addEventListener(ev, function () { if (watchOpen()) bumpIdle(); }, { passive: true });
+      document.addEventListener(ev, function (e) {
+        if (ev === "mousemove" && !realMouseMove(e)) return;
+        if (watchOpen()) bumpIdle();
+      }, { passive: true });
     });
     ["cssos:work-changed", "cssos:work-id-changed", "cssos:playlist-advance",
      "cssos:open-watch-for-run", "cssos:cinema-toggle", "fullscreenchange",

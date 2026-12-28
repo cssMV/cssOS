@@ -41,7 +41,8 @@
       var watchOpen = !!(wp && !wp.classList.contains("hidden"));
       clsSet(html, "cssos-watch-open", watchOpen);
       // W2540 — 由 app.watch-social-rail.js 在渲染时打上; 播放器关掉后它不再渲染, 在这里收。
-      if (!watchOpen) clsSet(body, "cssos-watch-on", false);
+      // W2547 — 播放器再打开时也要打回来, 否则全局那颗绿色 ＋ 会一直压在画面上。
+      clsSet(body, "cssos-watch-on", watchOpen && !!document.getElementById("cssos-watch-social-rail"));
       // 3) 有【别的】面板最大化 / cinema 全屏 → 隐藏主界面 chrome(主题按钮/版本切换)。
       // CSSOS_WAVE_1210 — Jing「切主题主题按钮就消失」根因: logo-panel(主界面自己)在 fullscreen 布局下
       //   本身带 .maximized; 切主题 reapply 布局会(重新)给它打 .maximized → 误判"面板最大化" → 主题按钮被

@@ -119,8 +119,8 @@
      * fitInset 60 → 58 同理: 60 = 10边距+40按钮+10间隙, 边距改 8 后是 58。 */
     { id: "cssos-watch-backbtn",     ax: "left",   ay: "top",    padY: 8 },
     { id: "cssos-mv-flagship-badge", ax: "left",   ay: "top",    padY: 8 },
-    { id: "watch-exit-cinema",       ax: "right",  ay: "top",    padY: 8 },
-    { id: "watch-search-box",        ax: "center", ay: "top",    padY:  7, fit: "width", fitInset: 58 },
+    { id: "watch-exit-cinema",       ax: "right",  ay: "top",    padY: 8, clearRail: true },
+    { id: "watch-search-box",        ax: "center", ay: "top",    padY:  7, fit: "width", fitInset: 58, clearRail: true },
 
     /* CSSOS_WAVE_2370 — 情绪字幕的中央爆 + 飘字层。Jing:「情绪字幕还在以竖屏显示。请改进。」
      * 这两层是铺满画框的特效层, 所以用 fill(整块画布), 不是贴边。
@@ -406,7 +406,19 @@
     try { el.removeAttribute("data-mv-chrome-rot"); } catch (_e) {}
   }
 
+  /* CSSOS_WAVE_2547 20261228 — Jing:「搜索框右边的三点按钮和右侧栏顶部的手柄打架了,
+   * 是否可以把三点按钮往左边移动一点。」画布矮(手机横屏)时右侧栏几乎顶到上沿, 正好压住 ⋯。
+   * 只在真会碰到时让位: ⋯ 挪到右侧栏左边, 搜索框右端同步收短; 行高与左边一概不动。
+   * 返回要多让出的宽度(0 = 不碰, 位置照旧)。 */
+  function railShift(Lh) {
+    var r = document.getElementById("cssos-watch-social-rail");
+    if (!r || !r.offsetWidth) return 0;
+    var top = Math.max(INSET, (Lh - r.offsetHeight) / 2);
+    return top < 8 + 40 + 4 ? Math.max(46, r.offsetWidth) + 8 : 0;   // ⋯: 顶 8 + 高 40 + 留 4
+  }
+
   function placeOne(el, spec, Lw, Lh) {
+    var shift = spec.clearRail ? railShift(Lh) : 0;
     /* W2490 — 动手之前拍一次快照(只拍第一次, 之后那些值都是我写的了)。
      * 只给 keepInline 的元素拍: 其余元素的定位来自样式表, 删内联就够, 存快照反而会把
      * 某一刻的瞬时值钉死(bottomflow 的 dock-clear 就是会变的)。 */
@@ -426,7 +438,7 @@
     }
     if (spec.fit === "width") {
       var _wi = (spec.fitInset == null) ? INSET : spec.fitInset;
-      el.style.setProperty("width", (Lw - 2 * _wi) + "px", "important");
+      el.style.setProperty("width", (Lw - 2 * _wi - shift) + "px", "important");
     }
     if (spec.fit === "height") el.style.setProperty("max-height", (Lh - 2 * INSET) + "px", "important");
     if (spec.maxH)             el.style.setProperty("max-height", spec.maxH + "px", "important");
@@ -450,7 +462,8 @@
 
     var dx = 0, dy = 0;
     if (spec.ax === "left")  dx = -(Lw / 2 - padX - w / 2);
-    if (spec.ax === "right") dx =  (Lw / 2 - padX - w / 2);
+    if (spec.ax === "right") dx =  (Lw / 2 - padX - w / 2) - shift;
+    if (spec.ax === "center") dx = -shift / 2;
     if (spec.ay === "top")    dy = -(Lh / 2 - padY - h / 2);
     if (spec.ay === "bottom") dy =  (Lh / 2 - padY - h / 2);
 

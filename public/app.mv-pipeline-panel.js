@@ -4693,6 +4693,8 @@
       state.costs = {};
       state.engines = {};
       state.coverUrl = null;
+      state.plateUrls = [];       // W2546 — 上一首的画面不许带进这一首
+      state.plateRun = null;
       state.audioUrl = null;
       state.audioUrlBackendOnly = null;
       state.videoUrl = null;
@@ -5017,6 +5019,19 @@
       // Variations remain here as a TODO for wave 7b — they're already
       // fire-and-forget so they don't taint the return contract, but they
       // belong in dispatchStageEvents alongside the slideshow trigger.
+      /* W2546 — 把这一首至今画好的图整份补存(服务端按 URL 查重); 一次一个, 失败再试一次。 */
+      function attachLatePlates(run) {
+        const send = function () {
+          return postJson("/api/works/" + encodeURIComponent(run.workId) + "/pipeline-assets", {
+            slideshow_frames: run.urls.slice()
+          });
+        };
+        run.chain = run.chain.then(send).catch(function () {
+          return new Promise(function (ok) { setTimeout(ok, 5000); }).then(send);
+        }).catch(function (e) {
+          console.warn("[mv-pipeline][assets] late image not saved", e);
+        });
+      }
       async function runCoverStage(state, _opts) {
         /* CSSOS_WAVE_110E4 20260510 — Jing
          * Always start with the cinematic + anti-distortion baseline,
@@ -5026,6 +5041,12 @@
          * the cinematic baseline alone gives a film-still look that
          * matches the default cinematic music output. */
         const isZh = globalThis.currentLocale === "zh";
+        /* W2546 — 每跑一首歌一份自己的画面清单。原来 state.plateUrls 从不清空:
+         * 同一个页面连做两首, 上一首的画面会带进下一首。
+         * run.workId 在作品存好那一刻写上, 之后才画完的图凭它补存进【这一首】。 */
+        const plateRun = { urls: [], workId: "", chain: Promise.resolve() };
+        state.plateRun = plateRun;
+        state.plateUrls = plateRun.urls;
         const coverSuffix = isZh ? COVER_PROMPT_SUFFIX_ZH : COVER_PROMPT_SUFFIX_EN;
         const styleSuffix = deriveCoverStyleSuffix(state.style, isZh);
         // CSSOS_WAVE_829 — Jing「各引擎要文明联动, 别各干各的拼凑怪胎」: 封面 prompt 不再只用原始主题,
@@ -5088,8 +5109,7 @@
         );
         try {
           if (cover && cover.image_url) {
-            state.plateUrls = state.plateUrls || [];
-            if (state.plateUrls.indexOf(cover.image_url) === -1) state.plateUrls.push(cover.image_url);
+            if (plateRun.urls.indexOf(cover.image_url) === -1) plateRun.urls.push(cover.image_url);
           }
         } catch (_p0) {}
         // TODO(wave 7b): lift variations into dispatchStageEvents("cover").
@@ -5183,13 +5203,15 @@
               )
                 .then(function (extra) {
                   if (!extra || !extra.image_url) return;
+                  if (plateRun.urls.indexOf(extra.image_url) === -1) {
+                    plateRun.urls.push(extra.image_url);
+                    /* W2546 — 8K 一张要一两分钟, 常常比作品存库还晚。晚到的也是付过钱的, 补存进去。 */
+                    if (plateRun.workId) attachLatePlates(plateRun);
+                  }
+                  if (state.plateRun !== plateRun) return;   // 页面已经在做下一首: 图存好就行, 不动它的界面
                   if (typeof globalThis.cssmvAddCoverSlide === "function") {
                     globalThis.cssmvAddCoverSlide(extra.image_url);
                   }
-                  try {
-                    state.plateUrls = state.plateUrls || [];
-                    if (state.plateUrls.indexOf(extra.image_url) === -1) state.plateUrls.push(extra.image_url);
-                  } catch (_p1) {}
                   _coverDone += 1;
                   try {
                     setStage("cover", "done", copy(
@@ -8766,7 +8788,8 @@
          * lite 档又没有 state.videoUrl, 只剩 audioUrl。万一音频那一步没落下
          * (例如用户自带音频), 这些定妆照也必须有机会入库, 否则画面全丢。 */
         if (_wid && (state.mvUrl || state.audioUrl || (state.plateUrls && state.plateUrls.length))) {
-          postJson("/api/works/" + encodeURIComponent(_wid) + "/pipeline-assets", {
+          var _plateRun = state.plateRun;
+          var _assetsDone = postJson("/api/works/" + encodeURIComponent(_wid) + "/pipeline-assets", {
             final_mv_url: state.mvUrl || state.videoUrl || null,
             audio_url: state.audioUrl || state.audioUrlBackendOnly || null,
             alt_audio_url: state.altAudioUrl || null,
@@ -8783,6 +8806,8 @@
           }).catch(function (e) {
             try { console.warn("[mv-pipeline][assets] attach failed (non-fatal)", e); } catch (_e2) {}
           });
+          // W2546 — 从这一刻起, 再画完的图走补存(排在这次存库之后, 不会重复入库)。
+          if (_plateRun) { _plateRun.workId = String(_wid); _plateRun.chain = _assetsDone; }
         }
       } catch (_assetErr) { /* non-fatal */ }
       /* CSSOS_WAVE_2466 20261209 — 原来这里 fire-and-forget 调 spawnTake2Mv()

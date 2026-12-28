@@ -1211,3 +1211,7 @@ html[data-theme="light"] #mv-pipeline-panel .mvp-tier-pill:not(.active) .pr {
     padding: 0 8px;
   }
 }
+
+/* W2546 — Jing「歌词和标题改成浅色」。这一层底色写死是黑的, 文字却继承页面主题色,
+ * 浅色主题下就是黑底黑字。颜色取自本层早先的设计值(停用的 ensureCinemaStyles)。 */
+#cssos-cinema-stage { color: rgba(230, 255, 244, 0.92); }

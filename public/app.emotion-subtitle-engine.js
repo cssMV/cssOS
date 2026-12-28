@@ -88,6 +88,50 @@
     return p;
   }
 
+  /* CSSOS_WAVE_2547 20261228 — Jing:「片头/片尾/间奏/无歌声/无字幕的段落, 传统字幕显示的音符,
+   * 请使用随机音符/随机颜色。」
+   * 每段一簇 3–6 个: 字形逐个随机(相邻不重样), 颜色逐个随机(色相错开, 保证一眼看出是不同颜色)。
+   * 颜色由渲染器写成 --note-c, style.watch.css 的 .is-note 上色 —— 以前是灰的, 因为
+   * W708 那条 .is-adlib 灰白 !important 把情绪色全压掉了。 */
+  var NOTE_GLYPHS = ["♪", "♫", "♬", "♩", "🎵", "🎶"];
+  function makeMusicCue(ms, me, emotion) {
+    var span = Math.max(0.001, me - ms);
+    var count = Math.min(6, Math.max(3, Math.round(span / 2)));
+    var hue0 = Math.random() * 360, last = -1, words = [];
+    for (var i = 0; i < count; i++) {
+      var g;
+      do { g = Math.floor(Math.random() * NOTE_GLYPHS.length); } while (g === last);
+      last = g;
+      var hue = Math.round(hue0 + (i * 360) / count + (Math.random() - 0.5) * 24 + 360) % 360;
+      words.push({
+        text: NOTE_GLYPHS[g],
+        start_s: ms + span * 0.5 * (i / count),   // 前半段依次点亮
+        end_s: me,                                // 全段留存 → 同时可见
+        emotion: "", emphasis: 0.5, adlib: true,
+        note_color: "hsl(" + hue + ",95%,68%)",
+      });
+    }
+    return { start_s: ms, end_s: me, text: "[Music...]", emotion: emotion || "", words: words,
+             _hasRealTiming: ms > 0 || me > 0, _cooked: true };
+  }
+
+  /* W2547 — 字幕文件没标出来的无歌声空档也要有音符。实测 60 份: 片尾几乎全没标,
+   * 中段 9–32s 的空档有 10 份, 都会一直停在上一句歌词上。
+   * 短于 MIN 的是换气, 照旧停在上一句(W711)。只补真时间轴: 占位假时间补了会让渲染器
+   * 误以为是熟字幕。songEnd 取音量曲线长度; 没有就给 30s, 之后画面会停在音符上。 */
+  function fillMusicGaps(cues, songEnd) {
+    if (!cues || !cues.length || !cues.some(function (c) { return c._cooked || c._hasRealTiming; })) return cues;
+    var MIN = 3, out = [], at = 0;
+    cues.slice().sort(function (a, b) { return a.start_s - b.start_s; }).forEach(function (c) {
+      if (c.start_s - at >= MIN) out.push(makeMusicCue(at, c.start_s - 0.05, c.emotion));
+      out.push(c);
+      at = Math.max(at, Number(c.end_s) || 0);
+    });
+    var end = songEnd > 0 ? songEnd : at + 30;
+    if (end - at >= MIN) out.push(makeMusicCue(at + 0.05, end, cues[cues.length - 1].emotion));
+    return out;
+  }
+
   // ── Convert subtitle JSON → karaoke cues array ────────────────────────────
   // Output format for watchKaraokeTimelineCache.data:
   //   [{start_s, end_s, text, emotion, words:[{text,start_s,end_s,emotion,emphasis}]}]
@@ -202,30 +246,7 @@
           // 相同 + 随机色】的音符。不同字形(♪♫♬♩🎵🎶)+ 循环 6 情绪色(各有独立 kara-c-* 颜色)+ 每段
           // 随机错位起点 → 段段不一样; 前半段依次淡入、全段留存 → 同时可见、更醒目。仍全 adlib(器乐
           // emoji cssosMusicGapPulse 照常)。用户仍可在 ✎微调里往里加真正的拟声词。
-          var _noteGlyphs = ["♪", "♫", "♬", "♩", "🎵", "🎶"];
-          var _noteEmos = ["joy", "calm", "ignite", "intimate", "resolve", "grief"];
-          var _nspan = Math.max(0.001, _me - _ms);
-          var _ncount = Math.min(6, Math.max(3, Math.round(_nspan / 2)));
-          var _nrot = Math.floor(Math.random() * 6);
-          var _noteWords = [];
-          for (var _ni = 0; _ni < _ncount; _ni++) {
-            _noteWords.push({
-              text: _noteGlyphs[(_ni + _nrot) % _noteGlyphs.length],
-              start_s: _ms + _nspan * 0.5 * (_ni / _ncount),  // 前半段依次淡入
-              end_s: _me,                                      // 全段留存 → 同时可见
-              emotion: _noteEmos[(_ni + _nrot) % _noteEmos.length],
-              emphasis: 0.5, adlib: true,
-            });
-          }
-          cues.push({
-            start_s: _ms,
-            end_s: _me,
-            text: "[Music...]",
-            emotion: sectionEmo,
-            words: _noteWords,
-            _hasRealTiming: _ms > 0 || _me > 0,
-            _cooked: true,
-          });
+          cues.push(makeMusicCue(_ms, _me, sectionEmo));
           return;
         }
         if (/^[\[【][^\]】]*[\]】]$/.test(_lt)) return;
@@ -323,7 +344,9 @@
       }
     })();
 
-    return cues.length ? cues : null;
+    var _vc = subtitleJson.vol_curve;
+    var _songEnd = _vc && Array.isArray(_vc.values) ? _vc.values.length * Number(_vc.step_ms || 0) / 1000 : 0;
+    return cues.length ? fillMusicGaps(cues, _songEnd) : null;
   }
 
   // ── Convert subtitle JSON → cssosKaraokeWords flat array ─────────────────

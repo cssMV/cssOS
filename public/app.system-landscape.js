@@ -25,8 +25,12 @@
   function shown(el) {
     return !!el && !el.hidden && !el.classList.contains("hidden") && getComputedStyle(el).display !== "none";
   }
+  // 生成界面有两块: 面板本身, 和生成中的全屏层 —— 后者开着时前者是藏起来的(W2545)。
+  function generating() {
+    return shown(document.getElementById("mv-pipeline-panel")) || shown(document.getElementById("cssos-cinema-stage"));
+  }
   function want() {
-    if (shown(document.getElementById("mv-pipeline-panel"))) return true;
+    if (generating()) return true;
     var p = document.getElementById("watch-panel");
     if (!shown(p)) return false;
     var v = document.getElementById("watch-video");
@@ -45,7 +49,7 @@
       return Math.abs(Number(window.orientation) || 0) === 90;
     };
     var follow = function () {
-      var on = held() && shown(document.getElementById("watch-panel"));
+      var on = held() && (shown(document.getElementById("watch-panel")) || shown(document.getElementById("cssos-cinema-stage")));
       if (on === (root.getAttribute(ATTR) === "1")) return;
       if (on) root.setAttribute(ATTR, "1"); else root.removeAttribute(ATTR);
       relayout();

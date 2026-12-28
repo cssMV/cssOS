@@ -46,6 +46,37 @@
   //     · 内容比框矮 → overflow:auto 顶对齐可滚。
   //   背景层(调用方)用评论框那套透明风格(透明 backdrop + 深色卡)。无右轨(非影院)回退底部安全 sheet。
   //   自动随 resize/旋转重排(卡片移除即解绑)。
+  /* CSSOS_WAVE_2547 20261228 — Jing:「点击分享按钮…竟然点不动」。
+   * 竖屏里画面转横屏后(画幅铁律), 右侧栏在屏幕上是【躺在底边】的一条: 它的 left≈0,
+   * 下面按「停在右轨左侧」算出来的宽度只剩 40 多像素 —— 窗口其实开了, 只是一小条, 看着像没反应。
+   * 这时改在【横幅画布】里算(宽=屏高, 高=屏宽, 顺时针 90°), 规矩不变: 停在右侧栏左边、底在标题之上。
+   * 画布坐标: x = 屏幕 y, y = vw − 屏幕 x。返回 false = 没转, 走原来的算法。 */
+  /* W2547 — 弹窗顶别压住顶栏那一行(⋯ 会和弹窗的 × 叠在一起); 屏幕太矮、让开就装不下时才不让。 */
+  function _clearTopRow(top, bot) { return (top < 54 && bot - 54 >= 230) ? 54 : top; }
+  function _placeRotated(el, rail, vw, vh, gap) {
+    var wp = document.getElementById("watch-panel");
+    if (!wp || wp.getAttribute("data-media-rotated") !== "1" || vh <= vw) return false;
+    var r = rail.getBoundingClientRect();
+    if (r.height >= r.width) return false;                 // 栏还竖着 = 没跟着转
+    var top = 8, bot = vw - 124;
+    try {
+      document.querySelectorAll("#cssos-up-next-strip, .cssmv-mv-title").forEach(function (t) {
+        var rc = t.getBoundingClientRect(), y = vw - rc.right;
+        if (rc.width > 0 && y > vw * 0.4 && y - 10 < bot) bot = y - 10;
+      });
+    } catch (_e) {}
+    top = _clearTopRow(top, bot);
+    var w = Math.max(200, Math.round(r.top - gap - 8));
+    var h = Math.max(200, Math.round(bot - top));
+    el.style.width = w + "px"; el.style.maxWidth = "none";
+    el.style.height = h + "px"; el.style.maxHeight = h + "px";
+    el.style.right = "auto"; el.style.bottom = "auto";
+    el.style.left = Math.round(vw - (top + h / 2) - w / 2) + "px";
+    el.style.top = Math.round(8 + w / 2 - h / 2) + "px";
+    el.style.transformOrigin = "center center";
+    el.style.transform = "rotate(90deg)";
+    return true;
+  }
   function _railBottomLimit(vh) {
     // CSSOS_WAVE_1195 — Jing: 弹窗底要高到【Next up 之上】(Next up 比左下标题更靠上)。
     //   探测一组底部元素(Next up 优先, 再左下标题), 取最靠上的可见者顶, 让弹窗停在它之上。
@@ -74,8 +105,10 @@
       if (rail && rail.style.display !== "none" && rail.getBoundingClientRect().height > 0) {
         var r = rail.getBoundingClientRect();
         var gap = opts.gap != null ? opts.gap : 12;
+        if (_placeRotated(el, rail, vw, vh, gap)) return;
         var topPx = Math.max(8, Math.round(r.top));
         var botLimit = _railBottomLimit(vh);                 // W1194 — 高到左下标题之上
+        topPx = _clearTopRow(topPx, botLimit);
         var hPx = Math.max(160, botLimit - topPx);
         el.style.top = topPx + "px";
         el.style.bottom = "auto";

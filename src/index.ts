@@ -48317,8 +48317,8 @@ async function generateCoverPoolForWork(
   source = "cover-pool",
 ): Promise<{ ok: boolean; code?: string; slides: string[] }> {
   const wr = await withClient((c) =>
-    c.query<{ title: string; style: string; civilization: string | null; lyrics_preview: string; cover_image: string }>(
-      `SELECT title, style, civilization, lyrics_preview, cover_image
+    c.query<{ title: string; style: string; civilization: string | null; lyrics_preview: string; cover_image: string; started_at: string }>(
+      `SELECT title, style, civilization, lyrics_preview, cover_image, now()::text AS started_at
          FROM user_works WHERE id = $1::uuid LIMIT 1`,
       [workId],
     ),
@@ -48424,8 +48424,11 @@ async function generateCoverPoolForWork(
                 'retired_w2436', true,
                 'retired_reason', 'superseded by a regenerated cover pool (' || $2::text || ')',
                 'restore_sql', 'UPDATE work_assets SET asset_type=''slideshow_frame'' WHERE id=''' || id::text || ''';')
-        WHERE work_id = $1::uuid AND asset_type = 'slideshow_frame'`,
-      [workId, source],
+        WHERE work_id = $1::uuid AND asset_type = 'slideshow_frame'
+          /* W2546 — 只退役【开画之前】就有的。画这一池要几分钟, 期间别处付过钱的图也会存进来,
+           * 不能一起清掉; 本池自己又要写的那几张除外(否则同一张存两行)。 */
+          AND (created_at < $3::timestamptz OR url = ANY($4::text[]))`,
+      [workId, source, work.started_at, slides],
     );
     for (let i = 0; i < slides.length; i++) {
       await c.query(
@@ -71337,6 +71340,11 @@ async function start() {
                  AND preview_audio_url LIKE '%cdn.cssstudio.app%'
                  AND preview_video_url IS NULL
                  AND NOT EXISTS (SELECT 1 FROM work_assets wa WHERE wa.work_id = user_works.id AND wa.asset_type = 'canonical_mv')
+                 /* W2546 — 等画面到齐再渲: 8K 图一张一两分钟, 存库后还会陆续到 3~5 张。
+                  * 一存库就开工 = 整首歌只有第一张图, 而且成片有了就不会再渲第二次。 */
+                 AND created_at < now() - interval '5 minutes'
+                 AND NOT EXISTS (SELECT 1 FROM work_assets wf WHERE wf.work_id = user_works.id
+                                  AND wf.asset_type = 'slideshow_frame' AND wf.created_at > now() - interval '2 minutes')
                ORDER BY updated_at DESC LIMIT 3`);
           for (const row of (due.rows || [])) {
             // W2359 — 还在退避期内就跳过(上一次是同一个确定性错误)。

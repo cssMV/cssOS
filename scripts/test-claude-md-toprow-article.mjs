@@ -101,8 +101,8 @@ const ui2 = read("public/app.watch-ui.js");
 const lay = read("public/app.watch-media-layout-p2100.js");
 
 // 宪法引的每一个代码事实
-ok("音符字形表属实", emo.includes('_noteGlyphs = ["♪", "♫", "♬", "♩", "🎵", "🎶"]'));
-ok("一簇 3–6 个属实", emo.includes("_ncount = Math.min(6, Math.max(3,"));
+ok("音符字形表属实", emo.includes('NOTE_GLYPHS = ["♪", "♫", "♬", "♩", "🎵", "🎶"]'));   // W2547 改名
+ok("一簇 3–6 个属实", emo.includes("count = Math.min(6, Math.max(3,"));
 ok("四方向 0上1右2下3左 属实", fx.includes("// 0上 1右 2下 3左"));
 ok("密度跟音量走的公式属实", fx.includes("nn = 1 + Math.round(vol * 6);"));
 ok("cssosMusicGapPulse 属实", fx.includes("globalThis.cssosMusicGapPulse = function"));

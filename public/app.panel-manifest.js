@@ -17,7 +17,7 @@
     "system-mvs":    "app.system-mvs-panel.js?v=20260513-wave125",
     "notifications": "app.notifications-panel.js?v=20260429-no-runall-184",
     "user-admin":    "app.user-admin-panel.js?v=20260526-w463-skeleton-admin",
-    "mv-pipeline":   "app.mv-pipeline-panel.js?v=20261209-w2466-take2-gone",
+    "mv-pipeline":   "app.mv-pipeline-panel.js?v=20261228-w2546",
     // CSSOS_WAVE_533 — person-mv 已还原为 eager(见 index.html), 从懒加载清单移除。
     // CSSOS_WAVE_527 — mv-import (21KB): mv-pipeline 面板的"导入"子功能。它把触发按钮注入
     //   #mv-pipeline-panel 头部, 故随 mv-pipeline 一同按需加载(见下方 CSSOS_PANEL_DEPS)。
@@ -45,7 +45,7 @@
     "creation-timeline":  "app.creation-timeline-panel.js?v=20260526-w462-skeleton-universal",
     "add-language":       "app.add-language-modal.js?v=20260602-w588t-tokens",
     "work-edit":          "app.work-edit-panel.js?v=20261120-w2347-aspect-21x9-only",
-    "share-dialog":       "app.share-dialog.js?v=20260707-w1591-shareto",
+    "share-dialog":       "app.share-dialog.js?v=20261228-w2547",
     // CSSOS_WAVE_661 第二小批: voice-clone(定义 cssosOpenVoiceCloneModal+cssosOpenMyVoicesModal)
     //   + add-voice(仅 cssosOpenAddVoiceModal) 两个独立岛, 所有跨文件调用均 typeof 守卫。
     "voice-clone":        "app.voice-clone-modal.js?v=20260602-w588t-tokens",
@@ -78,6 +78,6 @@
   // 这样 index.html 不再 eager 引入面板样式表 —— 真正"请求谁、谁的 CSS 才加载"。只登记
   // 【面板作用域、移走不影响常驻元素】的样式表。
   globalThis.CSSOS_PANEL_CSS = Object.assign(globalThis.CSSOS_PANEL_CSS || {}, {
-    "mv-pipeline":   "style.mv-pipeline.css?v=20261208-w2458-fulllabels",
+    "mv-pipeline":   "style.mv-pipeline.css?v=20261228-w2546",
   });
 })();

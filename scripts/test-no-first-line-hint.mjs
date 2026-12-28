@@ -51,10 +51,10 @@ ok("status-split 的检测名单留着这条当兜底",
 
 // ④ 【现在的状态】必须原样还在 —— 随机音符 + 四方飘入 emoji
 ok("随机音符仍由情绪字幕引擎的 [Music...] cue 生成",
-   /_noteGlyphs = \["♪", "♫", "♬", "♩", "🎵", "🎶"\]/.test(emo),
-   "W745/W1109; 本波不许碰它");
-ok("音符仍是一簇(3-6 个)且随机错位起点", /_ncount = Math\.min\(6, Math\.max\(3,/.test(emo)
-   && /_nrot = Math\.floor\(Math\.random\(\) \* 6\)/.test(emo));
+   /NOTE_GLYPHS = \["♪", "♫", "♬", "♩", "🎵", "🎶"\]/.test(emo),
+   "W745/W1109; W2547 按 Jing 要求改成逐个随机字形 + 随机颜色");
+ok("音符仍是一簇(3-6 个)且逐个随机", /count = Math\.min\(6, Math\.max\(3,/.test(emo)
+   && /g = Math\.floor\(Math\.random\(\) \* NOTE_GLYPHS\.length\)/.test(emo));
 ok("器乐段仍发全 adlib 的 music cue", /text: "\[Music\.\.\.\]"/.test(emo));
 ok("间奏/前奏/尾声仍能触发(bracket-only 关键词)", /_instrKw = /.test(emo));
 // 飘入 emoji 的实现在 app.emotion-fx.js(引擎那边只有注释), 判据要看真身。

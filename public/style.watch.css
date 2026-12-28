@@ -1085,6 +1085,17 @@ body[data-theme="light"] .watch-style-menu-item.is-active {
   transform: none !important;
 }
 
+/* CSSOS_WAVE_2547 — 无歌声段的音符: 逐个随机色(--note-c 由字幕引擎给)。真·拟声词仍走上面的灰白。
+ * 🎵🎶 是彩色 emoji, 不吃 color —— 所以把字本身设透明, 用零模糊的 text-shadow 印出同形的色块,
+ * 两类字形统一上色, 不用 filter(不添合成面)。 */
+.watch-subtitle.is-emotion-karaoke .watch-karaoke-word.is-adlib.is-note {
+  color: transparent !important;
+  opacity: 1;
+  font-style: normal;
+  font-weight: 700;
+  text-shadow: 0 0 0 var(--note-c), 0 1px 6px rgba(0, 0, 0, 0.55) !important;
+}
+
 /* CSSOS_WAVE_668 — 每字"蹦一下": active 字播一次 pop 关键帧, 幅度 ∝ 该字 emotion_intensity
  * (--karaoke-word-emphasis) × 全局 --cssfx-bounce/--cssfx-lift(参数化, app.emotion-fx.js)。
  * 每次咬字换字 → span 重建 → 动画重放一次。compositor-safe(只动 transform/opacity)。 */

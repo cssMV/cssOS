@@ -568,6 +568,7 @@ body > .cssmv-info-popover-fixed { margin-bottom: 12px !important; }
   (function wireSubtitleAutoFit() {
     var FONT_STEPS = [18, 16, 15, 14, 13, 12, 11, 10]; // px, largest→smallest
     var raf = null;
+    var resized = true;   // W2547 — 只有首次 / 尺寸变化才清字号, 见下
 
     function fitSubtitleFont() {
       var el = document.getElementById("watch-subtitle");
@@ -577,7 +578,10 @@ body > .cssmv-info-popover-fixed { margin-bottom: 12px !important; }
         (window.matchMedia("(orientation: portrait)").matches ||
          window.matchMedia("(max-width: 540px)").matches);
       if (!isNarrow) {
-        el.style.removeProperty("font-size");
+        /* CSSOS_WAVE_2547 20261228 — Jing:「传统字幕不要闪烁」。宽屏的字号归
+         * app.watch-media-overlays.js 的 fitSubtitleFontSize 管; 这里原来每换一句就先抹掉它,
+         * 20~70ms 后对方再写回 → 每句开头字号跳一下。只在窗口尺寸变了时才清, 让它重新量。 */
+        if (resized) { resized = false; el.style.removeProperty("font-size"); }
         return;
       }
       // Clear any previous inline font-size so CSS clamp applies first
@@ -610,9 +614,9 @@ body > .cssmv-info-popover-fixed { margin-bottom: 12px !important; }
     }
     // Also re-fit on orientation change
     window.addEventListener("orientationchange", function() {
-      setTimeout(schedFit, 200);
+      setTimeout(function () { resized = true; schedFit(); }, 200);
     }, { passive: true });
-    window.addEventListener("resize", schedFit, { passive: true });
+    window.addEventListener("resize", function () { resized = true; schedFit(); }, { passive: true });
   })();
 
   // ========================================================================

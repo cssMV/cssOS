@@ -44,5 +44,6 @@ ok("手指触摸: 抬手后才放出按钮(否则 iOS 吞掉第一下点击)", /
 ok("抬手后一定会放出来(有 click / 没 click 两条路)", /showAfterTap\(400\)/.test(idx) && /"click", function \(\) \{ showAfterTap\(0\)/.test(idx) && /bumpAfterTap\(400\)/.test(rail));
 ok("搜索框转横屏时, 显隐不许冲掉旋转", /data-mv-chrome-rot"\) === "1"\) return;\s*box\.style\.transform = v;/.test(srch) && (srch.match(/box\.style\.transform/g) || []).length === 1);
 ok("搜索框 / ⋯ 露面或变高, 画出来之前就摆正", /if \(spec\.clearRail\) watchSize\(el, spec\);/.test(land));
+ok("搜索结果列表不伸出横屏画布", /#watch-search-results\{' \+\s*'max-height:min\(62vh,calc\(100vmin - 65px\)\) !important/.test(land));
 console.log(`\n${n - bad}/${n} 通过`);
 process.exit(bad ? 1 : 0);

@@ -317,6 +317,11 @@
     var s = document.createElement("style");
     s.id = STYLE_ID;
     s.textContent =
+      /* W2548 — 搜索结果列表: 竖着的手机上画布转了 90°, 画布的高 = 屏幕的【短边】, 原来的
+       * 62vh 按长边算 → 底下约 1/3 伸出屏幕外看不到。65 = 上边距 7 + 框 42 + 间隙 8 + 下边距 8。
+       * App 系统真横屏时 62vh 本来就更小, 取 min 不受影响。 */
+      '#watch-panel[data-media-rotated="1"] #watch-search-results{' +
+        'max-height:min(62vh,calc(100vmin - 65px)) !important;}' +
       /* CSSOS_WAVE_2380 20261123 — 幕布改成【CSS 规则】, 不再逐元素打内联。
        * Jing:「所有物件, 必须在显示之前, 像媒体本身一样, 先调好横屏显示状态再显示。」
        * W2377 那版是逐元素写 inline visibility 的, 漏在这里: 右轨每轮渲染都

@@ -6006,6 +6006,7 @@ async function registerMediaVersion(opts: {
   workId: string; kind: "audio" | "cover" | "video" | "subtitle" | "lyrics";
   url: string; lang?: string | null; label?: string | null;
   subtitleUrl?: string | null; durationSecs?: number | null; makeCurrent?: boolean;
+  note?: string | null;
 }): Promise<void> {
   const { workId, kind, url } = opts;
   if (!workId || !url) return;
@@ -6017,22 +6018,33 @@ async function registerMediaVersion(opts: {
   const durationSecs = Number.isFinite(durRounded) && durRounded > 0 ? durRounded : null;
   try {
     await withClient(async (c) => {
+      /* W2553 — 这个地址已经登记过: 只认「当前版」, 不再 INSERT。原来照样先清掉 is_current 再插,
+       * 而守门员触发器对重复地址直接 RAISE(ON CONFLICT 拦不住)→ 当前版被清掉却没人接上。 */
+      const dup = await c.query<{ id: string }>(
+        `SELECT id::text FROM work_media_versions
+          WHERE work_id=$1::uuid AND kind=$2 AND COALESCE(lang,'')=COALESCE($3,'') AND url=$4 LIMIT 1`,
+        [workId, kind, lang, url]);
       if (makeCurrent) {
         await c.query(
           `UPDATE work_media_versions SET is_current=false
-            WHERE work_id=$1::uuid AND kind=$2 AND COALESCE(lang,'')=COALESCE($3,'') AND is_current`,
-          [workId, kind, lang]);
+            WHERE work_id=$1::uuid AND kind=$2 AND COALESCE(lang,'')=COALESCE($3,'') AND is_current
+              AND url<>$4`,
+          [workId, kind, lang, url]);
+      }
+      if (dup.rows[0]) {
+        if (makeCurrent) await c.query(`UPDATE work_media_versions SET is_current=true WHERE id=$1`, [dup.rows[0].id]);
+        return;
       }
       await c.query(
         `INSERT INTO work_media_versions
-           (work_id, kind, lang, version_no, label, url, subtitle_url, duration_secs, is_current)
+           (work_id, kind, lang, version_no, label, url, subtitle_url, duration_secs, is_current, note)
          SELECT $1::uuid, $2, $3,
                 COALESCE((SELECT max(version_no) FROM work_media_versions
                            WHERE work_id=$1::uuid AND kind=$2 AND COALESCE(lang,'')=COALESCE($3,'')), 0) + 1,
-                $4, $5, $6, $7, $8
+                $4, $5, $6, $7, $8, $9
          ON CONFLICT DO NOTHING`,
         [workId, kind, lang, opts.label ?? null, url,
-         opts.subtitleUrl ?? null, durationSecs, makeCurrent]);
+         opts.subtitleUrl ?? null, durationSecs, makeCurrent, opts.note ?? null]);
     });
   } catch (e) {
     console.warn(`[media-version] 登记失败(不影响媒体本身) work=${workId} kind=${kind}:`,
@@ -6071,6 +6083,150 @@ async function registerMediaVersion(opts: {
         (e as Error)?.message?.slice(0, 160));
     }
   }
+}
+
+/* CSSOS_WAVE_2553 20261228 — Jing:「以后新生成的歌曲都要记录版本…四多是我们的特色。」
+ *
+ * 查实: 多部作品 / 贺卡升级 / 人物 MV / 单独补音乐 / 视频渲染这些路径从来没写过版本表,
+ * 326 部作品漏记, 其中 135 首的 ♪2 付过钱、文件也在, 却没有任何地方能点到。
+ * 各路径已经直接登记(见 registerTakePair 与各处 kind:"video"); 下面的对账是兜底 ——
+ * 以后新增的路径(含 Rust 那边)忘了登记, 一小时内也会被补上并报警。 */
+
+/** 一次音乐生成的结果: 先落我们自己的存储(厂商地址会过期), 再把 ♪1/♪2 一起登记。返回 ♪1 的地址。 */
+async function registerTakePair(workId: string, audioUrl: string, altAudioUrl?: string | null): Promise<string> {
+  const keep = async (u: string) => /^https?:/i.test(u)
+    ? await persistRemoteAudioToStable(u).catch(() => u) : u;
+  const a1 = await keep(String(audioUrl || "").trim());
+  const a2 = altAudioUrl ? await keep(String(altAudioUrl).trim()) : "";
+  if (isOwnMediaUrl(a1)) await registerMediaVersion({ workId, kind: "audio", url: a1, label: "♪1" });
+  if (isOwnMediaUrl(a2) && a2 !== a1) {
+    await registerMediaVersion({ workId, kind: "audio", url: a2, label: "♪2", makeCurrent: false });
+  }
+  return a1;
+}
+
+/** 只登记我们自己存着的文件 —— 占位地址、base64、会过期的厂商地址都不算一个版本。 */
+function isOwnMediaUrl(u: string | null | undefined): boolean {
+  return /^(https:\/\/([a-z0-9-]+\.)?cssstudio\.app)?\/?(artifacts|uploads|works)\//i.test(String(u || "").trim());
+}
+
+/* 只管这一天之后诞生的作品。更早的漏记要分批补、先试听(5 月有过串歌), 不许被它自动补上。 */
+const VERSION_SWEEP_SINCE = "2026-12-28T00:00:00Z";
+
+type VersionCandidate = {
+  kind: "audio" | "video" | "cover"; url: string; lang: string | null; label: string | null;
+  durationSecs: number | null; subtitleUrl: string | null; note: string | null;
+};
+
+/** 这部作品有哪些媒体还没有版本行。纯函数, 不碰数据库(scripts/test-version-sweep.mjs 直接测它)。 */
+function missingVersionCandidates(d: {
+  tracks: { lang: string | null; audio_url: string | null; duration_secs: number | null;
+            alt_audio_url: string | null; alt_duration_secs: number | null; subtitle_url: string | null }[];
+  assets: { asset_type: string; url: string | null }[];
+  preview: string | null; cover: string | null;
+  versions: { kind: string; url: string }[];
+}): VersionCandidate[] {
+  const seen = new Set(d.versions.map((v) => `${v.kind}|${takeDedupeKey(v.url)}`));
+  const out: VersionCandidate[] = [];
+  const add = (kind: VersionCandidate["kind"], raw: string | null | undefined, more: Partial<VersionCandidate> = {}) => {
+    const url = String(raw || "").trim();
+    const key = `${kind}|${takeDedupeKey(url)}`;
+    if (!isOwnMediaUrl(url) || seen.has(key)) return;
+    seen.add(key);
+    out.push({ kind, url, lang: null, label: null, durationSecs: null, subtitleUrl: null, note: null, ...more });
+  };
+  const asset = (t: string) => d.assets.find((a) => a.asset_type === t)?.url;
+  for (const t of d.tracks) {
+    add("audio", t.audio_url, { lang: t.lang, durationSecs: t.duration_secs, subtitleUrl: t.subtitle_url });
+    add("audio", t.alt_audio_url, { lang: t.lang, durationSecs: t.alt_duration_secs });
+  }
+  if (!d.tracks.length) {
+    add("audio", d.preview, { label: "♪1" });
+    add("audio", asset("audio_track_1"), d.preview ? {} : { label: "♪1" });
+    add("audio", asset("audio_track_2"), { label: "♪2" });
+  } else {
+    add("audio", asset("audio_track_2"));
+    // 不在任何一条轨上的主音频 = 被换下来的旧版: 留住、可选, 但不自动接着播(W2538)。
+    add("audio", asset("audio_track_1"), { note: MANUAL_ONLY_MARK });
+    add("audio", d.preview, { note: MANUAL_ONLY_MARK });
+  }
+  add("video", asset("real_video_mv"), { label: "Real video" });
+  add("video", asset("canonical_mv"), { label: "Slideshow" });
+  add("video", asset("final_mv"));
+  /* 封面只在【一张都没登记】时补: 封面版本号与 ♪N 对号入座(W2175), 乱插会让 ♪2 配错画面。 */
+  if (!d.versions.some((v) => v.kind === "cover")) add("cover", d.cover);
+  return out;
+}
+
+async function sweepWorkVersions(workId: string): Promise<VersionCandidate[]> {
+  const d = await withClient(async (c) => {
+    const w = await c.query(`SELECT preview_audio_url, cover_image FROM user_works WHERE id=$1::uuid`, [workId]);
+    const t = await c.query(
+      `SELECT lang, audio_url, duration_secs, alt_audio_url, alt_duration_secs, subtitle_url
+         FROM work_language_tracks WHERE work_id=$1::uuid ORDER BY is_default DESC, track_order ASC`, [workId]);
+    const a = await c.query(
+      `SELECT asset_type, url FROM work_assets WHERE work_id=$1::uuid
+          AND asset_type IN ('audio_track_1','audio_track_2','final_mv','canonical_mv','real_video_mv')`, [workId]);
+    const v = await c.query(
+      `SELECT kind, lang, url, is_current FROM work_media_versions WHERE work_id=$1::uuid`, [workId]);
+    return { w: w.rows[0], t: t.rows, a: a.rows, v: v.rows };
+  });
+  if (!d.w) return [];
+  const todo = missingVersionCandidates({
+    tracks: d.t, assets: d.a, versions: d.v, preview: d.w.preview_audio_url, cover: d.w.cover_image,
+  });
+  const current = new Set(d.v.filter((v: any) => v.is_current).map((v: any) => `${v.kind}|${v.lang || ""}`));
+  for (const x of todo) {
+    const slot = `${x.kind}|${x.lang || ""}`;
+    const makeCurrent = !current.has(slot) && !x.note;   // 绝不抢走已有的当前版
+    if (makeCurrent) current.add(slot);
+    await registerMediaVersion({ workId, kind: x.kind, url: x.url, lang: x.lang, label: x.label,
+      durationSecs: x.durationSecs, subtitleUrl: x.subtitleUrl, note: x.note, makeCurrent });
+  }
+  /* 字幕往往比音乐晚到: 版本行还空着、而同一语言同一段音频的轨已经有字幕 → 填上。只填空格子。 */
+  await withClient((c) => c.query(
+    `UPDATE work_media_versions v SET subtitle_url = t.subtitle_url
+       FROM work_language_tracks t
+      WHERE v.work_id = $1::uuid AND t.work_id = v.work_id AND v.kind = 'audio' AND v.url = t.audio_url
+        AND COALESCE(v.subtitle_url,'') = '' AND COALESCE(t.subtitle_url,'') <> ''
+        AND (v.lang = t.lang OR (v.lang IS NULL AND t.is_default))`, [workId]));
+  return todo;
+}
+
+let _versionSweepBusy = false;
+async function sweepRecentVersions(): Promise<void> {
+  if (_versionSweepBusy) return;
+  _versionSweepBusy = true;
+  try {
+    // 刚生成的给 15 分钟, 让它自己的路径先登记完 —— 还漏着才算漏。
+    const due = await withClient((c) => c.query<{ id: string }>(
+      `SELECT id::text FROM user_works w
+        WHERE status <> 'deleted' AND created_at >= $1::timestamptz
+          AND created_at < now() - interval '15 minutes'
+          AND (updated_at > now() - interval '2 days'
+            OR EXISTS (SELECT 1 FROM work_language_tracks t WHERE t.work_id = w.id AND t.updated_at > now() - interval '2 days')
+            OR EXISTS (SELECT 1 FROM work_assets a WHERE a.work_id = w.id AND a.created_at > now() - interval '2 days'))
+        ORDER BY created_at DESC LIMIT 1000`, [VERSION_SWEEP_SINCE]));
+    const caught: string[] = [];
+    for (const r of due.rows) {
+      try {
+        // 封面本来就由对账登记, 不算漏; 音乐和视频漏了才报警。
+        for (const x of await sweepWorkVersions(r.id)) if (x.kind !== "cover") caught.push(`${r.id.slice(0, 8)}:${x.kind}`);
+      } catch (e) { console.warn("[version-sweep] %s 失败:", r.id.slice(0, 8), (e as Error)?.message?.slice(0, 160)); }
+    }
+    if (!caught.length) return;
+    const msg = `version records were missing and have been added (${caught.length}): ${caught.slice(0, 12).join(", ")}`;
+    console.warn("[version-sweep]", msg);
+    await withClient((c) => c.query(
+      `INSERT INTO error_reports (fingerprint, domain, message, code, build)
+       VALUES ($1,'ops',$2,'version_missing',$3)
+       ON CONFLICT (fingerprint) DO UPDATE SET
+         count = error_reports.count + 1, last_seen = now(), message = EXCLUDED.message,
+         status = CASE WHEN error_reports.status='fixed' THEN 'new' ELSE error_reports.status END`,
+      [crypto.createHash("sha1").update("ops|version_missing").digest("hex").slice(0, 24),
+       msg.slice(0, 300), String(process.env.CSSOS_BUILD || "")]));
+  } catch (e) { console.warn("[version-sweep] 扫描失败:", (e as Error)?.message?.slice(0, 160)); }
+  finally { _versionSweepBusy = false; }
 }
 
 /**
@@ -14079,7 +14235,7 @@ app.post("/api/agent/work/:work_id/generate-audio", async (req, res) => {
     if (!tier || !tier.ok || !tier.audio_url) {
       return res.status(503).json({ ok: false, error: "music_provider_unavailable", detail: tier?.error || "" });
     }
-    const audioUrl = tier.audio_url;
+    const audioUrl = await registerTakePair(workId, tier.audio_url, (tier as any).alt_audio_url);   // W2553
     await withClient((c) =>
       c.query(
         `UPDATE user_works SET preview_audio_url = $2, updated_at = now()
@@ -29756,6 +29912,7 @@ async function ensureRealVideoMV(
     await pool.query(
       `INSERT INTO work_assets (work_id, asset_type, url, meta) VALUES ($1::uuid,'final_mv',$2,'{}'::jsonb)
          ON CONFLICT DO NOTHING`, [workId, url]).catch(() => {});
+    void registerMediaVersion({ workId, kind: "video", url, label: "Real video", durationSecs: durSecs });   // W2553
     console.info("[real-mv] work=%s %d 镜 × %ds → 铺满 %ds → %s",
       workId.slice(0, 8), shots.length, REAL_MV_SHOT_SECS, durSecs, url);
     return { ok: true, url };
@@ -30026,6 +30183,7 @@ async function ensureCanonicalMV(workId: string, opts?: { force?: boolean }): Pr
         updated_at=now() WHERE id=$1::uuid`, [workId, url, durSecs || 0, _force]);
     await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta) VALUES ($1::uuid,'canonical_mv',$2,'{}'::jsonb)
        ON CONFLICT (work_id, asset_type) WHERE asset_type <> 'slideshow_frame' DO UPDATE SET url=EXCLUDED.url`, [workId, url]).catch(() => {});
+    void registerMediaVersion({ workId, kind: "video", url, label: "Slideshow", durationSecs: durSecs || null });   // W2553
     console.log(`[canon] rendered work=${workId.slice(0, 8)} -> ${url}`);
     return { ok: true, url };
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
@@ -30074,6 +30232,7 @@ async function stitchNarrativeRootVideo(rootId: string): Promise<void> {
     if (!url) return;
     await pool.query(`UPDATE user_works SET preview_video_url=$2, updated_at=now() WHERE id=$1::uuid AND preview_video_url IS NULL`, [rootId, url]);
     await pool.query(`INSERT INTO work_assets (work_id, asset_type, url, meta) VALUES ($1::uuid,'final_mv',$2,'{}'::jsonb) ON CONFLICT DO NOTHING`, [rootId, url]).catch(() => {});
+    void registerMediaVersion({ workId: rootId, kind: "video", url, label: "Full film" });   // W2553
     console.info(`[stitch] root ${rootId}: ${scenes.length} 场景 → 整部长片`);
   } catch (e) { console.warn("[stitch] failed:", e instanceof Error ? e.message : String(e)); }
   finally { for (const f of tmp) { try { fs.unlinkSync(f); } catch {} } _stitchInflight.delete(rootId); }
@@ -30221,6 +30380,7 @@ async function enqueueMultipartPartsGeneration(rootId: string, _userId: string):
               `INSERT INTO work_assets (work_id, asset_type, url, meta)
                  VALUES ($1::uuid, 'final_mv', $2, '{}'::jsonb) ON CONFLICT DO NOTHING`,
               [part.id, stableVid]).catch(() => {});
+            void registerMediaVersion({ workId: part.id, kind: "video", url: stableVid, label: "Real video" });   // W2553
             /* W1897 —— 厂商成品被拆出的那条音轨(叙事对白/环境音)必须落成【独立音轨】,
              * 否则画面剥干净了、声音却丢了。播放端本来就是两轨对齐播的。 */
             {
@@ -30234,6 +30394,7 @@ async function enqueueMultipartPartsGeneration(rootId: string, _userId: string):
                   `INSERT INTO work_assets (work_id, asset_type, url, meta)
                      VALUES ($1::uuid, 'audio_track_1', $2, '{"source":"w1897_split_from_vendor_mp4"}'::jsonb)
                      ON CONFLICT DO NOTHING`, [part.id, _splitAudio]).catch(() => {});
+                void registerTakePair(part.id, _splitAudio);   // W2553
               }
             }
             made += 1;
@@ -30278,6 +30439,7 @@ async function enqueueMultipartPartsGeneration(rootId: string, _userId: string):
                ON CONFLICT DO NOTHING`,
             [part.id, stableAudio],
           ).catch(() => {});
+          void registerTakePair(part.id, stableAudio);   // W2553 — ♪2 是兄弟作品, 在下面登记到它自己名下
           made += 1;
           // CSSOS_WAVE_1455 双闸(Jing: 生成权 ⊥ 生成费用, 两件分开, 缺一不可)。每部一次 callMusicGen
           // (take2 同次副产品, 不消权不另扣)。
@@ -30399,6 +30561,7 @@ async function enqueueMultipartPartsGeneration(rootId: string, _userId: string):
                    ON CONFLICT DO NOTHING`,
                 [t2Id, altUrl],
               ).catch(() => {});
+              void registerTakePair(t2Id, altUrl);   // W2553
               void enqueueSlideshowPoolGeneration(t2Id, 6).catch(() => {});
               void enqueueKaraokeTranscription(t2Id).catch(() => {});
             } catch (e2) {
@@ -30541,6 +30704,7 @@ async function upgradeGiftToRealMv(
     }
     // 2. Real music from those lyrics.
     let audioUrl = "";
+    let altAudioUrl = "";
     try {
       const mood = kind === "birthday" ? "joyful celebratory" : "warm hopeful uplifting";
       const musicReq: MusicGenRequest = {
@@ -30556,6 +30720,7 @@ async function upgradeGiftToRealMv(
         audioUrl = (mr as any).audio_url
           ? (mr as any).audio_url
           : ((mr as any).audio_b64 ? persistBase64Cover((mr as any).audio_b64, "gift-mv") : "");
+        altAudioUrl = String((mr as any).alt_audio_url || "");
       }
     } catch (e) {
       console.warn("[gift-upgrade] music gen failed:", e instanceof Error ? e.message : e);
@@ -30570,6 +30735,7 @@ async function upgradeGiftToRealMv(
       } catch (_e) {}
     }
     if (audioUrl) {
+      audioUrl = await registerTakePair(workId, audioUrl, altAudioUrl);   // W2553
       try {
         await pool.query(
           `INSERT INTO work_assets (work_id, asset_type, url, meta)
@@ -37990,7 +38156,7 @@ async function backfillSystemWorkMedia(
           mood: styleHint.toLowerCase().includes("memoriam") || styleHint.includes("缅怀") ? "solemn" : "celebratory",
         });
         if (m && m.ok && m.audio_url) {
-          audioUrl = m.audio_url;
+          audioUrl = await registerTakePair(workId, m.audio_url, (m as any).alt_audio_url);   // W2553
           costCents += (typeof estimateEngineCostCents === "function")
             ? estimateEngineCostCents("music", m.provider, 60)
             : 0;
@@ -38231,6 +38397,7 @@ async function runSystemAudioBackfillBatch(maxBudgetCents?: number): Promise<{
         : 0;
       // Stop if this paid generation would blow the cap (free = 0¢, always allowed).
       if (cost > 0 && cost > budgetLeft) { summary.skipped += 1; continue; }
+      audioUrl = await registerTakePair(w.id, audioUrl, (tier as any).alt_audio_url);   // W2553
       await withClient((c) =>
         c.query(
           `UPDATE user_works SET preview_audio_url = $2, updated_at = now()
@@ -51988,6 +52155,7 @@ async function generatePersonSamplesBatch(
           throw err;
         }
       });
+      void sweepWorkVersions(workId).catch(() => {});   // W2553
       // CSSOS_PERSON_MV_WAVE26 — fan-out feed_new_mv to subscribers.
       // Best-effort; failure here must not roll back the published MV.
       try {
@@ -52804,6 +52972,7 @@ app.post("/api/person-mv/dialogue", express.json({ limit: "4kb" }), async (req, 
       console.warn("[person-mv] dialogue insert failed:", (err as Error)?.message || err);
       return res.end(JSON.stringify({ ok: false, code: "DB_INSERT_FAILED", error: (err as Error)?.message }));
     }
+    void sweepWorkVersions(workId).catch(() => {});   // W2553
 
     return res.end(JSON.stringify({
       ok: true,
@@ -53224,6 +53393,7 @@ app.post("/api/admin/person-mv/groups/:group_id/generate-collective-mv", express
       console.warn("[person-mv] group MV insert failed:", (err as Error)?.message || err);
       return res.end(JSON.stringify({ ok: false, code: "DB_INSERT_FAILED", error: (err as Error)?.message }));
     }
+    void sweepWorkVersions(workId).catch(() => {});   // W2553
 
     return res.end(JSON.stringify({
       ok: true,
@@ -71458,6 +71628,9 @@ async function start() {
     };
     void cssosHealStaticPerms();
     setInterval(() => { void cssosHealStaticPerms(); }, 30 * 60 * 1000);
+    // W2553 — 版本记录对账: 开机 2 分钟后一次, 之后每小时一次。
+    setTimeout(() => { void sweepRecentVersions(); }, 2 * 60 * 1000);
+    setInterval(() => { void sweepRecentVersions(); }, 60 * 60 * 1000);
     // CSSOS_WAVE_545 20260531 — Jing「作品中心有、却不在『为你创作』」自愈:
     // Rust 管线提交资产后把作品设为 'ready', 但给市场档案写 visibility='private'
     // (Rust 服务不在本仓, 改不了)。平台策略 = 完成的作品默认公开。这里在 Node 侧

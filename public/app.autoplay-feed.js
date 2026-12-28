@@ -184,9 +184,25 @@
     ov.innerHTML =
       '<div style="max-width:360px;width:100%;background:rgba(8,16,13,0.96);border:1px solid rgba(0,245,160,0.28);' +
       'border-radius:20px;padding:18px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,0.5);font:500 14px/1.5 -apple-system,system-ui,sans-serif;color:#eafff6;">' +
-      // W1594 — App Store 全平台上架祝贺语(默认英文, 走 i18n)。进平台第一眼 + 配四周烟花。
+      /* W1594 — 进平台第一眼的祝贺语(默认英文, 走 i18n) + 配四周烟花。
+       *
+       * CSSOS_WAVE_2482 20261213 — 换成 NVIDIA Inception 入选。
+       *
+       * 【同一句话印了两份】另一份在 app.appstore-ribbon.js(顶部条幅)。
+       *   W2482 先改了那一份, Jing 截图说「这里也要改」—— 因为这两处
+       *   是两个独立模块、两串字面量, grep 「now on the App Store」才能一次找全。
+       *   下次换这句话, 先 grep 再改, 别只改一处。
+       *
+       * 【措辞是硬约束】NVIDIA 品牌规范禁止暗示「关联/背书/赞助」。
+       *   ❌ supported by / backed by / endorsed by / partnered with / 荣获…支持
+       *   ✅ accepted into / member of / has joined
+       *   依据: inceptionprogram@nvidia.com, 2026-12-09 09:52, 致 CSS Studio LLC。
+       *   完整理由见 app.appstore-ribbon.js 那段注释。
+       *
+       * lc() 第二参是死参(app.js:1569 `loginCopy(en, _zhIgnoredLegacy){return tr(en);}`),
+       * 按语言宪法 W2470 不再留那份永不被读的中文字面量。 */
       '<div style="background:linear-gradient(135deg,rgba(0,245,160,0.18),rgba(0,245,160,0.06));border:1px solid rgba(0,245,160,0.3);border-radius:12px;padding:9px 12px;margin-bottom:14px;font:700 12.5px/1.4 -apple-system,system-ui,sans-serif;color:#eafff6;">' +
-        '🎉 ' + lc("CSS Studio is now on the App Store — across all of Apple: iPhone, iPad, Apple Watch, Apple TV & Vision Pro.", "CSS Studio 已登陆苹果商店 —— 覆盖苹果全生态:iPhone、iPad、Apple Watch、Apple TV 与 Vision Pro。") +
+        '🎉 ' + lc("CSS Studio has joined NVIDIA Inception — while Empire of Time is being shot one scene at a time, in public.") +
       '</div>' +
       // CSSOS_WAVE_1503 — Jing「进平台提示窗加预告卡条」: 顶部一条左右滑动预告卡条(Next-up 风), 下方才是原内容。
       '<div style="font:700 12px/1 -apple-system,system-ui,sans-serif;letter-spacing:1px;color:rgba(0,245,160,0.85);margin-bottom:10px;">' + lc("TRAILERS", "预告片") + '</div>' +

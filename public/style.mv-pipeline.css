@@ -1149,3 +1149,65 @@ html[data-theme="light"] #mv-pipeline-panel .mvp-tier-pill:not(.active) .pr {
  *
  * 上面那条 8px 贴边保留 —— Jing 前一条要的「左右距离边缘近一点」,
  * 与本条不矛盾: 贴边决定轨道的宽度, 列宽决定文字会不会被压。 */
+
+
+/* CSSOS_WAVE_2545 20261228 — Jing「生成界面还没有横屏显示，请修改一下」(附手机竖屏截图)。
+ *
+ * 那块画面是 #cssos-cinema-stage(挂在 body 上), 不是 #mv-pipeline-panel ——
+ * W2493 只转了后者, 而且它读的是「正在播的视频是不是横的」, 生成新歌时还没有视频。
+ * 这一层没有输入框, 不受键盘压扁视口影响, 所以直接用媒体查询: 竖着拿 = 转 90°(与 W2493 同一几何);
+ * 真横过来(App 1.0.4 / 用户横过手机)= 不转, 由 app.system-landscape.js 放行。
+ *
+ * 另: 还没出片时那个空 <video> 是 flex 的一员, 占 300px, 把进度条整块挤出右边。
+ * 加载层改成铺满整层, 不再和它抢位置。 */
+@media (pointer: coarse) and (max-width: 540px) and (orientation: portrait) {
+  #cssos-cinema-stage {
+    inset: auto !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: 100dvh !important;
+    height: 100vw !important;
+    transform: translate(-50%, -50%) rotate(90deg) !important;
+    /* 转过之后: 画布左 = 手机顶(灵动岛), 画布右 = 手机底(Home 条)。 */
+    --cssos-gen-l: env(safe-area-inset-top, 0px);
+    --cssos-gen-r: env(safe-area-inset-bottom, 0px);
+  }
+  /* 「Your song is ready」提示条跟着转到画布底边正中。 */
+  body[data-cinema="true"] > .cssos-guided-toast {
+    left: 24px !important;
+    top: 50% !important;
+    bottom: auto !important;
+    width: max-content !important;
+    max-width: min(92dvh, 560px) !important;
+    transform-origin: 0 0 !important;
+    transform: rotate(90deg) translate(-50%, -100%) !important;
+  }
+}
+@media (pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 540px) {
+  #cssos-cinema-stage .cinema-loading:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 16px max(16px, var(--cssos-gen-r, env(safe-area-inset-right, 0px)))
+             16px max(16px, var(--cssos-gen-l, env(safe-area-inset-left, 0px)));
+  }
+  #cssos-cinema-stage .cinema-hero-block,
+  #cssos-cinema-stage .cinema-hero-lyrics {
+    width: 100%;
+    max-width: 736px;   /* 胶囊轨道上限 720 + 左右各 8 */
+  }
+  #cssos-cinema-stage .cinema-hero-block { flex: 0 0 auto; }
+  #cssos-cinema-stage .cinema-hero-lyrics {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 50%;
+    overflow-y: auto;   /* 打字机本来就会滚到最后一行 */
+    box-sizing: border-box;
+    padding: 0 8px;
+  }
+}

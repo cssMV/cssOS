@@ -36,7 +36,8 @@ else {
 }
 ok("音符按自己的随机色上色, 不再被灰白规则压掉", /\.is-adlib\.is-note \{[\s\S]{0,260}var\(--note-c\)/.test(read("public/style.watch.css")));
 const cin = read("public/app.cinema-mount.js"), sh = read("public/app.share-dialog.js");
-ok("转横屏时, 右侧栏弹窗按横幅画布定位", /if \(_placeRotated\(el, rail, vw, vh, gap\)\) return;/.test(cin));
+ok("转横屏时, 右侧栏弹窗按横幅画布定位", /if \(_placeRotated\(el, rail, vw, vh, gap, opts\.alignTo\)\) return;/.test(cin));
 ok("分享框: Dock 隐藏时不压扁, 转横屏后不改位置", /!dockR\.height\) return/.test(sh) && /rotate\/\.test\(card\.style\.transform\)\) return/.test(sh));
+ok("分享框左右跟搜索框对齐(避开灵动岛)", /alignTo: "watch-search-box"/.test(sh));
 console.log(`\n${n - bad}/${n} 通过`);
 process.exit(bad ? 1 : 0);

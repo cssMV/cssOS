@@ -53,7 +53,26 @@
    * 画布坐标: x = 屏幕 y, y = vw − 屏幕 x。返回 false = 没转, 走原来的算法。 */
   /* W2547 — 弹窗顶别压住顶栏那一行(⋯ 会和弹窗的 × 叠在一起); 屏幕太矮、让开就装不下时才不让。 */
   function _clearTopRow(top, bot) { return (top < 54 && bot - 54 >= 230) ? 54 : top; }
-  function _placeRotated(el, rail, vw, vh, gap) {
+  /* CSSOS_WAVE_2548 20261228 — Jing:「把分享框缩短一些, 和搜索框一样长, 就不跟灵动岛打架了」。
+   * 传 opts.alignTo(元素 id)= 左右两边跟它对齐; 右边仍不许越过右侧栏。
+   * 搜索框空闲时是 display:none, 量不到 → 临时显示、量完当场原样放回(同一拍内, 屏幕上看不见)。 */
+  function _alignSpan(el, id, rotated, from, to) {
+    var t = id && document.getElementById(id), rc = t && t.getBoundingClientRect();
+    if (t && !rc.width) {
+      var pv = t.style.getPropertyValue("display"), pp = t.style.getPropertyPriority("display");
+      t.style.setProperty("display", "flex", "important");
+      rc = t.getBoundingClientRect();
+      if (pv) t.style.setProperty("display", pv, pp); else t.style.removeProperty("display");
+    }
+    var a = rc ? (rotated ? rc.top : rc.left) : 0, b = rc ? (rotated ? rc.bottom : rc.right) : 0;
+    var key = window.innerWidth + "x" + window.innerHeight;
+    if (b - a > 200) el.__cssosSpan = { key: key, a: a, b: b };
+    var m = el.__cssosSpan;
+    if (!m || m.key !== key) return [from, to];
+    var f = Math.max(from, Math.round(m.a)), e = Math.min(to, Math.round(m.b));
+    return e - f >= 200 ? [f, e] : [from, to];
+  }
+  function _placeRotated(el, rail, vw, vh, gap, alignTo) {
     var wp = document.getElementById("watch-panel");
     if (!wp || wp.getAttribute("data-media-rotated") !== "1" || vh <= vw) return false;
     var r = rail.getBoundingClientRect();
@@ -66,13 +85,14 @@
       });
     } catch (_e) {}
     top = _clearTopRow(top, bot);
-    var w = Math.max(200, Math.round(r.top - gap - 8));
+    var span = _alignSpan(el, alignTo, true, 8, Math.round(r.top - gap));
+    var w = Math.max(200, span[1] - span[0]);
     var h = Math.max(200, Math.round(bot - top));
     el.style.width = w + "px"; el.style.maxWidth = "none";
     el.style.height = h + "px"; el.style.maxHeight = h + "px";
     el.style.right = "auto"; el.style.bottom = "auto";
     el.style.left = Math.round(vw - (top + h / 2) - w / 2) + "px";
-    el.style.top = Math.round(8 + w / 2 - h / 2) + "px";
+    el.style.top = Math.round(span[0] + w / 2 - h / 2) + "px";
     el.style.transformOrigin = "center center";
     el.style.transform = "rotate(90deg)";
     return true;
@@ -105,7 +125,7 @@
       if (rail && rail.style.display !== "none" && rail.getBoundingClientRect().height > 0) {
         var r = rail.getBoundingClientRect();
         var gap = opts.gap != null ? opts.gap : 12;
-        if (_placeRotated(el, rail, vw, vh, gap)) return;
+        if (_placeRotated(el, rail, vw, vh, gap, opts.alignTo)) return;
         var topPx = Math.max(8, Math.round(r.top));
         var botLimit = _railBottomLimit(vh);                 // W1194 — 高到左下标题之上
         topPx = _clearTopRow(topPx, botLimit);
@@ -114,8 +134,10 @@
         el.style.bottom = "auto";
         el.style.height = hPx + "px";
         el.style.maxHeight = hPx + "px";
-        el.style.right = Math.max(8, Math.round(vw - r.left + gap)) + "px";   // 右边停在右轨左侧 → 不遮右轨
-        el.style.left = (opts.left != null ? opts.left : 8) + "px";
+        var sp = _alignSpan(el, opts.alignTo, false, opts.left != null ? opts.left : 8,
+          Math.min(vw - 8, Math.round(r.left - gap)));
+        el.style.right = (vw - sp[1]) + "px";   // 右边停在右轨左侧 → 不遮右轨
+        el.style.left = sp[0] + "px";
         el.style.width = "auto";
         el.style.maxWidth = "none";
       } else {

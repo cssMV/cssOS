@@ -386,13 +386,13 @@
        * 写进 bar.dataset.nVisual), 不是写死的 3 —— 只有一种形态时不显数字, 与另两个头同规矩。 */
       else if (mode === "visual") {
         var nVis = Number(bar.dataset.nVisual || 0) || nCells("cssos-cell-visual");
-        ico.textContent = "🎞"; nm.textContent = zh ? "多画面" : "Visuals"; nn.textContent = nVis > 1 ? ("· " + nVis) : "";
+        ico.textContent = "🎞"; nm.textContent = zh ? "多画面" : "Visuals"; nn.textContent = nVis > 1 ? ("\u2022 " + nVis) : "";
       }
       /* W2105 — ♪ 多版本头: 计数 = 当前作品这条语言轨真实拥有的 take 数(1 或 2)。
        * 由 app.mv-language-pill.js 注入 cell 后写进 bar.dataset.nTake; 拿不到就按 DOM 数。 */
       else if (mode === "take") {
         var nTake = Number(bar.dataset.nTake || 0) || nCells("cssos-cell-take");
-        ico.textContent = "♪"; nm.textContent = zh ? "多版本" : "Takes"; nn.textContent = nTake > 1 ? ("· " + nTake) : "";
+        ico.textContent = "♪"; nm.textContent = zh ? "多版本" : "Takes"; nn.textContent = nTake > 1 ? ("\u2022 " + nTake) : "";
       }
       else { ico.textContent = "🎤"; nm.textContent = zh ? "多声线" : "Voices"; nn.textContent = nVoice > 1 ? ("· " + nVoice) : ""; }
       /* CSSOS_WAVE_2199 20260925 — 绿色(.active)与凹咬身份(activeHead)必须是【同一条规则】。
@@ -806,10 +806,11 @@
          * 不保留就会在下一次重绘时把它清掉(我第一版正是这么被清掉的)。 */
         var _tsp = p.querySelector(".cssos-vspec");
         if (_tsp) extra = _tsp.textContent;
-        var tkName = p.dataset.takeLabel || "";
-        tip = (zh ? "第 " + tk + " 版" : "Take " + tk)
-            + (tk === "1" ? (zh ? "(原版)" : " (original)") : "")
-            + (tkName && tkName !== "\u266a" + tk ? " · " + tkName : "");
+        /* CSSOS_WAVE_2473 20261209 — 提示与胶囊脸上一致: ♪N · m:ss, 只有符号和数字。
+         * 改前这里是 `zh ? "第 N 版" : "Take N"` —— 正是 W2470 语言宪法第三节点名的
+         * 「看起来像 i18n, 其实只认中文」: 日/法/西/阿语用户一律回落英文。
+         * 纯符号+数字不需要翻译, 这条路从根上不会再长出硬编码。 */
+        tip = "\u266a" + tk + (extra ? " " + String(extra).replace(/\u00a0/g, " ").trim() : "");
       } else if (isVisual) {
         visualSeq += 1;
         glyph = "🎞"; label = String(visualSeq);
@@ -820,7 +821,7 @@
         // CSSOS_WAVE_587 — 「原声(auto)」用作品真实声线名显示; 未知才退回「原声」。
         var ov = String(bar.dataset.originVoice || "").toLowerCase();
         var effVoice = (voice === "auto" && ov) ? ov : voice;
-        glyph = flagFor(lang); label = voiceName(effVoice); tip = label + " · " + nameFor(lang);
+        glyph = flagFor(lang); label = voiceName(effVoice); tip = label + " \u2022 " + nameFor(lang);
       } else {
         glyph = flagFor(lang); label = nameFor(lang); tip = label;
       }
@@ -843,7 +844,7 @@
         if (xtxt) { var xs = document.createElement("span"); xs.className = "cssos-xcount"; xs.textContent = xtxt; p.appendChild(xs); }
       }
       /* W2431b — 同上: cell 的 title 每次重绘都写(实测 101 条/秒), 内容几乎从不变。 */
-      var _pt = tip + (xc > 1 ? " · " + xtxt : "");
+      var _pt = tip + (xc > 1 ? " \u2022 " + xtxt : "");
       if (p.title !== _pt) p.title = _pt;
     });
     // ── 上下文引导胶囊(胶囊宪法 v2 / CSSOS_WAVE_678) ──

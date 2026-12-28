@@ -41,7 +41,7 @@ const flag = read("public/app.lang-flag-pills.js");
 ok("take 格子里 ♪ 与版本号之间不留间距",
    /\.cssos-cell-take \.lang-name\{margin-left:0 !important;\}/.test(flag),
    "那 5px 来自 .lang-name 的 margin-left(给旗帜+语言名准备的), ♪2 不该被拆开");
-ok("版本号与时长用中间圆点", /_sp\.textContent = "\\u00b7\\u00a0" \+ _dur;/.test(pill));
+ok("版本号与时长用实心圆点(W2473 由 \\u00b7 改 \\u2022)", /_sp\.textContent = "\\u2022\\u00a0" \+ _dur;/.test(pill));
 
 // ③c W2189 — 转化卡等到最后一版放完才弹
 const share = live(read("public/app.share-link-router.js"));

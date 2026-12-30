@@ -380,11 +380,19 @@
    * 形态格(幻灯/混合/真视频)也要换片源了(见下面 applyForm), 抽出来【复用同一份】,
    * 而不是在 applyForm 里再写一遍 —— 上面那三条硬规矩抄一遍就等于埋三个坑。 */
   var _detour = "";      // 本模块自己换上去的那条片源(见 backToMain)
+  /* W2558 — 此刻该放哪条画面, 给独播器(app.solo-player.js)问的。它每 2 秒把画面拉回
+   * 「作品默认视频」, 不知道胶囊已经换了版本 → 两边互相抢, 放 ♪2 时画面每 2 秒跳回一次
+   * 现场版(线上实测)。带作品 id: 换了作品就不算数, 防串台那条规矩不受影响。 */
+  var _want = null;      // { workId, url }
+  globalThis.cssosVisualWant = function (workId) {
+    return (_want && _want.workId === String(workId || "") && _want.workId === curWorkId()) ? _want.url : "";
+  };
   function switchToUrl(url) {
     var want = String(url || "").trim();
     if (!want) return;
     var v = document.getElementById("watch-video");
     if (!v) return;
+    _want = { workId: curWorkId(), url: want };
     var now = String(v.currentSrc || v.src || "");
     if (now && samePath(now, want)) return;          // 已经是这一版
     _detour = want;
@@ -436,6 +444,7 @@
     var now = String((v && (v.currentSrc || v.src)) || "");
     var mine = !!now && samePath(now, _detour);
     if (mine) switchToUrl((w && w.preview_video_url) || videoUrl(w));
+    else _want = null;
     _detour = "";
   }
 
@@ -511,6 +520,19 @@
    * 改成只在【本作品真有这一形态】时才认偏好。用户的主动选择仍然最高优先
    * (导演铁律: 用户干预 > 系统默认), 只是不再把一个作品的选择强加到另一个
    * 装不下它的作品上。 */
+  /* CSSOS_WAVE_2558 20261230 — 画面必须跟着 ♪ 走。
+   * Jing:「当播放到♪2, ♪3 的时候, 必须自动切换到相应的版本视频。」
+   *
+   * W2556 只让「现场版」格跟着 ♪; 手动点过一次【普通版】就写进全局偏好, 从此换到哪个 ♪、
+   * 下次打开都钉死在那一条上(线上实测)。有现场版的作品里, 手选的版本格现在只管
+   * 【这一部 + 正在放的这一颗 ♪】: 换 ♪ 或重开, 都回到自动配对。
+   * 没有现场版的作品照旧认全局偏好。 */
+  var _pin = null;                         // { workId, take, key }
+  function setPin(key) { _pin = { workId: curWorkId(), take: activeTake(), key: key }; }
+  function pinned(key) {
+    if (_pin && (_pin.workId !== curWorkId() || _pin.take !== activeTake())) _pin = null;   // 换过就作废, 换回来也不恢复
+    return !!_pin && _pin.key === key;
+  }
   function chosen(list) {
     var p = pref(), w = curWork(), cp = concertPick(w);
     var cpKey = cp ? verKey(cp) : "";        // W2556
@@ -519,7 +541,7 @@
         if (!cpKey) return p;
         // 选过「真视频」, 或选过现场版但现在放的是别的 ♪ → 由在播的 ♪ 决定。
         var picked = versionList(w).filter(function (v) { return verKey(v) === p; })[0];
-        return (p === "video" || liveTake(picked)) ? cpKey : p;
+        return (p === "video" || liveTake(picked) || (picked && !pinned(p))) ? cpKey : p;
       }
     }
     if (cpKey) return cpKey;
@@ -629,6 +651,7 @@
          * 切过去只会得到黑屏, 黑屏比少一格糟得多。 */
         if (!ok) return;
         setPref(f.key);                 // ← 用户手动选过 → 从此以它为准
+        setPin(f.key);                  // W2558
         /* W2556 — 现场版只配它对口型的那一版音乐: 正在放别的 ♪ 时点它, 连歌一起切过去。 */
         if (f.liveTake && f.liveTake !== activeTake()) {
           var tb = bar.querySelector('.cssos-cell-take[data-take="' + f.liveTake + '"]');

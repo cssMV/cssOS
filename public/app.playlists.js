@@ -884,6 +884,22 @@
       return list.items[state.index] || null;
     },
     alignTo,
+    /* W2565 — 用户在播放器里【亲手点了】第 n 版: 队列跟上, 放完接着放 n+1。
+     *
+     * 改前手点只有播放器知道, 队列还以为在 ♪1 → 点 ♪2 听完, 队列「前进」到 ♪2, 又放一遍。
+     * 只记账, 不广播(播放器已经切过去了)。只认用户的点击, 不认播放器自己的回报 ——
+     * 无条件信回报会把队列钉死在一首上, 见 step() 里 W2116 那段实测。 */
+    pickTake(workId, take) {
+      const list = state.lists[state.active];
+      const cur = list && list.items[state.index];
+      const id = String(workId || "").trim().replace(/__part_\d+$/, "");
+      const n = Math.floor(Number(take) || 0);
+      if (!cur || !id || String(cur.id) !== id || n < 1) return false;
+      state.take = n;
+      state.__atHead = false;
+      state.__awaitPlayerTake = false;
+      return true;
+    },
     seekTo(id) {
       /* CSSOS_WAVE_2186 20260925 — Jing:「必须先播放完该首歌所有的 take, 才能切歌到另一首歌。」
        *

@@ -382,6 +382,14 @@
     } catch (_e) { /* 让位失败绝不能挡住换歌 */ }
   }
 
+  /* W2565 — 用户亲手点的那一版, 告诉队列一声(放完才接得上下一版)。
+   * 只在点击里调: 队列自己推进、首次加载也走 switchToLanguage, 那些不算用户的选择。 */
+  function tellQueuePicked(take) {
+    try {
+      var pl = globalThis.cssosPlaylists;
+      if (pl && typeof pl.pickTake === "function") pl.pickTake(_workId, take);
+    } catch (_e) {}
+  }
   function switchToLanguage(track, take) {
     if (!track || track.status !== "ready") return;
     var url;
@@ -1060,7 +1068,7 @@
         : (target && target.status === "failed" ? tt("Render failed", "渲染失败")
            : target ? tt("Rendering…", "渲染中…") : tt("Not made yet", "尚未生成"));
       if (ready) {
-        b.addEventListener("click", function () { switchToLanguage(target, 1); render(_lastTracks); });
+        b.addEventListener("click", function () { tellQueuePicked(1); switchToLanguage(target, 1); render(_lastTracks); });
         b.addEventListener("contextmenu", function (ev) { ev.preventDefault(); setSecondSubtitle(target); });
         var _lpTimer = null;
         b.addEventListener("touchstart", function () {
@@ -1234,6 +1242,7 @@
         b.title = "\u266a" + tk + (_dur ? " \u2022 " + _dur : "");
         b.addEventListener("click", function (e) {
           e.stopPropagation();
+          tellQueuePicked(tk);
           switchToLanguage(cur, tk);
           render(_lastTracks);
         }, false);

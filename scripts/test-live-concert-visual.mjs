@@ -10,4 +10,17 @@ const all = [old, live, normal];
 assert.equal(at(0, all), "L"); assert.equal(at(1, all), "L"); assert.equal(at(2, all), "N"); assert.equal(at(3, all), "N");
 assert.equal(at(2, all, "other"), "L");          // 上一首留下的 ♪ 号不能带过来
 assert.equal(at(1, [old, normal]), null); assert.equal(at(2, []), null);
+// W2558 — 手选的版本只管这一颗 ♪; 换 ♪ 就跟着换画面。♪2 有自己的现场版时放 ♪2 的那条。
+const c2 = vm.createContext({}); vm.runInContext("var P='';var curWorkId=()=>'w1',pref=()=>P,curWork=()=>W,W;" + cut("function versionList", "/* W2549") + cut("function liveTake", "function verKey")
+  + "function verKey(v){return 'ver:'+v.lang}" + cut("  var _pin = null", "/* 真正切换画面层")
+  + ";this.run=(w,t,p,pin)=>{W=w;P=p;globalThis.__cssosActiveTakeCover={workId:'w1',take:t};if(pin)setPin(p);return chosen(w.video_versions.map(v=>({key:verKey(v)})).concat([{key:'slides'},{key:'video'}]))}", c2);
+const live2 = { lang: "live-take2", url: "L2", is_current: true };
+const run = (t, p, pin, vs = [old, live, live2, normal]) => c2.run({ video_versions: vs }, t, p, pin);
+assert.equal(run(1, ""), "ver:live-take1"); assert.equal(run(2, ""), "ver:live-take2"); assert.equal(run(3, ""), "ver:reshoot");
+assert.equal(run(1, "ver:reshoot"), "ver:live-take1");         // 以前存下的偏好不再钉死
+assert.equal(run(1, "ver:reshoot", true), "ver:reshoot");      // 刚点的: 这一颗 ♪ 上听用户的
+assert.equal(run(2, "ver:reshoot"), "ver:live-take2");         // 换 ♪ → 自动跟上
+assert.equal(run(1, "ver:reshoot"), "ver:live-take1");         // 换走再换回 ♪1 → 仍是自动配对
+assert.equal(run(1, "slides"), "slides");
+assert.equal(run(2, "ver:original", false, [old, normal]), "ver:original");   // 没有现场版: 照旧
 console.log("ok live-concert visual");

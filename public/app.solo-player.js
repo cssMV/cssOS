@@ -157,8 +157,11 @@
   function assert_(mySeq) {
     if (mySeq !== st.seq || !st.on) return;
     var v = el(V), a = el(A);
-    if (v && st.v && fileOf(v.currentSrc || v.getAttribute("src")) !== fileOf(st.v)) {
-      v.src = st.v; try { v.load && v.load(); } catch (_e) {}
+    /* W2558 — 用户在胶囊里换了画面版本 / 换 ♪ 自动配的画面, 也是真源(同一作品 id 才认)。 */
+    var wantV = st.v;
+    try { wantV = (typeof globalThis.cssosVisualWant === "function" && globalThis.cssosVisualWant(st.id)) || st.v; } catch (_e) {}
+    if (v && st.v && fileOf(v.currentSrc || v.getAttribute("src")) !== fileOf(wantV)) {
+      v.src = wantV; try { v.load && v.load(); } catch (_e) {}
       try { var p = v.play && v.play(); if (p && p.catch) p.catch(function () {}); } catch (_e) {}
       try { console.warn("[W1923] 画面被别人改过, 拉回真源"); } catch (_e) {}
     }

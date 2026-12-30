@@ -618,6 +618,7 @@
       // 下一次 step() 采纳一次播放器的回报(哨兵 -1 到底落在第几版, 只有它知道)
       state.__awaitPlayerTake = true;
     }
+    state.emitted = _wantLast ? null : { id: String(item.id || item.work_id || ""), take: state.take || 1 };
     try { globalThis.__cssosPendingTake = _wantLast ? -1 : (state.take || 1); } catch (_e) {}
     try {
       if (typeof globalThis.cssosBindToWorkId === "function") {
@@ -687,13 +688,25 @@
     return true;
   }
   function settlePending(list) {
-    if (state.pendingWork && list === state.lists[state.active] && list.items.length) alignTo(state.pendingWork);
+    if (!(state.pendingWork && list === state.lists[state.active] && list.items.length)) return;
+    alignTo(state.pendingWork);
+    /* W2566 — 列表还空着(访客的 "mine")或刚换了一份时, 用户已经手点过 ♪n: 对回游标后补记上。 */
+    const cur = list.items[state.index];
+    if (state.picked && cur && String(cur.id) === state.picked.id) state.take = state.picked.take;
+  }
+
+  /* W2566 — 同一首歌里换版: 先清掉它的续播位置。不清的话, 重新打开同一首时会先跳回上一版的尾巴,
+   * 再把那个位置带到下一版(线上实测: 接上的那一版从 5:40 开始)。换到别的歌不清, 进度照留。 */
+  function switchTake(cur) {
+    try { if (cur.id) globalThis.cssosResume?.clear?.(String(cur.id)); } catch (_e) {}
+    return emitSwitch(cur);
   }
 
   function step(direction /* +1 or -1 */) {
     const list = state.lists[state.active];
     if (!list || list.items.length === 0) return null;
     const len = list.items.length;
+    state.picked = null;                      // W2566 — 已计入 state.take, 用过即弃
     // W2538 — 停在「第一部之前」(刚打开的是整部作品的容器): 往下就是第一部本身。
     if (state.__atHead) {
       state.__atHead = false;
@@ -730,10 +743,10 @@
        * N=2 时这段与改前等价: take 1 → 2 → 归位翻页; 倒退 2 → 1 → 上一首末版。 */
       const nTake = takeCount(cur);
       if (direction > 0) {
-        if (state.take < nTake) { state.take += 1; return emitSwitch(cur); }
+        if (state.take < nTake) { state.take += 1; return switchTake(cur); }
         state.take = 1;                       // 听完最后一版 → 归位, 继续往下翻
       } else {
-        if (state.take > 1) { state.take -= 1; return emitSwitch(cur); }
+        if (state.take > 1) { state.take -= 1; return switchTake(cur); }
         // 从 ♪1 往回: 先翻到上一首, 再把指针停在它的【最后一版】(翻完由 emitSwitch 接手)
         state.__wantPrevTake2 = true;
       }
@@ -883,7 +896,17 @@
       if (!list) return null;
       return list.items[state.index] || null;
     },
-    alignTo,
+    alignTo(work) {
+      state.picked = null;                    // 重新打开一首歌 = 从头听, 上次手点的不算数
+      const ok = alignTo(work);
+      /* W2566 — 队列刚派出去的「放第 n 版」, 播放器打开它时会先换列表(setActive 把 take 归 1)
+       * 再来对游标。派工单还没被播放器取走 = 就是这一次 → 保住 n, 否则放完又重复第 n 版。 */
+      const cur = state.lists[state.active]?.items[state.index];
+      const e = state.emitted;
+      state.emitted = null;
+      if (ok && e && cur && String(cur.id) === e.id && Number(globalThis.__cssosPendingTake) === e.take) state.take = e.take;
+      return ok;
+    },
     /* W2565 — 用户在播放器里【亲手点了】第 n 版: 队列跟上, 放完接着放 n+1。
      *
      * 改前手点只有播放器知道, 队列还以为在 ♪1 → 点 ♪2 听完, 队列「前进」到 ♪2, 又放一遍。
@@ -894,7 +917,9 @@
       const cur = list && list.items[state.index];
       const id = String(workId || "").trim().replace(/__part_\d+$/, "");
       const n = Math.floor(Number(take) || 0);
-      if (!cur || !id || String(cur.id) !== id || n < 1) return false;
+      if (!id || n < 1) return false;
+      state.picked = { id, take: n };         // W2566 — 列表还没到位也先记着
+      if (!cur || String(cur.id) !== id) return false;
       state.take = n;
       state.__atHead = false;
       state.__awaitPlayerTake = false;

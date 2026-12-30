@@ -98,4 +98,17 @@ const seq = async (g, n) => { const o = []; for (let i = 0; i < n; i++) o.push((
   eq("点回 ♪1 → 放完接 ♪2", g.__cssosPendingTake, 2);
   await g.open(M("solo1"), "for-you"); await g.open(w, "for-you"); pl.pickTake?.("solo2", 3); await pl.next();   // 先换走再回来 = 从 ♪1 起
   eq("别的歌的点击不影响当前这首", g.__cssosPendingTake, 2); }
+{ // W2566 — 访客默认列表 mine 是空的: 手点时游标还没到位, 也不能丢
+  const w = M("solo1", { audio_track_2_url: "a2", takes: [1, 2, 3].map((n) => ({ url: `a${n}/s` })) });
+  for (const [n, want] of [[2, ["solo1", 3]], [3, ["solo2", 1]]]) {
+    const g = boot(); const pl = g.cssosPlaylists; g.cleared = []; g.cssosResume = { clear: (id) => g.cleared.push(id) };
+    await wait(60); await g.open(w, "mine"); g.__cssosTakeState = { workId: "solo1", take: n, count: 3, autoCount: 3 };
+    const empty = pl.items().length === 0; pl.pickTake?.("solo1", n); const it = await pl.next();
+    eq(`列表还空着时手点 ♪${n} → 接得对`, [empty, it?.id, g.__cssosPendingTake], [true, ...want]);
+    eq(`♪${n} 之后: 同首换版才清续播位置`, g.cleared, n < 3 ? ["solo1"] : []); }
+  const g = boot(); const pl = g.cssosPlaylists; await wait(60); await g.open(w, "mine");
+  g.__cssosTakeState = { workId: "solo1", take: 1, count: 3, autoCount: 3 };
+  await pl.next(); pl.setActive("for-you"); pl.alignTo(w); g.__cssosPendingTake = 0;   // 播放器打开时换了列表
+  const it = await pl.next();
+  eq("接到 ♪2 时换了列表 → 之后仍接 ♪3", [it?.id, g.__cssosPendingTake], ["solo1", 3]); }
 console.log(bad ? `${bad} FAILED` : "ALL PASS"); process.exit(bad ? 1 : 0);

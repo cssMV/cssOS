@@ -86,4 +86,16 @@ const seq = async (g, n) => { const o = []; for (let i = 0; i < n; i++) o.push((
 { const g = boot(); await wait(60); const pl = g.cssosPlaylists;
   pl.populate("for-you", market); pl.setActive("for-you");
   eq("面板灌列表时三部曲不消失", pl.items().filter((x) => x.root_work_id === "SHENG").length, 3); }
+{ const g = boot(); await wait(60); const pl = g.cssosPlaylists;   // W2565 — 手点 ♪2 放完又重放 ♪2
+  const w = M("three", { audio_track_2_url: "a2/three", takes: [1, 2, 3].map((n) => ({ url: `a${n}/three` })) });
+  await g.open(w, "for-you"); g.__cssosTakeState = { workId: "three", take: 2, count: 3, autoCount: 3 };
+  pl.pickTake?.("three", 2);
+  const a = await pl.next(); const at = g.__cssosPendingTake; const b = await pl.next();
+  eq("手点 ♪2 → 放完接 ♪3, 再离开这首", [a?.id, at, b?.id !== "three"], ["three", 3, true]);
+  await g.open(w, "for-you"); pl.pickTake?.("three", 3);
+  eq("手点最后一版 → 放完去下一首的 ♪1", [(await pl.next())?.id !== "three", g.__cssosPendingTake], [true, 1]);
+  await g.open(w, "for-you"); pl.pickTake?.("three", 3); pl.pickTake?.("three", 1); await pl.next();
+  eq("点回 ♪1 → 放完接 ♪2", g.__cssosPendingTake, 2);
+  await g.open(M("solo1"), "for-you"); await g.open(w, "for-you"); pl.pickTake?.("solo2", 3); await pl.next();   // 先换走再回来 = 从 ♪1 起
+  eq("别的歌的点击不影响当前这首", g.__cssosPendingTake, 2); }
 console.log(bad ? `${bad} FAILED` : "ALL PASS"); process.exit(bad ? 1 : 0);

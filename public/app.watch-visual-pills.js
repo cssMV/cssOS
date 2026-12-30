@@ -232,6 +232,37 @@
   /* W2549 — 合并进来的版本行 lang = "merged-<作品 id 前 8 位>"。带作品 id 是因为 cssos.visual.mode
    * 是全局偏好: 不带的话, 在这一首选的「第 5 版」会套到下一首合并作品上。 */
   function isMerged(v) { return String((v && v.lang) || "").indexOf("merged-") === 0; }
+  /* CSSOS_WAVE_2556 20261230 — 现场版(Live Concert)。
+   *
+   * Jing:「和普通版并列, 并默认播放现场版, 之后才播放普通版。」
+   *
+   * 现场版里主角是【对着 ♪1 的歌声张嘴】的, 换到 ♪2/♪3(另一次演唱, 长短都不同)口型就全错。
+   * 所以现场版的版本行 lang = "live-take<N>", N = 它对口型的那一版音乐:
+   *   放 ♪N → 现场版;  放别的 ♪ → 普通版(版本表里 is_current 的那一条非现场版)。
+   * 连播顺序 ♪1 → ♪2 于是自然就是「先现场版, 后普通版」。
+   * 没有现场版的作品, 下面两个函数返回 0 / null, 一切照旧。 */
+  function liveTake(v) {
+    var m = /^live-take(\d+)$/.exec(String((v && v.lang) || ""));
+    return m ? Number(m[1]) : 0;
+  }
+  /* 在播第几版音乐: 切 ♪ 的那一刻由胶囊登记(W2176)。带 workId, 换作品不会串。 */
+  function activeTake() {
+    try {
+      var c = globalThis.__cssosActiveTakeCover;
+      if (c && String(c.workId || "") === curWorkId()) return Number(c.take) || 1;
+    } catch (_e) {}
+    return 1;
+  }
+  /* 有现场版的作品, 此刻该放哪一条画面。 */
+  function concertPick(w) {
+    var vers = versionList(w), live = null, normal = null, tk = activeTake(), any = false;
+    vers.forEach(function (v) {
+      var n = liveTake(v);
+      if (n) { any = true; if (n === tk) live = v; }
+      else if (v.is_current === true && !normal) normal = v;
+    });
+    return any ? (live || normal) : null;
+  }
   function verKey(v) { return "ver:" + String(v.key || (String(v.lang || "") + "|" + v.version)); }
   /* CSSOS_WAVE_2474c — 哪一条版本行是【幻灯渲染版】。
    * 两个判据都认, 因为两者各自会漏:
@@ -365,6 +396,17 @@
     var wasPlaying = !v.paused;
     var ws = document.querySelector("#watch-panel .watch-screen") || document.querySelector(".watch-screen");
     if (ws) ws.classList.remove("watch-screen-audio-fallback");
+    /* W2556 — 换 src 会让上一条还没落地的 play() 以 AbortError 收场, 而
+     * app.video-slideshow-fallback.js 把 AbortError 也当成「浏览器不许播」→ 把画面藏掉,
+     * 之后没人还回来(实测 ♪2 切回 ♪1: 歌在唱, 画面一直藏着)。
+     * 新片子一能播就说明不是被拦, 把画面还回去; 真被拦的话下一次 play() 被拒会再藏。 */
+    v.addEventListener("canplay", function () {
+      try {
+        if (_detour !== want || !samePath(String(v.currentSrc || v.src || ""), want)) return;
+        if (ws) ws.classList.remove("watch-screen-audio-fallback");
+        if (typeof globalThis.__cssosFallbackShowVideo === "function") globalThis.__cssosFallbackShowVideo(v);
+      } catch (_e3) {}
+    }, { once: true });
     try {
       v.src = want;
       v.load();
@@ -387,6 +429,8 @@
    * 用户什么都没点, 画面就被换掉, 还会带出第二份声音。
    * 选片源是播放器的事; 这里只负责把自己从幻灯/版本格绕出去的那一步绕回来。 */
   function backToMain(w) {
+    var cp = concertPick(w);                 // W2556 — 有现场版: 按在播的 ♪ 决定, 不看 _detour
+    if (cp) { switchToUrl(cp.url); return; }
     if (!_detour) return;
     var v = document.getElementById("watch-video");
     var now = String((v && (v.currentSrc || v.src)) || "");
@@ -428,14 +472,21 @@
     /* 版本格只在【真视频被选中】时展开 —— 它们是真视频的下一层, 不是平级的第四种形态。
      * 两版以上才展开: 只有一版时多一格是噪音。 */
     var vers = versionList(w);
+    /* W2556 — 有现场版就把各版直接列出来(用户才看得见「现场版 / 普通版」并列):
+     * 现场版在前, 当前普通版次之, 其余照原顺序。 */
+    var hasLive = vers.some(liveTake);
+    if (hasLive) {
+      var rank = function (v) { return liveTake(v) ? 0 : (v.is_current === true ? 1 : 2); };
+      vers = vers.slice().sort(function (a, b) { return rank(a) - rank(b); });
+    }
     var sel = pref();
     /* W2549 — 同名合并的作品: 并进来的每一版画面都要选得到。它们多是幻灯, 没有「真视频」
      * 可展开, 所以直接列出来。其它作品的展开规则不变。 */
-    if (vers.length >= 2 && (vers.some(isMerged) || sel === "video" || String(sel).indexOf("ver:") === 0)) {
+    if (vers.length >= 2 && (hasLive || vers.some(isMerged) || sel === "video" || String(sel).indexOf("ver:") === 0)) {
       vers.forEach(function (ver) {
         out.push({
           key: verKey(ver), glyph: "\ud83c\udfa5", label: verLabel(ver),
-          spec: verSpec(ver), avail: true, isVer: true,
+          spec: verSpec(ver), avail: true, isVer: true, liveTake: liveTake(ver),
         });
       });
     }
@@ -461,10 +512,17 @@
    * (导演铁律: 用户干预 > 系统默认), 只是不再把一个作品的选择强加到另一个
    * 装不下它的作品上。 */
   function chosen(list) {
-    var p = pref();
+    var p = pref(), w = curWork(), cp = concertPick(w);
+    var cpKey = cp ? verKey(cp) : "";        // W2556
     for (var i = 0; i < list.length; i++) {
-      if (list[i].key === p && list[i].avail !== false) return p;
+      if (list[i].key === p && list[i].avail !== false) {
+        if (!cpKey) return p;
+        // 选过「真视频」, 或选过现场版但现在放的是别的 ♪ → 由在播的 ♪ 决定。
+        var picked = versionList(w).filter(function (v) { return verKey(v) === p; })[0];
+        return (p === "video" || liveTake(picked)) ? cpKey : p;
+      }
     }
+    if (cpKey) return cpKey;
     var byKey = {};
     list.forEach(function (f) { byKey[f.key] = f; });
     var order = ["video", "hybrid", "slides"];
@@ -542,7 +600,7 @@
     var sel = chosen(list);
 
     // 签名: 形态集合 + 选中项 + 规格文字。没变就不动 DOM(避免 MutationObserver 自激)。
-    var sig = list.map(function (f) { return f.key + ":" + (f.spec || ""); }).join(",") + "|" + sel;
+    var sig = list.map(function (f) { return f.key + ":" + (f.spec || ""); }).join(",") + "|" + sel + "|" + activeTake();
     /* W2549 — 签名没变【且格子还在】才跳过。语言轨晚到时 render() 会 innerHTML="" 整条重画,
      * 签名却留着 → 画面格被清掉后再也不补, 整个「画面」组是空的(线上实测)。 */
     if (bar.dataset.visualSig === sig && (!list.length || bar.querySelector(".cssos-cell-visual[data-visual]"))) return;
@@ -571,6 +629,11 @@
          * 切过去只会得到黑屏, 黑屏比少一格糟得多。 */
         if (!ok) return;
         setPref(f.key);                 // ← 用户手动选过 → 从此以它为准
+        /* W2556 — 现场版只配它对口型的那一版音乐: 正在放别的 ♪ 时点它, 连歌一起切过去。 */
+        if (f.liveTake && f.liveTake !== activeTake()) {
+          var tb = bar.querySelector('.cssos-cell-take[data-take="' + f.liveTake + '"]');
+          if (tb) tb.click();
+        }
         bar.dataset.visualSig = "";     // 强制下一次 sync 重画选中态
         applyForm(f.key);
         sync();
@@ -596,6 +659,10 @@
       });
     }
   }
+  /* W2556 — 换 ♪ 那一刻就重算画面, 不等 2 秒一次的轮询(否则 ♪2 开头还挂着现场版的口型)。 */
+  try { document.addEventListener("loadstart", function (e) {
+    if (e.target && e.target.id === "watch-audio-preview") setTimeout(function () { try { sync(); } catch (_e) {} }, 0);
+  }, true); } catch (_e) {}
   try { window.addEventListener("cssos:work-id-changed", function () {
     try { document.getElementById("watch-language-pill").dataset.visualSig = ""; } catch (_e) {}
     wire(); sync();

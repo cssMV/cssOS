@@ -42,6 +42,11 @@ let bad = 0;
 const eq = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(ok ? "PASS" : "FAIL", name, ok ? "" : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); };
 const seq = async (g, n) => { const o = []; for (let i = 0; i < n; i++) o.push((await g.cssosPlaylists.next())?.id); return o; };
 
+{ const g = boot(); await wait(60);                       // W2559 — 未登录访客: 默认列表 mine 是空的
+  const w = M("shared", { audio_track_2_url: "a2/shared" }); await g.open(w, "mine");
+  const it = await g.cssosPlaylists.next();
+  eq("访客打开分享的歌 → 放完 ♪1 接着是它自己的 ♪2", [it?.id, g.__cssosPendingTake], ["shared", 2]);
+  eq("♪2 放完才离开这首", (await seq(g, 1))[0] !== "shared", true); }
 { const g = boot(); await wait(60);
   await g.open(market[5], "for-you");
   eq("打开三部曲的根(容器) → 1→2→3 连播", await seq(g, 3), ["SHENG-1", "SHENG-2", "SHENG-3"]); }

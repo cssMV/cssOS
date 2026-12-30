@@ -7428,6 +7428,20 @@ const CIV_LANGUAGE_ENTRIES: ReadonlyArray<{ match: ReadonlyArray<string>; lang: 
   { match: ["西哥特"], lang: "got" },
   { match: ["汪达尔"], lang: "got" },
   { match: ["伦巴第"], lang: "it" },
+  /* W2555 (Jing「请把这些旧标签的语言和英文名也一起补上」) —— 前后端逐字同步, 同样排在表尾, 不碰已有映射。
+   * 乌古斯→tr: 《先祖库尔库特书》的书面语; 纳巴泰→ar。Global / Original / 未来 不是文明, 刻意不配, 仍跟随界面语言。 */
+  { match: ["乌兹别克"], lang: "uz" },
+  { match: ["乌古斯"], lang: "tr" },
+  { match: ["乍得"], lang: "ar" },
+  { match: ["卢奥"], lang: "luo" },
+  { match: ["智利"], lang: "es" },
+  { match: ["贝宁"], lang: "fon" },
+  { match: ["法国"], lang: "fr" },
+  { match: ["犹太"], lang: "he" },
+  { match: ["纳巴泰"], lang: "ar" },
+  { match: ["伊斯兰", "Islamic"], lang: "ar" },
+  { match: ["中美洲"], lang: "nah" },
+  { match: ["马里曼丁", "Mali Mande"], lang: "bm" },
 ];
 function civToLanguageServer(civilization: string): string {
   const s = String(civilization || "").trim();
@@ -7557,6 +7571,7 @@ const CIV_LANG_DISPLAY: Readonly<Record<string, string>> = {
   sr: "Serbian",
   // W2554 — 第十一批新增母语(ijc 是第八批漏写的英文名)
   ijc: "Izon (Ijaw)", syr: "Syriac (Neo-Aramaic)", ba: "Bashkir", bua: "Buryat", alt: "Southern Altai", nog: "Nogai", kaa: "Karakalpak", bal: "Balochi", ks: "Kashmiri", ab: "Abkhaz", av: "Avar", ig: "Igbo", igl: "Igala", nup: "Nupe", ki: "Gikuyu", niq: "Nandi (Kalenjin)", mas: "Maa (Maasai)", nym: "Nyamwezi", ach: "Acholi", xh: "isiXhosa", nso: "Sepedi (Northern Sotho)", chy: "Cheyenne", com: "Comanche", mus: "Mvskoke (Muscogee Creek)", sac: "Sauk (Meskwaki)", cro: "Crow (Apsáalooke)", pao: "Northern Paiute", oma: "Omaha-Ponca", wam: "Wampanoag (Wôpanâak)", kl: "Kalaallisut (Greenlandic)", mix: "Mixtec", zap: "Zapotec", tsz: "Purépecha", cjm: "Eastern Cham", iba: "Iban", as: "Assamese", mni: "Meitei (Manipuri)", sat: "Santali", kn: "Kannada", ty: "Tahitian", ane: "Xârâcùù (Kanak)", br: "Breton", kw: "Cornish", gv: "Manx", fo: "Faroese", fy: "West Frisian", hsb: "Upper Sorbian", krl: "Karelian", sc: "Sardinian", co: "Corsican", got: "Gothic", cr: "Plains Cree", bla: "Blackfoot", mnw: "Mon", shn: "Shan", ifk: "Tuwali Ifugao", mrw: "Maranao", ace: "Acehnese", bug: "Buginese", bbc: "Toba Batak", ban: "Balinese", buf: "Bushong (Kuba)", rnd: "Ruund (Lunda)",
+  luo: "Dholuo (Luo)", // W2555
 };
 function civLangDisplay(code: string): string { return CIV_LANG_DISPLAY[String(code || "").toLowerCase()] || ""; }
 

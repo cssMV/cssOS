@@ -544,6 +544,20 @@
     { match: ["西哥特"], lang: "got" },
     { match: ["汪达尔"], lang: "got" },
     { match: ["伦巴第"], lang: "it" },
+    /* W2555 (Jing「请把这些旧标签的语言和英文名也一起补上」) —— 前后端逐字同步, 同样排在表尾, 不碰已有映射。
+     * 乌古斯→tr: 《先祖库尔库特书》的书面语; 纳巴泰→ar。Global / Original / 未来 不是文明, 刻意不配, 仍跟随界面语言。 */
+    { match: ["乌兹别克"], lang: "uz" },
+    { match: ["乌古斯"], lang: "tr" },
+    { match: ["乍得"], lang: "ar" },
+    { match: ["卢奥"], lang: "luo" },
+    { match: ["智利"], lang: "es" },
+    { match: ["贝宁"], lang: "fon" },
+    { match: ["法国"], lang: "fr" },
+    { match: ["犹太"], lang: "he" },
+    { match: ["纳巴泰"], lang: "ar" },
+    { match: ["伊斯兰", "Islamic"], lang: "ar" },
+    { match: ["中美洲"], lang: "nah" },
+    { match: ["马里曼丁", "Mali Mande"], lang: "bm" },
   ];
 
   function civToLanguageModule(civilization) {
@@ -707,6 +721,8 @@
     "现代":        "Modern Era",
     "当代":        "Contemporary",
     "古代":        "Ancient",
+    /* W2555 — 旧标签的英文名(排在表尾, 不影响上面的子串匹配) */
+    "中华": "China", "中华文学": "Chinese Literature", "中土世界": "Middle-earth", "中美洲文明": "Mesoamerican Civilization", "乌兹别克": "Uzbek", "乌古斯": "Oghuz Turks", "乍得": "Chad", "伊斯兰文明": "Islamic Civilization", "凯尔特 Celtic": "Celtic", "凯尔特/前凯尔特文明": "Celtic and Pre-Celtic", "凯尔特文明": "Celtic Civilization", "北欧维京 Norse": "Norse", "卢奥": "Luo", "印尼爪哇": "Java, Indonesia", "史前欧洲": "Prehistoric Europe", "埃塞俄比亚": "Ethiopia", "安第斯": "Andes", "尼泊尔": "Nepal", "巴西": "Brazil", "巴西文明": "Brazil", "希伯来文明": "Hebrew Civilization", "意大利": "Italy", "托勒密埃及": "Ptolemaic Egypt", "斯拉夫神话": "Slavic Mythology", "斯瓦希里": "Swahili Coast", "智利": "Chile", "未来": "Future", "柬埔寨": "Cambodia", "毛利": "Māori", "毛利 Maori": "Māori", "波利尼西亚文明": "Polynesian Civilization", "泰国": "Thailand", "澳洲原住民": "Aboriginal Australia", "爪哇佛教文明": "Javanese Buddhist Civilization", "犹太文明": "Jewish Civilization", "祖鲁": "Zulu", "祖鲁 Zulu": "Zulu", "约鲁巴 Yoruba": "Yoruba", "约鲁巴文明": "Yoruba Civilization", "纳巴泰文明": "Nabataean Civilization", "维京": "Viking Age", "维多利亚文学": "Victorian Literature", "维多利亚英格兰": "Victorian England", "缅甸": "Myanmar", "缅甸东吁": "Toungoo Burma", "缅甸蒲甘": "Pagan, Burma", "腓尼基": "Phoenicia", "苏美尔": "Sumer", "苏美尔/两河 Mesopotamia": "Sumer and Mesopotamia", "菲律宾": "Philippines", "葡萄牙文明": "Portugal", "西方文明": "Western Civilization", "贝宁": "Benin", "近代英格兰": "Early Modern England", "近代西班牙": "Early Modern Spain", "阿克苏姆 Aksum": "Kingdom of Aksum", "阿散蒂": "Ashanti", "马来": "Malay World", "马里帝国": "Mali Empire", "马里曼丁 Mali Mande": "Mande (Mali)", "高棉吴哥": "Khmer Angkor", "高棉文明": "Khmer Civilization",
   };
 
   /**

@@ -390,7 +390,7 @@
       if (pl && typeof pl.pickTake === "function") pl.pickTake(_workId, take);
     } catch (_e) {}
   }
-  function switchToLanguage(track, take) {
+  function switchToLanguage(track, take, fromStart) {
     if (!track || track.status !== "ready") return;
     var url;
     if (globalThis.cssosTakes && typeof globalThis.cssosTakes.at === "function") {
@@ -496,6 +496,7 @@
         resumeAt = videoEl.currentTime;
       }
     } catch (_e) {}
+    if (fromStart) resumeAt = 0;   // W2566 — 队列接续下一版: 从头放; 只有用户手动切才保留位置
     if (audioEl) {
       if (!audioEl.src || !audioEl.src.endsWith(url)) {
         audioEl.src = url;
@@ -1179,7 +1180,7 @@
         if (_pt === -1) _pt = globalThis.__cssosTakeState.autoCount || takeObjs.length || 1;
         if (_pt >= 1 && _pt <= takeObjs.length && _activeTake !== _pt && cur && cur.status === "ready") {
           globalThis.__cssosPendingTake = 0;
-          switchToLanguage(cur, _pt);
+          switchToLanguage(cur, _pt, true);
         } else if (_pt >= 1) {
           globalThis.__cssosPendingTake = 0;   // 要的那一版不存在 → 丢掉, 别卡住下一次
         }

@@ -44747,7 +44747,8 @@ function structuredTreeHasMissingChildren(tree: any[]): boolean {
  * 为什么不直接用 user_works.updated_at: 它被批量内务刷过(11-20 一天 1712 行、12-15 一天 562 行),
  * 而真正的更新(给三部曲加现场版)反而没动它 —— 照它排, 声声慢会沉到几百名之后。
  *
- * 版本表里也有内务行(补记录 / 自动登记 / 旧版留存), 靠 note 排除。
+ * 版本表里也有内务行(补记录 / 旧版留存), 靠 note 排除。触发器(migration 128)的自动登记有两种:
+ * 「被覆盖时留存的旧版」不算, 「…的当前版」是真换了新画面, 要算。
  * 以后写补录脚本, note 里务必带 backfill 或 manual-only, 否则几百部老作品会一起冒到最前。
  * 字幕版本不算: 重对时间轴是修正, 不是新内容。 */
 function workFreshJoinSql(alias: string, idExpr = `${alias}.id`): string {
@@ -44757,7 +44758,7 @@ function workFreshJoinSql(alias: string, idExpr = `${alias}.id`): string {
                FROM work_media_versions v
                JOIN user_works vw ON vw.id = v.work_id AND vw.status <> 'deleted'
               WHERE v.kind IN ('video', 'cover', 'audio')
-                AND COALESCE(v.note, '') !~* '(backfill|回填|自动登记|孤儿|manual-only|before the 21:9|predates)'
+                AND COALESCE(v.note, '') !~* '(backfill|回填|留存的旧版|孤儿|manual-only|before the 21:9|predates)'
               GROUP BY 1
              UNION ALL
              SELECT cw.root_work_id, max(cw.created_at)

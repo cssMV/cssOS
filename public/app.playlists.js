@@ -263,6 +263,14 @@
     }
     return out.concat(rest.slice(i));
   }
+  /* 自己那一行(/mine)可能没有音频地址 —— 只有 /market 会回退到 preview_audio_url。
+   * 空字段用市场那一行补齐, 否则 normaliseItem 会把这部作品当成没有媒体丢掉。 */
+  function fillEmpty(own, mkt) {
+    if (!mkt || own === mkt) return own;
+    const out = { ...own };
+    for (const k of Object.keys(mkt)) if (out[k] == null || out[k] === "") out[k] = mkt[k];
+    return out;
+  }
   function pushUnique(list, have, rawItems, ownFlag) {
     for (const w of rawItems) {
       const it = normaliseItem(ownFlag == null ? w : { ...w, is_own: ownFlag });
@@ -338,7 +346,8 @@
         _pinnedGroup = flattenWorksTree(_mktRoots.slice(0, 1));
       }
       const _ownIds = new Set(flattenWorksTree(_mineRoots).map((w) => String(w.id)));
-      const _flat = flattenWorksTree(_roots);
+      const _mktById = new Map(flattenWorksTree(_mktRoots).map((w) => [String(w.id), w]));
+      const _flat = flattenWorksTree(_roots).map((w) => fillEmpty(w, _mktById.get(String(w.id))));
       pushUnique(list, have, _flat.map((w) => _ownIds.has(String(w.id)) ? { ...w, is_own: true } : w), null);
       /* W2089 — 把置顶的那一【组】提到队首(排在"自己的作品"之前)。
        *

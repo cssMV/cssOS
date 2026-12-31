@@ -25,6 +25,10 @@ const ids = out.map((w) => w.id).join();
 ok("置顶 → 三部曲 → 自己两天前的新作 → 其余: " + ids, ids === "crane,trilogy,myDraft,laozi,old,myOld");
 ok("自己那份优先, 不重复", out.filter((w) => w.id === "laozi").length === 1 && out.find((w) => w.id === "laozi").secret === 1);
 ok("市场拿不到时仍有自己的作品", merge([], mine).length === 3);
+const fill = new Function(grab("fillEmpty") + "\nreturn fillEmpty;")();
+const f = fill({ id: "a", audio_track_1_url: null, title: "own" }, { id: "a", audio_track_1_url: "x.mp3", title: "market" });
+ok("自己那份缺音频时用市场的补齐, 其余仍以自己为准", f.audio_track_1_url === "x.mp3" && f.title === "own");
+ok("合并队列真的用上了补齐", /flattenWorksTree\(_roots\)\.map\(\(w\) => fillEmpty\(/.test(pl));
 ok("客户端不再按 created_at 重排", !/mktFlat\.sort|mineFlat\.sort/.test(pl));
 
 const be = readFileSync("tvos/cssTV/CSSBackend.swift", "utf8");

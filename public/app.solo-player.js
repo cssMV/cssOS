@@ -165,8 +165,11 @@
       try { var p = v.play && v.play(); if (p && p.catch) p.catch(function () {}); } catch (_e) {}
       try { console.warn("[W1923] 画面被别人改过, 拉回真源"); } catch (_e) {}
     }
-    if (a && st.a && fileOf(a.currentSrc || a.getAttribute("src")) !== fileOf(st.a)) {
-      a.src = st.a; try { a.load && a.load(); } catch (_e) {}
+    /* W2581 — same for sound: a chosen ♪ or voice is the truth, not always ♪1. */
+    var wantA = st.a;
+    try { wantA = (typeof globalThis.cssosWantedAudio === "function" && globalThis.cssosWantedAudio(st.id)) || st.a; } catch (_e) {}
+    if (a && st.a && fileOf(a.currentSrc || a.getAttribute("src")) !== fileOf(wantA)) {
+      a.src = wantA; try { a.load && a.load(); } catch (_e) {}
       try { console.warn("[W1923] 音乐被别人改过, 拉回真源"); } catch (_e) {}
     }
     killOthers();

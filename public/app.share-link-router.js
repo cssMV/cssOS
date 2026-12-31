@@ -212,6 +212,8 @@
             var aa = document.getElementById("watch-audio-preview");
             if (!aa) return;
             var cur = String(aa.src || "");
+            // W2581 — a ♪ or voice chosen in these first seconds is not "clobbered", leave it.
+            if (globalThis.cssosWantedAudio && globalThis.cssosWantedAudio(work.id)) return;
             if (cur.indexOf(audioUrl) === -1) {
               aa.preload = "auto";
               aa.playsInline = true;

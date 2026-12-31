@@ -10657,7 +10657,9 @@ async function restartWatchGenerationFromCurrentLyricsModule(stageKey = "music")
 
 function structuredWatchQueueIsActiveModule() {
   const queue = globalThis.currentStructuredWatchQueue;
-  return !!(queue && Array.isArray(queue.items) && queue.items.length > 1);
+  if (!(queue && Array.isArray(queue.items) && queue.items.length > 1)) return false;
+  // W2581 — a queue left over from another work must not take the turn (see app.market-commerce.js).
+  return globalThis.structuredQueueOwnsCurrentWorkModule?.(queue) !== false;
 }
 
 let structuredWatchQueueAdvancePending = false;

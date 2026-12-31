@@ -1657,6 +1657,16 @@ function findRootWorkForPlaybackModule(works = [], targetWorkId = "") {
   );
 }
 
+/* W2581 — does this queue really own what is playing? The landing page fills it with "Latest works"; opening a
+ * song from a link left that queue behind, and at the end of ♪1 it took the turn, so ♪2 never came. */
+globalThis.structuredQueueOwnsCurrentWorkModule = function (queue) {
+  const now = String(globalThis.cssosPlaybackAuthority?.currentWorkId?.() || "").trim();
+  const item = queue?.items?.[Number(queue?.index || 0)];
+  if (!now || !item) return true;   // unknown → behave as before
+  const root = (id) => (typeof globalThis.cssosRootWorkId === "function" ? globalThis.cssosRootWorkId(id) : id);
+  return [item.work_id, item.id, item.local_id].some((id) => id && root(String(id).trim()) === root(now));
+};
+
 async function advanceStructuredWorkPlaybackModule() {
   const queue = globalThis.currentStructuredWatchQueue;
   if (!queue || !Array.isArray(queue.items) || queue.items.length < 2) return false;

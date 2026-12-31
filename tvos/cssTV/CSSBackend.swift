@@ -88,7 +88,11 @@ enum CSSBackend {
              * 这里给的是【远程 URL】: 播放由系统做, 不是扩展进程自己拉
              * (所以不受"扩展没有网络"的限制, 和封面必须落地成文件不是一回事)。
              * 也不落盘: 10 个视频几十上百 MB 塞进 tvOS 的 Caches, 换不来什么好处。 */
-            if let pv = w.displayPreviewVideo, !pv.isEmpty { d["preview_video"] = pv }
+            // W2585 — a live concert film, when the first part has one, is the better preview.
+            let lead = w.playbackParts.first ?? w
+            let live = await fetchLiveFilms(workId: lead.id)?
+                .first(where: { $0.fits(audioURL: lead.bestAudio ?? "", take: 1) })
+            if let pv = live?.url ?? w.displayPreviewVideo, !pv.isEmpty { d["preview_video"] = pv }
             /* CSSOS_WAVE_2231 20260927 — 清单里补上【描述三件套】。
              * Jing:「苹果 TV 显示的是标题和概述说明描述文字, 我们是否也可以那样?」
              * 顶排 .details 样式本来就有 summary / genre / duration / creationDate 四个位,
@@ -464,6 +468,41 @@ enum CSSBackend {
                 let duration_secs: Double?; let subtitle_url: String?; let cover_url: String?
             }
         }
+    }
+
+    // CSSOS_WAVE_2585 20261231 — live concert films on TV.
+    // The website reads them from the version list; TV only knew final_mv_url, so it kept showing the
+    // older video. Same pairing rule as app.watch-visual-pills.js: lang "live-take<N>@<audio hash>"
+    // belongs to that one recording, plain "live-take<N>" to the N-th take.
+    struct CSSLiveFilm: Equatable {
+        let url: String
+        let take: Int
+        let audioHash: String
+        func fits(audioURL: String, take t: Int) -> Bool {
+            audioHash.isEmpty ? take == t : audioURL.contains("aud-" + audioHash)
+        }
+        init?(lang: String?, url: String?) {
+            guard let l = lang, l.hasPrefix("live-take"), let u = url, !u.isEmpty else { return nil }
+            let p = l.dropFirst("live-take".count).split(separator: "@", maxSplits: 1)
+            guard let first = p.first, let n = Int(first), n > 0 else { return nil }
+            self.url = u; take = n; audioHash = p.count > 1 ? String(p[1]) : ""
+        }
+    }
+
+    private struct VersionsEnvelope: Codable {
+        let versions: V?
+        struct V: Codable { let video: [Row]? }
+        struct Row: Codable { let lang: String?; let url: String? }
+    }
+
+    /// Live concert films of one song. nil = the request failed (ask again later), [] = there are none.
+    static func fetchLiveFilms(workId: String) async -> [CSSLiveFilm]? {
+        guard !workId.isEmpty,
+              let url = URL(string: "\(baseURL)/api/works/\(workId)/versions") else { return [] }
+        var req = URLRequest(url: url); req.timeoutInterval = 4
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let env = try? JSONDecoder().decode(VersionsEnvelope.self, from: data) else { return nil }
+        return (env.versions?.video ?? []).compactMap { CSSLiveFilm(lang: $0.lang, url: $0.url) }
     }
 
     /// 拉作品的全部可播语言×声线轨(给影院语言胶囊)。

@@ -23,6 +23,8 @@ enum CSSBackend {
      *
      * 顺带: 每次只保留本轮用到的图, 旧图删掉 —— 顶排就 10 张, 不清理迟早堆成垃圾场。
      */
+    /// W2567 — 首页横幅与 Apple Top Shelf 共用这一个数(两边都取 feed 的前 N 部 = 同一批作品)。
+    static let featuredCount = 10
     static func writeTopShelfCache(_ works: [CSSWork]) {
         Task.detached(priority: .utility) { await writeTopShelfCacheAsync(works) }
     }
@@ -59,7 +61,7 @@ enum CSSBackend {
 
         var items: [[String: String]] = []
         var keep = Set<String>()
-        for w in works.prefix(10) {
+        for w in works.prefix(featuredCount) {
             guard let cover = w.coverURL, !cover.isEmpty, let curl = URL(string: cover) else { continue }
             // 文件名用封面 URL 的哈希 —— 同一张图不重复下载, 不同图必不同名。
             let name = "ts-\(stableHash(cover)).img"
@@ -260,21 +262,9 @@ enum CSSBackend {
         }
         // ① Today's Picks = 系统推荐: 用后端原生序(置顶/活媒体/curation 在前), 这才是"算法推荐"。
         rail("today", "Today's Picks", "sparkles", works)
-        // ② For You — 真视频优先, 其余从新到旧。
-        //   CSSOS_WAVE_1984d 20260826 — Jing:「TV 版还是旧数据, 没有《李清照·声声慢三部曲》。」
-        //   数据是新的(cache-control: no-store, 每次启动 .task 重拉) —— 是这里把它埋了:
-        //   原来一律按 created_at 倒序重排, 把后端排好的【真视频优先 → 置顶】整个丢掉。
-        //   三部曲 06-28, 在 48 条里被所有更新的作品压到下面, 大屏上根本翻不到。
-        //   W1281 当初这么排是对的(后端"媒体优先"档会把老成品顶到真正最新前面), 但那是
-        //   在后端还没有显式档位的年代; 现在后端有 is_real_video_mv 了, 只需把这一档抬出来,
-        //   其余仍旧从新到旧 —— W1281 的初衷一个字没丢。
-        //   同一个教训在 Web 端也栽过两次(buildWorkTree / mktFlat): 服务端排好的顺序,
-        //   客户端不要再无条件重排一遍。
-        rail("foryou", "For You", "flame.fill", works.sorted {
-            let a = ($0.isRealVideoMV ?? false), b = ($1.isRealVideoMV ?? false)
-            if a != b { return a }                                    // 真视频永远在前
-            return ($0.createdAt ?? "") > ($1.createdAt ?? "")        // 同档内最新优先
-        })
+        // ② For You — W2567 (Jing「凡是有更新的都算新作品, 排在前面」): 直接用服务端顺序
+        //   (置顶 → 最近更新)。客户端不再重排: 以前按 created_at 重排, 刚加了现场版的老作品会被埋掉。
+        rail("foryou", "For You", "flame.fill", works)
         // ③ Most Played — 占位排序(后端暂无播放数; TODO 接 play_count)。
         rail("most-played", "Most Played", "chart.bar.fill", works.sorted { $0.id.hashValue > $1.id.hashValue })
         // CSSOS_WAVE_1560 — Jing「右栏 1:1 映射侧栏所有分类(除 Home), 哪怕只有一个预告片; 空分类

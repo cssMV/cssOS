@@ -22,7 +22,7 @@ const i = api.indexOf('app.get("/api/works/market"');
 ok("找得到 market 路由(判据本身没瞎)", i > 0);
 const blk = api.slice(i, i + 40000);
 const pinIdx = blk.indexOf("w.admin_pinned_at DESC NULLS LAST");
-const realIdx = blk.indexOf("CASE WHEN w.is_real_video_mv THEN 0 ELSE 1 END) ASC");
+const realIdx = blk.search(/CASE WHEN w\.is_real_video_mv\s+OR w\.work_type = 'opera'/);
 ok("两个排序键都在(判据本身没瞎)", pinIdx > 0 && realIdx > 0);
 ok("置顶排在真视频之前", pinIdx > 0 && realIdx > 0 && pinIdx < realIdx,
    "反过来的话, 置顶再新也压不过任意一首真视频 —— 默认曲目就由 is_real_video_mv 决定了");

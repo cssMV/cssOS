@@ -1,6 +1,6 @@
 // CSSOS_WAVE_1172 / W1227 / W1231 / W1232 — 首页: HBO Max 风格。
 // 左侧 = 分类侧栏(Home/MV/歌剧/三部曲/短剧/电视剧/电影); 右侧主区:
-//   顶部 = featured hero(~5 部精选, 21:9 大幅, 方向键左右可切 + 6s 自动轮播 + 圆点);
+//   顶部 = featured hero(10 部精选, 与 Apple Top Shelf 同一批, 21:9 大幅, 方向键左右可切 + 6s 自动轮播 + 圆点);
 //   下面 = 多行 rails。选一首 → 进影院播放。
 
 import SwiftUI
@@ -191,7 +191,8 @@ struct ContentView: View {
     // W1576 — Jing: hero 尾部加回创作入口卡(与栏目尾卡一致, format 随分类锁定, 选中进导演台)。
     //   (W1367 曾为 App Store 3.1.1「对买闭嘴」移除; Jing 决定加回, 3.1.1「碰了再说」。)
     private var featured: [CSSWork] {
-        Array(works(for: category).prefix(5)) + [CSSWork.createCard(category.createFormat)]
+        // W2567 — Jing「和 Apple Top Shelf 一样设为 10」: 同一个数, 同一批, 见 CSSBackend.featuredCount。
+        Array(works(for: category).prefix(CSSBackend.featuredCount)) + [CSSWork.createCard(category.createFormat)]
     }
     private var rails: [CSSRail] {
         if category == .all { return CSSBackend.buildRails(allWorks) }
@@ -943,6 +944,8 @@ struct FeaturedHero: View {
     // W1284 — 显示顺序: 把 index(激活)转到第一位, 其后按 work 原序绕回。
     private var rotatedOrder: [Int] { (0..<n).map { (index + $0) % n } }
     private func positionInOrder(_ i: Int) -> Int { ((i - index) % n + n) % n }   // 0=第一位
+    /// W2567 — 这一枚写不写标题。枚数少时全写; 多了只写前四枚, 创作卡没有封面所以永远写。
+    private func showsTitle(_ i: Int) -> Bool { n <= 7 || positionInOrder(i) < 4 || works[i].isCreateCard }
     /// 下一个等待者(第二位): 边框呼吸提示"时间到我上位"。
     private func isNextWaiting(_ i: Int) -> Bool { n > 1 && positionInOrder(i) == 1 }
 
@@ -989,9 +992,14 @@ struct FeaturedHero: View {
                                      smallSize: 14, smallSpread: 95, smallN: 8, leftBias: true)   // W1314 — 反向左爆, 与右甩对冲
                         .frame(width: 120, height: 80).allowsHitTesting(false)
                 )
-            Text(works[i].isCreateCard ? tr("✨ Create") : (works[i].title ?? tr("Untitled")))
-                .font(.system(size: 16, weight: active ? .bold : .medium))
-                .lineLimit(1)
+            // W2567 — 横幅从 5 部加到 10 部(+创作卡 = 11 枚): 全写标题会冲出屏幕两侧。
+            //   前四枚(激活 + 接下来三枚)写标题并限宽, 后面的只留缩略图 → 10 部始终都看得见。
+            if showsTitle(i) {
+                Text(works[i].isCreateCard ? tr("✨ Create") : (works[i].title ?? tr("Untitled")))
+                    .font(.system(size: 16, weight: active ? .bold : .medium))
+                    .lineLimit(1)
+                    .frame(maxWidth: n > 7 ? (active ? 260 : 120) : nil)
+            }
         }
         .foregroundStyle(active ? Color.white : Color.white.opacity(0.72))
         .padding(.leading, active ? 16 : capR + 10)

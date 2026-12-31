@@ -240,6 +240,29 @@
     }
     return out;
   }
+  // W2567 — 一部作品最近一次【内容更新】的时刻(服务端 fresh_at); 老接口没有就退回创建时间。
+  function freshTs(w) {
+    return Date.parse(String(w?.fresh_at || w?.created_at || "")) || 0;
+  }
+  /* W2567 — 把 extra(自己的作品)里 base(市场)没有的根, 按服务端同一套键插进 base。
+   * base 内部的先后一律不动; 两边都有的用自己那份(带私有字段), 位置仍按市场。 */
+  function mergeRootsByFresh(base, extra) {
+    const ownById = new Map((extra || []).map((w) => [String(w?.id || ""), w]));
+    const inBase = new Set((base || []).map((w) => String(w?.id || "")));
+    const rest = (extra || []).filter((w) => w && !inBase.has(String(w.id || "")));
+    const month = Date.now() - 30 * 864e5;
+    const tier = (w) => w?.admin_pinned_at ? 0
+      : (w?.is_real_video_mv === true || w?.work_type === "opera" || freshTs(w) > month) ? 1 : 2;
+    const before = (a, b) => (tier(a) - tier(b)) || (freshTs(b) - freshTs(a));
+    rest.sort(before);
+    const out = [];
+    let i = 0;
+    for (const w of (base || [])) {
+      while (i < rest.length && before(rest[i], w) < 0) out.push(rest[i++]);
+      out.push(ownById.get(String(w.id)) || w);
+    }
+    return out.concat(rest.slice(i));
+  }
   function pushUnique(list, have, rawItems, ownFlag) {
     for (const w of rawItems) {
       const it = normaliseItem(ownFlag == null ? w : { ...w, is_own: ownFlag });
@@ -288,102 +311,35 @@
      * 最后把它提到整个队列的第 0 位, 排在自己的作品之前。 */
     let _pinnedGroup = [];
     try {
-      // 1 · 登录用户: 先放自己的作品 (最新→最旧)
+      /* W2567 (Jing 2026-12-30)「凡是有更新/更改的都应该算是新作品, 理应排在前面 ……
+       *   《声声慢三部曲》就应该排在置顶的《白鹤报恩》之后。」
+       *
+       * 顺序的唯一真源是【服务端】(/api/works/market 的 ORDER BY: 置顶 → 新鲜档 → 活媒体 → fresh_at)。
+       * 这里以前按 created_at 各自重排两段, 又把"自己的作品"整段垫在前面 —— 于是一部 6 月建、
+       * 今天刚加了现场版的三部曲永远沉在底下。现在: 市场的顺序一个字不动; 自己的作品里
+       * 市场没有的那些(未公开 / 未定价)按同一套键插进去。刚创作完的自然就在最前。 */
+      const _mineRoots = [];
+      let _mktRoots = [];
       if (loggedIn) {
         try {
-          // CSSOS_WAVE_253 20260520 — Jing: 拉满 (服务端上限 1000), 不要默认
-          // 的 20 条 —— 否则队列被截断, loop_all 在末尾早早回头. 要播完
-          // 全部可播放作品(normaliseItem 已过滤无媒体的)才按模式回头.
+          // W253 — 拉满(服务端上限 1000), 默认 20 条会把队列截断。
           const p = await fetchWorksWithRetry("/api/works/mine?limit=1000");
-          if (p) {
-            anySuccess = true;
-            const mineFlat = flattenWorksTree(p?.data?.works || p?.works || []);
-            /* CSSOS_WAVE_1970h 20260826 — Jing:「用户进入平台, 默认优先播放真视频 MV。」
-             * For You 的拼装顺序是【先自己的作品, 再平台精选】, 而自己那段原来只按时间排 ——
-             * 于是登录用户永远先播自己最新的作品, 真视频优先在这一段被绕过。
-             * 用与市场段【同一套三档判据】, 两段行为一致:
-             *   0 显式标记(亲手分镜合成的整片真视频) > 1 老判据认出的视频 > 2 其余
-             * 同档内仍是最新优先, 不动 W1885 的结论。 */
-            const _tierM = (w) => (w?.is_real_video_mv === true) ? 0
-                               : (String(w?.visual_kind || "").toLowerCase() === "video") ? 1 : 2;
-            mineFlat.sort((a, b) => {
-              const ta = _tierM(a), tb = _tierM(b);
-              if (ta !== tb) return ta - tb;
-              return (Date.parse(String(b?.created_at || "")) || 0) -
-                     (Date.parse(String(a?.created_at || "")) || 0);
-            });
-            pushUnique(list, have, mineFlat, true);
-          }
+          if (p) { anySuccess = true; _mineRoots.push(...(p?.data?.works || p?.works || [])); }
         } catch (_e) { /* mine fetch failed — fall through to market */ }
       }
-      // 2 · 追加平台精选 feed (所有人), 去重 — 永远有内容连播
       try {
         const p = await fetchWorksWithRetry("/api/works/market?limit=1000");
-        if (p) {
-          anySuccess = true;
-          const mktFlat = flattenWorksTree(p?.data?.works || p?.works || []);
-          /* W2089 — 必须在下面任何 sort 之前取, 否则拿到的就不是服务端的置顶序了。
-           * 服务端按 COALESCE(pinned_at, admin_pinned_at) DESC 排, 所以 mktFlat[0] 就是
-           * 平台置顶的那一首(接口没返回 pin 字段, 只能也【应该】认服务端顺序)。
-           * 取【整组】而不是一个 id: 置顶的是三部曲时, 根节点不在播放列表里(容器无媒体),
-           * 只找根的话永远找不到。整组 = 根 + 同 root_work_id 的所有分集。 */
-          const _h = mktFlat[0];
-          if (_h && _h.id) {
-            const _hRoot = String(_h.root_work_id || _h.id || "");
-            _pinnedGroup = mktFlat.filter((w) => w && (String(w.id) === String(_h.id)
-              || String(w.root_work_id || "") === _hRoot));
-          }
-          /* CSSOS_WAVE_1885 20260823 —— Jing:「为什么不是从最新到最旧播放?现在的播放顺序是什么?」
-           *
-           * 旧注释写着"market 已按服务端顺序(热门/最新), 不再二次排序" —— 这个假设是错的。
-           * 浏览器实测(623 首队列): 队首是 2026-05-27, 而最新的作品是 2026-08-23, 它被排在
-           * 【第 301 位】; 8-19 的在 #389, 7-13 的在 #481。整条队列有 36 个逆序跳变
-           * (05-06 → 06-03 → 04-29 → 05-26 …), 因为服务端是按"精选/热门"分组返回的,
-           * 组内才有时间序 —— 从来就不是全局最新优先。
-           *
-           * 于是最新作品要等三百首之后才轮到, 用户观感就是"永远在放那几首老的"。
-           * 修法: 追加前按 created_at 全局倒序。这只排 market 这一段, 不动用户自己的作品
-           * (那段本来就已倒序, 且必须继续排在最前 —— 自己的新作品优先看到)。 */
-          /* CSSOS_WAVE_1970e 20260826 — Jing:「用户进入平台, 默认优先播放真视频 MV。」
-           *
-           * 服务端(W1970)已经把 is_real_video_mv 排在最前, 但【这一行把它抹掉了】——
-           * W1885 当时为了治"最新作品排到第 301 位"加了这次按 created_at 全局倒序,
-           * 结果连真视频优先一起重排没了。两条都要: 先真视频, 同组内再最新优先。
-           *
-           * 判据用 visual_kind === 'video'(市场接口已返回), 不另外造字段。 */
-          /* 三档, 不是两档 —— 这一点很关键:
-           *   0 显式标记 is_real_video_mv  = 我们【亲手分镜、逐镜生成、合成整片】的真视频 MV
-           *   1 visual_kind === 'video'    = 老判据(URL 带 te-trailer / film-)认出来的视频,
-           *                                  多半是预告片/片段, 不是整片
-           *   2 其余
-           * 只分两档的话,「时间的帝国」那几部预告片按老判据也算 video, 且更新 → 压在前面,
-           * 于是《李清照》永远轮不到。显式标记必须压过 URL 猜测。 */
-          const _tier = (w) => (w?.is_real_video_mv === true) ? 0
-                             : (String(w?.visual_kind || "").toLowerCase() === "video") ? 1 : 2;
-          /* CSSOS_WAVE_1984b 20260826 — Jing:「设定《声声慢三部曲》为默认播放的三部曲。」
-           *   排序修对之后, 三部曲三集确实占据了列表前三位, 但顺序是【倒的】:
-           *   怎一个愁字(第三部) → 旧时相识(第二部) → 寻寻觅觅(第一部) ——
-           *   因为同档内的 tiebreaker 是 created_at DESC, 而分集正是按 1→2→3 先后生成的。
-           *   三部曲必须从第一部开始播, 不是从最后拍完的那部开始。
-           *
-           *   修法: 同属一部作品(root_work_id 相同)时改用 sequence_index 升序;
-           *   跨作品仍旧 created_at DESC —— Jing 的「最新作品优先」是【作品之间】的规则,
-           *   不该被推广到【一部作品内部的分集】(这正是我反复犯的"把单向规则对称化")。 */
-          const _root = (w) => String(w?.root_work_id || "").trim();
-          mktFlat.sort((a, b) => {
-            const ta = _tier(a), tb = _tier(b);
-            if (ta !== tb) return ta - tb;
-            const ra = _root(a), rb = _root(b);
-            if (ra && ra === rb) {
-              const sa = Number(a?.sequence_index || 0), sb = Number(b?.sequence_index || 0);
-              if (sa !== sb) return sa - sb;                       // 同一部作品: 分集正序
-            }
-            return (Date.parse(String(b?.created_at || "")) || 0) -
-                   (Date.parse(String(a?.created_at || "")) || 0);  // 跨作品: 最新优先
-          });
-          pushUnique(list, have, mktFlat, null);
-        }
+        if (p) { anySuccess = true; _mktRoots = p?.data?.works || p?.works || []; }
       } catch (_e) {}
+      const _roots = mergeRootsByFresh(_mktRoots, _mineRoots);
+      /* 置顶那一【组】(根 + 分集)。三部曲的根没有媒体, 进不了播放列表, 所以要整组。
+       * 只认市场首位: 它才是平台置顶。 */
+      if (_mktRoots[0] && _mktRoots[0].id) {
+        _pinnedGroup = flattenWorksTree(_mktRoots.slice(0, 1));
+      }
+      const _ownIds = new Set(flattenWorksTree(_mineRoots).map((w) => String(w.id)));
+      const _flat = flattenWorksTree(_roots);
+      pushUnique(list, have, _flat.map((w) => _ownIds.has(String(w.id)) ? { ...w, is_own: true } : w), null);
       /* W2089 — 把置顶的那一【组】提到队首(排在"自己的作品"之前)。
        *
        * 两个实测到的坑, 少一个都不成:
@@ -433,12 +389,7 @@
       const payload = await res.json().catch(() => null);
       const works = payload?.data?.works || payload?.works || [];
       const flat = flattenWorksTree(works);   // W2538 — 带上「第几部/共几部」, 否则认不出是同一部作品
-      // Newest → oldest by default. Reverse mode flips during iteration.
-      flat.sort((a, b) => {
-        const ta = Date.parse(String(a?.created_at || "")) || 0;
-        const tb = Date.parse(String(b?.created_at || "")) || 0;
-        return tb - ta;
-      });
+      // W2567 — 服务端已按「置顶 → 最近更新」排好, 客户端不再重排。
       const have = new Set(list.items.map((it) => it.id));
       for (const w of flat) {
         const it = normaliseItem({ ...w, is_own: true });

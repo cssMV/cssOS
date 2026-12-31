@@ -58837,7 +58837,14 @@ app.get("/api/works/market", async (req, res) => {
            --   w.preview_audio_url / preview_video_url 列上(非 work_assets 表), 旧 CASE 只查 fm/a1/a2
            --   资产 → 误判'死媒体'降到底档 → 超 3 天宽限被埋出 feed 限额。音频本可播(serializer 兜底
            --   preview_audio_url)。把 preview 列也算进'活媒体'判断 → 多部作品根正常按时间冒头。
+           -- CSSOS_WAVE_2569 20261230 — 三部曲 / 歌剧的根是容器, 媒体全在分部上 → 根自己恒为空 → 整部被误判成
+           --   死媒体沉到所有单曲之后(《声声慢三部曲》刚更新却排第 57)。分部里有可播媒体 = 整部可播。
            (CASE WHEN COALESCE(fm_asset.url, a1_asset.url, a2_asset.url, w.preview_audio_url, w.preview_video_url, '') LIKE '%cssstudio.app%'
+                   OR EXISTS (SELECT 1 FROM user_works cw
+                                LEFT JOIN work_assets ca ON ca.work_id = cw.id AND ca.asset_type IN ('final_mv', 'audio_track_1')
+                               WHERE cw.root_work_id = w.id AND cw.id <> w.id AND cw.status <> 'deleted'
+                                 AND COALESCE(ca.url, cw.preview_audio_url, cw.preview_video_url, '') LIKE '%cssstudio.app%'
+                                 AND NOT EXISTS (SELECT 1 FROM work_assets cmd WHERE cmd.work_id = cw.id AND cmd.asset_type = 'media_dead'))
                    OR (COALESCE(fm_asset.url, a1_asset.url, a2_asset.url, w.preview_audio_url, w.preview_video_url, '') = ''
                        AND w.created_at > now() - interval '3 days')
                  THEN 0 ELSE 1 END) ASC,

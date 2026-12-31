@@ -102,6 +102,13 @@ struct PlayerView: View {
     /// 当前播到第几个 ♪(0-based)。换分部 / 换语言轨都归 0。
     @State private var takeIndex: Int = 0
     @State private var selectedTrackId: String?
+    // W2585 — live concert films per song id, plus what is really playing right now.
+    @State private var liveFilms: [String: [CSSBackend.CSSLiveFilm]] = [:]
+    @State private var playingAudio = ""
+    @State private var playingVideo = ""
+    /// The viewer picked another picture for this work. Not remembered: a choice saved before live films
+    /// existed must not hide them, so every newly opened work starts with its live film again.
+    @State private var liveOff = false
     @Environment(\.dismiss) private var dismiss
 
     /* CSSOS_WAVE_2231 20260927 — 胶囊改成【按确认键才浮现】。
@@ -151,6 +158,10 @@ struct PlayerView: View {
         return tr.takes
     }
     private var currentPart: CSSWork { parts[min(partIndex, max(parts.count - 1, 0))] }
+    /// W2585 — the live film lip-synced to the recording that is playing, if there is one.
+    private var liveFilm: CSSBackend.CSSLiveFilm? {
+        (liveFilms[currentPart.id] ?? []).first { $0.fits(audioURL: playingAudio, take: takeIndex + 1) }
+    }
 
     var body: some View {
         ZStack {
@@ -167,14 +178,14 @@ struct PlayerView: View {
                  * 【音频一概不动】—— 四轨分离铁律: 换画面不该影响声音, 换的只是这一层。 */
                 ZStack {
                     let mode = chosenVisual
-                    if mode != "video" {
+                    if mode != "video" && mode != "live" {
                         SlideshowLayer(frames: currentPart.slideFrames,
                                        alignment: currentPart.coverAlignment)
                     }
                     // W1344 — 短视频播完即转封面/幻灯(videoEnded), 不再循环铺满。
                     if let vp = videoPlayer, !videoEnded {
                         VideoSurface(player: vp)
-                    } else if mode == "video", let cover = currentPart.coverURL, let url = URL(string: cover) {
+                    } else if mode == "video" || mode == "live", let cover = currentPart.coverURL, let url = URL(string: cover) {
                         // 真视频形态下没有幻灯垫底 —— 视频不在时至少给封面, 别露黑屏。
                         AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.black }
                     }
@@ -717,8 +728,13 @@ struct PlayerView: View {
         partIndex = 0
         Task {
             let h = await CSSBackend.hydrate(raw)
+            // W2585 — know the first part's live film before starting, so the older video never flashes by.
+            let first = h.playbackParts.first?.id ?? h.id
+            let films = await CSSBackend.fetchLiveFilms(workId: first)
             await MainActor.run {
                 guard queueIndex == idx else { return }   // 期间又切了别的 → 放弃这次
+                if let f = films { liveFilms[first] = f }
+                liveOff = false
                 work = h
                 loadPart(0)
             }
@@ -738,7 +754,11 @@ struct PlayerView: View {
         partIndex = idx
         let part = parts[min(idx, max(parts.count - 1, 0))]
 
-        if let v = part.bestVideo, let vurl = URL(string: v) {   // W1329 — 兜底 preview 列
+        playingAudio = part.bestAudio ?? ""
+        playingVideo = ""
+        loadLiveFilms(from: idx)
+        if let v = wantedVideo, let vurl = URL(string: v) {   // W1329 — 兜底 preview 列; W2585 — 现场版优先
+            playingVideo = v
             let p = AVPlayer(url: vurl)
             // W1470 — 只在【有独立音轨】时静音视频(音乐 MV 画音分层); 叙事预告声音烧在视频里
             //   (有声有画, 无独立 audioURL)→ 不静音, 用视频自带声。
@@ -880,15 +900,19 @@ struct PlayerView: View {
         let kind = (w.visualKind ?? "").lowercased()
         let slides = w.slideFrames
         let n = max(w.visualFrames ?? slides.count, 1)
-        let res = resolutionLabel
+        let playing = resolutionLabel
+        let res = chosenIsLive ? "" : playing   // the size read from the player belongs to the picture on screen
+        // W2585 — the live film comes first, so it is also the default (Jing: play the live version first).
+        let live = liveFilm == nil ? [] : [VisualForm(key: "live", label: tr("Live Concert"),
+                                                      spec: chosenIsLive ? playing : "", icon: "music.mic")]
         switch kind {
         case "video":
-            return [VisualForm(key: "video", label: tr("Real video"), spec: res, icon: "film")]
+            return live + [VisualForm(key: "video", label: tr("Real video"), spec: res, icon: "film")]
         case "hybrid":
-            return [VisualForm(key: "hybrid", label: tr("Hybrid video"), spec: res, icon: "film.stack"),
+            return live + [VisualForm(key: "hybrid", label: tr("Hybrid video"), spec: res, icon: "film.stack"),
                     VisualForm(key: "slides", label: tr("Slideshow"), spec: tr("{n} img", ["n": "\(n)"]), icon: "photo.on.rectangle")]
         default:
-            return [VisualForm(key: "slides", label: tr("Slideshow"), spec: tr("{n} img", ["n": "\(n)"]), icon: "photo.on.rectangle")]
+            return live + [VisualForm(key: "slides", label: tr("Slideshow"), spec: tr("{n} img", ["n": "\(n)"]), icon: "photo.on.rectangle")]
         }
     }
 
@@ -907,8 +931,13 @@ struct PlayerView: View {
     }
 
     /// 选中哪一种: 用户选过的优先, 否则最高形态(列表第一个 = 最新生成的那一层)。
+    private var chosenIsLive: Bool { liveFilm != nil && !liveOff }
+    /// W2585 — the picture that belongs on screen now: live film for its own recording, otherwise the work's video.
+    private var wantedVideo: String? { chosenIsLive ? liveFilm?.url : currentPart.bestVideo }
+
     private var chosenVisual: String {
-        let list = visualForms
+        if chosenIsLive { return "live" }
+        let list = visualForms.filter { $0.key != "live" }
         if !visualMode.isEmpty, list.contains(where: { $0.key == visualMode }) { return visualMode }
         let pref = UserDefaults.standard.string(forKey: Self.visualPrefKey) ?? ""
         if !pref.isEmpty, list.contains(where: { $0.key == pref }) { return pref }
@@ -924,9 +953,46 @@ struct PlayerView: View {
     }
 
     private func pickVisual(_ key: String) {
-        visualMode = key
-        UserDefaults.standard.set(key, forKey: Self.visualPrefKey)   // 跨作品记住
+        liveOff = key != "live"
+        if key != "live" {
+            visualMode = key
+            UserDefaults.standard.set(key, forKey: Self.visualPrefKey)   // 跨作品记住
+        }
+        applyWantedVideo()
         schedulePillHide()
+    }
+
+    /// W2585 — put the wanted picture on screen without touching the song. Does nothing when it is already there.
+    private func applyWantedVideo() {
+        guard let v = wantedVideo, v != playingVideo, let vurl = URL(string: v) else { return }
+        // Without a separate song the video carries the sound and drives the queue: leave it alone.
+        guard let ap = audioPlayer else { return }
+        playingVideo = v
+        videoPlayer?.pause()
+        let p = AVPlayer(url: vurl)
+        p.isMuted = true
+        p.actionAtItemEnd = .none
+        videoEnded = false
+        videoPixelHeight = 0
+        videoPlayer = p
+        readVideoResolution()
+        let t = ap.currentTime()
+        if t.isValid, t.seconds.isFinite, t.seconds > 0.3 { p.seek(to: t) }
+        if ap.timeControlStatus != .paused { p.play() }
+    }
+
+    /// W2585 — fetch the live films of this part and the next one; results are kept per song id.
+    private func loadLiveFilms(from idx: Int) {
+        let ids = [idx, idx + 1].filter { $0 < parts.count }.map { parts[$0].id }.filter { liveFilms[$0] == nil }
+        for id in ids {
+            Task {
+                guard let f = await CSSBackend.fetchLiveFilms(workId: id) else { return }
+                await MainActor.run {
+                    liveFilms[id] = f
+                    if currentPart.id == id { applyWantedVideo() }
+                }
+            }
+        }
     }
 
     /* 读解码器的真实像素高。AVPlayer 的轨道要异步载, 所以在起播后调一次。
@@ -1072,6 +1138,7 @@ struct PlayerView: View {
         takeIndex = 0
         // 挂载逻辑与 playTake 共用一份(W2219 提出的 attachAudio), 不再在这里各写一遍。
         attachAudio(aurl)
+        applyWantedVideo()   // W2585 — the live film only fits its own recording
         // 视频回 0 与新音轨对齐(短视频会重新铺满)。
         videoEnded = false
         videoPlayer?.seek(to: .zero)
@@ -1148,6 +1215,7 @@ struct PlayerView: View {
         guard k >= 0, k < list.count, let aurl = URL(string: list[k].url) else { return }
         takeIndex = k
         attachAudio(aurl)
+        applyWantedVideo()   // W2585 — the live film only fits its own recording
         videoEnded = false
         videoPlayer?.seek(to: .zero)
         audioPlayer?.play()
@@ -1174,6 +1242,7 @@ struct PlayerView: View {
         if let e = endObserver { NotificationCenter.default.removeObserver(e); endObserver = nil }
         audioPlayer?.pause(); audioPlayer = nil
         let p = AVPlayer(url: aurl)
+        playingAudio = aurl.absoluteString
         audioPlayer = p
         if let item = p.currentItem { meter.attach(to: item) }
         let interval = CMTime(seconds: 0.2, preferredTimescale: 600)

@@ -43,6 +43,15 @@
   // 当前音频是否还在【本作品的某个 stem 上】(原唱 OR 伴奏)→ 用户切人声/伴奏不算"跑偏", 看门狗不夺回。
   function onTrack(cur) { return matchUrl(cur, _enforcedOrigUrl) || matchUrl(cur, _enforcedInstrUrl); }
 
+  /* W2580 — the recording the player has already chosen for this work (queue moved on to ♪2, or the user tapped
+   * a voice / a ♪). It beats pickTrack(), which can only guess "♪1 of the preferred voice". */
+  function chosenFor(workId) {
+    try {
+      var c = globalThis.__cssosChosenAudio;
+      return c && c.url && rootId(String(c.workId || "")) === workId ? c : null;
+    } catch (e) { return null; }
+  }
+
   function aEl() { return document.getElementById("watch-audio-preview"); }
   function vEl() { return document.getElementById("watch-video"); }
   function isNativeApp() { try { return document.documentElement.classList.contains("cssos-app"); } catch (e) { return false; } }
@@ -222,13 +231,15 @@
         clearAudioTo(workId, "本作品无可播音频");
         return;
       }
-      var orig = sel.take === 2 ? sel.track.alt_audio_url : sel.track.audio_url;
+      var chosen = chosenFor(workId);   // W2580 — read after the fetch, so it is the latest choice
+      var orig = chosen ? chosen.url : sel.take === 2 ? sel.track.alt_audio_url : sel.track.audio_url;
       if (!orig) { clearAudioTo(workId, "轨上没有 audio_url"); return; }
-      var instr = String(sel.track.instrumental_url || "");
+      var instr = String((chosen ? chosen.instrumental : sel.track.instrumental_url) || "");
       // CSSOS_WAVE_672 ① — 给前端「Vocals/Instrumental」胶囊喂源(resolveStemUrls 读这俩全局)。
       try { globalThis.currentPreviewAudioOriginalUrl = orig; globalThis.currentPreviewAudioInstrumentalUrl = instr; } catch (e) {}
       // 卡拉 OK 偏好: 用户选了伴奏 → 本作品(及后续每首)都放伴奏。无伴奏则回退原唱。
-      var url = (stemPref() === "instrumental" && instr) ? instr : orig;
+      // W2580 — the backing track belongs to ♪1; never load it in place of a chosen ♪2/♪3.
+      var url = (stemPref() === "instrumental" && instr && !(chosen && chosen.take > 1)) ? instr : orig;
       _enforcedOrigUrl = orig; _enforcedInstrUrl = instr;
       if (v) { try { v.muted = true; } catch (e) {} } // 分离作品: 视频永远静音, 声音只走 audio
       var cur = String(a.currentSrc || a.src || "").trim();
@@ -257,6 +268,13 @@
             var aa = aEl(); if (!aa) return;
             var cur = String(aa.currentSrc || aa.src || "").trim();
             // 仍在本作品某 stem(原唱/伴奏)上 = 没跑偏(用户切卡拉 OK 不算)。只有真换走才夺回。
+            /* W2580 — the player may choose another ♪ or voice after we loaded ours. Follow it, don't fight it. */
+            var now = chosenFor(workId);
+            if (now && now.url !== _enforcedOrigUrl) {
+              _enforcedOrigUrl = now.url; _enforcedInstrUrl = String(now.instrumental || "");
+              url = _enforcedUrl = now.url;
+              try { globalThis.currentPreviewAudioOriginalUrl = now.url; globalThis.currentPreviewAudioInstrumentalUrl = _enforcedInstrUrl; } catch (e) {}
+            }
             var drifted = !(cur && (matchUrl(cur, url) || onTrack(cur)));
             if (drifted) { try { aa.pause(); } catch (e) {} aa.src = url; aa.volume = 1; if (soundAllowed()) installUnmuteLock(aa); try { aa.load(); } catch (e) {} tryPlay(aa, mySeq); return; }
             if (soundAllowed() && aa.paused) tryPlay(aa, mySeq);

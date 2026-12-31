@@ -885,6 +885,16 @@
       state.__awaitPlayerTake = false;
       return true;
     },
+    /* W2583 — would next() stay inside the work that is playing: another version of it, or the next part? */
+    staysInWork(workId) {
+      const list = state.lists[state.active];
+      const cur = list && list.items[state.index];
+      if (!cur || state.__atHead || String(cur.id) !== String(workId || "")) return false;
+      if ((state.take || 1) < takeCount(cur)) return true;
+      if (state.mode === "shuffle" || state.mode === "reverse") return false;
+      const next = list.items[state.index + 1];
+      return !!(next && cur.root_work_id && next.root_work_id === cur.root_work_id);
+    },
     seekTo(id) {
       /* CSSOS_WAVE_2186 20260925 — Jing:「必须先播放完该首歌所有的 take, 才能切歌到另一首歌。」
        *

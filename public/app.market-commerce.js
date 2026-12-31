@@ -1575,26 +1575,32 @@ function getStructuredWorkNodeIdModule(work = {}) {
   return String(work?.work_id || work?.id || work?.local_id || "").trim();
 }
 
+/* W2583 — parts play 1 → 2 → 3 (acts and scenes likewise). It used to be newest first, i.e. 3 → 2 → 1.
+ * Parts without a number keep the server's order. */
 function sortStructuredChildrenForPlaybackModule(children = []) {
-  return [...(Array.isArray(children) ? children : [])].sort((left, right) => {
-    const leftTime = Date.parse(String(left?.updated_at || left?.created_at || "")) || 0;
-    const rightTime = Date.parse(String(right?.updated_at || right?.created_at || "")) || 0;
-    if (rightTime !== leftTime) return rightTime - leftTime;
-    const seqDelta = Number(right?.sequence_index || 0) - Number(left?.sequence_index || 0);
-    if (seqDelta !== 0) return seqDelta;
-    return String(right?.title || "").localeCompare(String(left?.title || ""));
-  });
+  return [...(Array.isArray(children) ? children : [])].sort(
+    (left, right) => Number(left?.sequence_index || 0) - Number(right?.sequence_index || 0),
+  );
 }
 
+/* W2583 — only the REAL parts. The display fallback cuts any childless "triptych" into three pretend parts, and
+ * every real part of a trilogy is itself typed "triptych", so each part used to be listed three times. */
 function flattenStructuredPlaybackLeavesModule(work = {}) {
-  const normalizedType = normalizeWorkTypeClient(work?.work_type);
-  const role = String(work?.structure_role || normalizedType || "").trim().toLowerCase();
-  const children = sortStructuredChildrenForPlaybackModule(resolveRenderableWorkChildren(work));
+  const role = String(work?.structure_role || "").trim().toLowerCase();
+  const type = normalizeWorkTypeClient(work?.work_type);
+  const url = (item, ...keys) => String(keys.map((k) => item?.[k]).find(Boolean) || "").trim();
+  const isSong = /^(part|scene|episode)$/.test(role)
+    && !!url(work, "audio_track_1_url", "preview_audio_url", "preview_video_url");
+  const second = url(work, "audio_track_2_url");
+  // An old ♪2 kept as its own row under a song that has a ♪2 again must not play a third time (same rule as W2538).
+  const children = sortStructuredChildrenForPlaybackModule(work?.children).filter(
+    (child) => !(isSong && second && url(child, "audio_track_1_url", "preview_audio_url") !== second),
+  );
   if (!children.length) return [work].filter(Boolean);
-  if (!["opera", "triptych", "act", "part"].includes(role) && normalizedType !== "opera" && normalizedType !== "triptych") {
+  if (!["opera", "triptych", "act", "part"].includes(role || type) && type !== "opera" && type !== "triptych") {
     return [work].filter(Boolean);
   }
-  return children.flatMap((child) => flattenStructuredPlaybackLeavesModule(child));
+  return [...(isSong ? [work] : []), ...children.flatMap((child) => flattenStructuredPlaybackLeavesModule(child))];
 }
 
 function resolveStructuredPlaybackRequestModule(work = {}) {
@@ -1661,10 +1667,17 @@ function findRootWorkForPlaybackModule(works = [], targetWorkId = "") {
  * song from a link left that queue behind, and at the end of ♪1 it took the turn, so ♪2 never came. */
 globalThis.structuredQueueOwnsCurrentWorkModule = function (queue) {
   const now = String(globalThis.cssosPlaybackAuthority?.currentWorkId?.() || "").trim();
-  const item = queue?.items?.[Number(queue?.index || 0)];
-  if (!now || !item) return true;   // unknown → behave as before
+  const items = Array.isArray(queue?.items) ? queue.items : [];
+  if (!now || !items[Number(queue?.index || 0)]) return true;   // unknown → behave as before
   const root = (id) => (typeof globalThis.cssosRootWorkId === "function" ? globalThis.cssosRootWorkId(id) : id);
-  return [item.work_id, item.id, item.local_id].some((id) => id && root(String(id).trim()) === root(now));
+  const at = items.findIndex((item) =>
+    [item?.work_id, item?.id, item?.local_id].some((id) => id && root(String(id).trim()) === root(now)));
+  if (at < 0) return false;
+  queue.index = at;                         // another path (swipe, playlist) may have moved on to a later part
+  if (at + 1 >= items.length) return false; // last part: the playlist takes over
+  /* W2583 — every version of this part first (♪1 → ♪2 → …), then the next part. The playlist knows the versions,
+   * so it keeps the turn while this part still has one, or when the next part is its next entry. */
+  return globalThis.cssosPlaylists?.staysInWork?.(root(now)) !== true;
 };
 
 async function advanceStructuredWorkPlaybackModule() {

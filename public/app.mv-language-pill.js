@@ -77,6 +77,7 @@
     var prog = document.getElementById("cssos-mv-progress"); // W433
     if (prog && prog.parentNode) prog.parentNode.removeChild(prog);
     _workId = null; _activeLang = null; _activeTake = 1;
+    globalThis.__cssosChosenAudio = null;   // W2580 — a choice never outlives the song it was made for
     _autoPlayedFirstReady = false; // W431: re-arm 先出先播 for next work
     _lyricsJsonCache = null; _lyricsJsonFetching = false; // WAVE_440: reset per-work cache
     try { globalThis.cssosEmotionSubtitle?.reset(); } catch (_e) {} // WAVE_442
@@ -406,6 +407,11 @@
     _activeLang = track.lang;
     _activeVoice = String(track.voice || "auto");
     _activeTake = take;
+    /* W2580 — tell app.watch-audio-authority.js which recording is meant to be playing. Without this it only
+     * knows "track 1 of the preferred voice", and when it finishes late it loads ♪1 over the ♪2 set here. */
+    globalThis.__cssosChosenAudio = {
+      workId: String(_workId || ""), url: url, take: take, instrumental: String(track.instrumental_url || ""),
+    };
     /* CSSOS_WAVE_1785 20260726 — 资源登记(串台根治第二层)。
      * 这里是【切语言】的唯一入口, 也是历次串台补丁全都漏掉的那道缝:
      * 换语言时 workId 不变 → 所有"只比 workId"的守卫统统放行 →

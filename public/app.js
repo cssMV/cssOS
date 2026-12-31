@@ -4016,9 +4016,14 @@ function workCreatedTimestamp(work) {
   return Number.isFinite(value) ? value : 0;
 }
 
+// W2567 — "newest" means most recently updated content (server fresh_at), not created first.
+function workFreshTimestamp(work) {
+  return Date.parse(String(work?.fresh_at || "")) || workCreatedTimestamp(work);
+}
+
 function sortWorksNewestFirst(works) {
   return [...(Array.isArray(works) ? works : [])].sort((a, b) => {
-    const timeDelta = workCreatedTimestamp(b) - workCreatedTimestamp(a);
+    const timeDelta = workFreshTimestamp(b) - workFreshTimestamp(a);
     if (timeDelta !== 0) return timeDelta;
     return String(b?.title || "").localeCompare(String(a?.title || ""));
   });
@@ -4028,7 +4033,7 @@ function sortWorkCollection(works, mode = "newest") {
   const list = [...(Array.isArray(works) ? works : [])];
   if (mode === "oldest") {
     return list.sort((a, b) => {
-      const timeDelta = workCreatedTimestamp(a) - workCreatedTimestamp(b);
+      const timeDelta = workFreshTimestamp(a) - workFreshTimestamp(b);
       if (timeDelta !== 0) return timeDelta;
       return String(a?.title || "").localeCompare(String(b?.title || ""));
     });

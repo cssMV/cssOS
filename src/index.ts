@@ -44739,6 +44739,36 @@ function structuredTreeHasMissingChildren(tree: any[]): boolean {
   });
 }
 
+/* CSSOS_WAVE_2567 20261230 — Jing:「凡是有更新/更改的, 都应该算是新作品, 理应排在前面。」
+ *
+ * 一部作品(整棵树)最近一次【内容更新】的时刻: 新的画面 / 封面 / 音乐版本, 或新加的分部。
+ * 查询里用 GREATEST(w.created_at, fr.at) 作 fresh_at。
+ *
+ * 为什么不直接用 user_works.updated_at: 它被批量内务刷过(11-20 一天 1712 行、12-15 一天 562 行),
+ * 而真正的更新(给三部曲加现场版)反而没动它 —— 照它排, 声声慢会沉到几百名之后。
+ *
+ * 版本表里也有内务行(补记录 / 旧版留存), 靠 note 排除。触发器(migration 128)的自动登记有两种:
+ * 「被覆盖时留存的旧版」不算, 「…的当前版」是真换了新画面, 要算。
+ * 以后写补录脚本, note 里务必带 backfill 或 manual-only, 否则几百部老作品会一起冒到最前。
+ * 字幕版本不算: 重对时间轴是修正, 不是新内容。 */
+function workFreshJoinSql(alias: string, idExpr = `${alias}.id`): string {
+  return `LEFT JOIN (
+           SELECT x.rid, max(x.at) AS at FROM (
+             SELECT COALESCE(vw.root_work_id, vw.id) AS rid, max(v.created_at) AS at
+               FROM work_media_versions v
+               JOIN user_works vw ON vw.id = v.work_id AND vw.status <> 'deleted'
+              WHERE v.kind IN ('video', 'cover', 'audio')
+                AND COALESCE(v.note, '') !~* '(backfill|回填|留存的旧版|孤儿|manual-only|before the 21:9|predates)'
+              GROUP BY 1
+             UNION ALL
+             SELECT cw.root_work_id, max(cw.created_at)
+               FROM user_works cw
+              WHERE cw.root_work_id IS NOT NULL AND cw.status <> 'deleted'
+              GROUP BY 1
+           ) x GROUP BY 1
+         ) fr ON fr.rid = ${idExpr}`;
+}
+
 async function loadMineWorkDescendants(rootIds: string[]) {
   if (!rootIds.length) return [];
   type Row = WorkTreeRow;
@@ -45231,8 +45261,10 @@ app.get("/api/works/mine", async (req, res) => {
                      THEN 'video'
                    ELSE 'slides'
                  END AS visual_kind,
-                 w.is_real_video_mv
+                 w.is_real_video_mv,
+                 GREATEST(w.created_at, fr.at) AS fresh_at
          FROM user_works w
+         ${workFreshJoinSql("w")}
          LEFT JOIN work_market_profiles mp ON mp.work_id = w.id
          LEFT JOIN work_access_products listen_product
            ON listen_product.work_id = w.id
@@ -45252,7 +45284,7 @@ app.get("/api/works/mine", async (req, res) => {
            ON subtitle_asset.work_id = w.id AND subtitle_asset.asset_type = 'subtitle_srt'
          WHERE user_id = $1
            AND w.parent_work_id IS NULL
-         ORDER BY COALESCE(w.pinned_at, w.admin_pinned_at) DESC NULLS LAST, w.created_at DESC
+         ORDER BY COALESCE(w.pinned_at, w.admin_pinned_at) DESC NULLS LAST, GREATEST(w.created_at, fr.at) DESC
          LIMIT $2`,
         [user.id, limit],
       ),
@@ -47534,11 +47566,14 @@ app.get("/api/works/by-creator/:id", async (req, res) => {
               w.user_id AS owner_user_id, u.display_name AS owner_name, w.created_at,
               COALESCE((SELECT t2.audio_url FROM work_language_tracks t2 WHERE t2.work_id = w.id AND t2.is_default = true AND t2.audio_url <> '' LIMIT 1), w.preview_audio_url) AS audio_track_1_url
          FROM user_works w LEFT JOIN users u ON u.id = w.user_id
+         ${workFreshJoinSql("w", "COALESCE(w.root_work_id, w.id)")}
         WHERE w.user_id = $1::uuid AND w.status IN ('ready','published')
           -- CSSOS_WAVE_2054 20260831 — 礼物挂在 Curator 名下, 但它是送给某个人的,
           --   不是 Curator 的公开作品 → 打开创作者主页连播时不带上礼物。
           AND w.structure_role <> 'gift'
-        ORDER BY w.created_at DESC LIMIT 500`, [uid]));
+        -- W2567: 按最近更新; 同一部作品的各分部排在一起、1→2→3(W2107)。
+        ORDER BY GREATEST(COALESCE(fr.at, w.created_at), w.created_at) DESC,
+                 COALESCE(w.root_work_id, w.id), w.sequence_index ASC, w.created_at DESC LIMIT 500`, [uid]));
     const items = (r.rows || []).map((x: any) => ({
       id: x.id, title: x.title || "", cover_image: x.cover_image || "", civilization: x.civilization || "",
       preview_video_url: x.preview_video_url || "", audio_track_1_url: x.audio_track_1_url || "",
@@ -58675,9 +58710,12 @@ app.get("/api/works/market", async (req, res) => {
            -- as READY voice tracks (for card badges + language filter UI).
            (SELECT array_agg(wlt.lang ORDER BY wlt.track_order)
               FROM work_language_tracks wlt
-             WHERE wlt.work_id = w.id AND wlt.status = 'ready') AS available_langs
+             WHERE wlt.work_id = w.id AND wlt.status = 'ready') AS available_langs,
+           w.admin_pinned_at,
+           GREATEST(w.created_at, fr.at) AS fresh_at
          FROM user_works w
          JOIN users u ON u.id = w.user_id
+         ${workFreshJoinSql("w")}
          LEFT JOIN work_market_profiles mp ON mp.work_id = w.id
          LEFT JOIN work_access_products listen_product
            ON listen_product.work_id = w.id
@@ -58790,9 +58828,11 @@ app.get("/api/works/market", async (req, res) => {
            -- CSSOS_WAVE_2538 20261227 — 整部歌剧长期同档, 不受 30 天限制。
            --   cssTV 首页只取前 48 部, 歌剧栏目就从这 48 部里挑; 库里 600 多部, 一部歌剧只要沉下去
            --   就等于从栏目里消失(《時代を売らない》正是这样没的)。只靠新鲜期, 2027-01-15 会再掉一次。
+           -- CSSOS_WAVE_2567 20261230 — Jing:「凡是有更新/更改的, 都应该算是新作品, 理应排在前面。」
+           --   新鲜与先后一律看 fresh_at(最近一次内容更新, 见 workFreshJoinSql), 不再看 created_at。
            (CASE WHEN w.is_real_video_mv
                    OR w.work_type = 'opera'
-                   OR w.created_at > now() - interval '30 days' THEN 0 ELSE 1 END) ASC,
+                   OR GREATEST(w.created_at, fr.at) > now() - interval '30 days' THEN 0 ELSE 1 END) ASC,
            -- CSSOS_WAVE_1287 — Jing「唐伯虎三部曲等新作不进 For You」根因: 这些作品媒体存在
            --   w.preview_audio_url / preview_video_url 列上(非 work_assets 表), 旧 CASE 只查 fm/a1/a2
            --   资产 → 误判'死媒体'降到底档 → 超 3 天宽限被埋出 feed 限额。音频本可播(serializer 兜底
@@ -58801,7 +58841,7 @@ app.get("/api/works/market", async (req, res) => {
                    OR (COALESCE(fm_asset.url, a1_asset.url, a2_asset.url, w.preview_audio_url, w.preview_video_url, '') = ''
                        AND w.created_at > now() - interval '3 days')
                  THEN 0 ELSE 1 END) ASC,
-           w.created_at DESC, w.updated_at DESC
+           GREATEST(w.created_at, fr.at) DESC, w.updated_at DESC
          LIMIT $1 OFFSET $4`,
         [limit, langFilter, searchQ, offset, idClean],
       ),

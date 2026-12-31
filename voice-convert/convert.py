@@ -15,12 +15,16 @@ def pick(v):
     n=min(180,len(on));k=int(np.convolve(on,np.ones(n),'valid').argmax());return k/10,(k+n)/10
 def sep(f):
     c='/srv/svc/work/'+os.path.splitext(os.path.basename(f))[0]+'.sep.npz'
-    if os.path.exists(c): d=np.load(c);return d['v'],d['i']
+    if os.path.exists(c):
+        try: d=np.load(c);return d['v'],d['i']
+        except Exception: os.remove(c)          # unreadable cache: separate again
     from demucs.pretrained import get_model
     from demucs.apply import apply_model
     m=get_model('htdemucs');w=torch.tensor(dec(f,44100,2));mu,sd=w.mean(),w.std()
     v=(apply_model(m,((w-mu)/sd)[None],device='cpu',overlap=.25,shifts=2)[0][m.sources.index('vocals')]*sd).numpy()
-    i=w.numpy()-v;np.savez(c,v=v,i=i);return v,i
+    i=w.numpy()-v;
+    with open(c+'.part','wb') as o: np.savez(o,v=v,i=i)
+    os.replace(c+'.part',c);return v,i          # a cut-off write never looks like a finished cache
 v,inst=sep(song);log('separated song');rv,_=sep(ref);log('separated ref')
 if len(clip)==2: s,e=[int(c*44100) for c in clip];v,inst=v[:,s:e],inst[:,s:e]
 import librosa
@@ -34,7 +38,9 @@ def f0(x):
     a=librosa.resample(x,orig_sr=24000,target_sr=16000);f=R.infer_from_audio(a,thred=.03)
     n=int(np.ceil(len(x)/480));t=np.arange(n)*.02;k=np.minimum((t*100).round().astype(int),len(f)-1);f=f[k].astype('f4')
     e=librosa.feature.rms(y=x,frame_length=1920,hop_length=480)[0][:n];e=np.pad(e,(0,n-len(e)));f[e<.004]=0;return f
-pf,gf=f0(pt),f0(gt);med=lambda f:np.median(f[f>0]);shift=int(np.round(12*np.log2(med(pf)/med(gf)))) if shift=='auto' else int(shift);log('f0 median ref %.0f song %.0f auto shift %.1f used %d'%(med(pf),med(gf),12*np.log2(med(pf)/med(gf)),shift))
+pf,gf=f0(pt),f0(gt)
+if not (pf>0).any() or not (gf>0).any(): sys.exit('no singing found in the '+('song' if (pf>0).any() else 'reference'))
+med=lambda f:np.median(f[f>0]);shift=int(np.round(12*np.log2(med(pf)/med(gf)))) if shift=='auto' else int(shift);log('f0 median ref %.0f song %.0f auto shift %.1f used %d'%(med(pf),med(gf),12*np.log2(med(pf)/med(gf)),shift))
 from cli.inference_svc import build_model
 from soulxsinger.utils.file_utils import load_config
 c=load_config('soulxsinger/config/soulxsinger.yaml');m=build_model('/srv/svc/w/model-svc.pt',c,'cpu');log('model')
@@ -45,7 +51,9 @@ of=f0(g.astype('f4'));k=min(len(of),len(gf));o=(of[:k]>0)&(gf[:k]>0);d=12*np.log
 log('pitch check: median error %.2f semitone, within 0.5: %.0f%%'%(np.median(np.abs(d)),100*(np.abs(d)<.5).mean()))
 import pedalboard as pb
 g=librosa.resample(g,orig_sr=24000,target_sr=44100).astype('f4');n=inst.shape[1];g=np.pad(g,(0,max(0,n-len(g))))[:n]
-vm=v.mean(0);act=np.abs(vm)>.02;g*=np.sqrt((vm[act]**2).mean())/np.sqrt((g[act]**2).mean())
+vm=v.mean(0);act=np.abs(vm)>.05*np.abs(vm).max()   # relative, so quiet recordings work too
+if not act.any() or not (g[act]**2).any(): sys.exit('converted vocal is silent')
+g*=np.sqrt((vm[act]**2).mean())/np.sqrt((g[act]**2).mean())
 wet=pb.Pedalboard([pb.HighpassFilter(80),pb.Compressor(-18,2.5),pb.Reverb(room_size=.35,damping=.6,wet_level=.13,dry_level=.95,width=1)])(np.stack([g,g]),44100)
 wet*=np.sqrt((vm[act]**2).mean())/np.sqrt((wet.mean(0)[act]**2).mean())
 ins=pb.time_stretch(inst.astype('f4'),44100,1.0,float(shift),high_quality=True) if shift else inst

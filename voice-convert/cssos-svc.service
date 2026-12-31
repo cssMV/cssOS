@@ -10,6 +10,9 @@ Environment=HF_HOME=/srv/svc/hf
 Environment=HF_HUB_OFFLINE=1
 EnvironmentFile=-/etc/cssos-demucs.env
 Restart=always
+# Stop the server first, not the running conversion: otherwise the job is recorded as failed instead of being run again.
+KillMode=mixed
+TimeoutStopSec=20
 RestartSec=5
 MemoryMax=14G
 [Install]

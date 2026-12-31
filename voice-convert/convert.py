@@ -51,7 +51,14 @@ of=f0(g.astype('f4'));k=min(len(of),len(gf));o=(of[:k]>0)&(gf[:k]>0);d=12*np.log
 log('pitch check: median error %.2f semitone, within 0.5: %.0f%%'%(np.median(np.abs(d)),100*(np.abs(d)<.5).mean()))
 import pedalboard as pb
 g=librosa.resample(g,orig_sr=24000,target_sr=44100).astype('f4');n=inst.shape[1];g=np.pad(g,(0,max(0,n-len(g))))[:n]
-vm=v.mean(0);act=np.abs(vm)>.05*np.abs(vm).max()   # relative, so quiet recordings work too
+vm=v.mean(0)
+def gate(src,sr=44100):                      # 1 where the original sings, 0 where it is silent: the model can invent a held note there
+    h=sr//50;k=len(src)//h+1;e=np.sqrt((np.pad(src,(0,k*h-len(src))).reshape(k,h)**2).mean(1))
+    on=(np.convolve(e>.03*np.percentile(e,95),np.ones(17),'same')>0).astype(float)   # keep 0.16 s on both sides
+    on=np.convolve(np.pad(on,3,'edge'),np.ones(7)/7,'valid')                          # 0.14 s fade
+    return np.interp(np.arange(len(src)),(np.arange(k)+.5)*h,on).astype('f4')
+g*=gate(vm)
+act=np.abs(vm)>.05*np.abs(vm).max()   # relative, so quiet recordings work too
 if not act.any() or not (g[act]**2).any(): sys.exit('converted vocal is silent')
 g*=np.sqrt((vm[act]**2).mean())/np.sqrt((g[act]**2).mean())
 wet=pb.Pedalboard([pb.HighpassFilter(80),pb.Compressor(-18,2.5),pb.Reverb(room_size=.35,damping=.6,wet_level=.13,dry_level=.95,width=1)])(np.stack([g,g]),44100)

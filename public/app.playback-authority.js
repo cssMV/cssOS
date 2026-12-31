@@ -54,6 +54,11 @@
     if (mySeq !== state.seq) return;                 // 世代过期 → 丢弃
     var w = state.work; if (!w) return;
     var t = targets(w), fixed = [];
+    // W2581 — the version the user or the queue chose (♪2, another voice, a live film) beats the work's defaults.
+    try {
+      if (t.audio && globalThis.cssosWantedAudio) t.audio = globalThis.cssosWantedAudio(state.workId) || t.audio;
+      if (t.video && globalThis.cssosVisualWant) t.video = globalThis.cssosVisualWant(state.workId) || t.video;
+    } catch (_e) {}
 
     var v = el("watch-video");
     if (v && t.video) {

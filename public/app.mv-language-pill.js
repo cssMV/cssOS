@@ -70,6 +70,17 @@
     if (_pollTimer) { clearTimeout(_pollTimer); _pollTimer = null; }
   }
 
+  /* W2581 — the recording chosen for this work, or "" when nothing has been chosen yet. Several modules check a few
+   * seconds after a change that "the right song" is loaded; they only knew ♪1, so each of them undid ♪2.
+   * Same contract as cssosVisualWant() in app.watch-visual-pills.js. */
+  globalThis.cssosWantedAudio = function (workId) {
+    try {
+      var c = globalThis.__cssosChosenAudio, id = String(workId || "");
+      if (typeof globalThis.cssosRootWorkId === "function") id = globalThis.cssosRootWorkId(id);
+      return c && c.workId === id ? String(c.url || "") : "";
+    } catch (_e) { return ""; }
+  };
+
   function unmount() {
     stopPoll();
     var bar = document.getElementById("watch-language-pill");

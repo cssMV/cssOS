@@ -1,0 +1,16 @@
+[Unit]
+Description=cssOS Singing Voice Conversion (SoulX-Singer SVC, atelier)
+After=network-online.target
+[Service]
+User=jing
+WorkingDirectory=/srv/svc
+ExecStart=/srv/svc/ve/bin/python main.py
+Environment=SVC_PORT=7899
+Environment=HF_HOME=/srv/svc/hf
+Environment=HF_HUB_OFFLINE=1
+EnvironmentFile=-/etc/cssos-demucs.env
+Restart=always
+RestartSec=5
+MemoryMax=14G
+[Install]
+WantedBy=multi-user.target

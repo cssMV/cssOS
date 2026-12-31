@@ -242,8 +242,24 @@
    * 连播顺序 ♪1 → ♪2 于是自然就是「先现场版, 后普通版」。
    * 没有现场版的作品, 下面两个函数返回 0 / null, 一切照旧。 */
   function liveTake(v) {
-    var m = /^live-take(\d+)$/.exec(String((v && v.lang) || ""));
+    var m = /^live-take(\d+)(?:@[0-9a-f]+)?$/.exec(String((v && v.lang) || ""));
     return m ? Number(m[1]) : 0;
+  }
+  /* CSSOS_WAVE_2579 20261231 — a live film can be bound to ONE recording: lang = "live-take1@<audio hash>".
+   * A work may have several voices and each voice has its own take 1 (《春风得意》: the June original and
+   * a later remake), so the take number alone would put the film on the wrong song. Bound films only
+   * follow the audio file that is really playing; unbound ones keep following the take number. */
+  function liveAudio(v) {
+    var m = /^live-take\d+@([0-9a-f]{8,})$/.exec(String((v && v.lang) || ""));
+    return m ? m[1] : "";
+  }
+  function audioIs(hash) {
+    var a = document.getElementById("watch-audio-preview");
+    return !!a && String(a.currentSrc || a.src || "").indexOf("aud-" + hash) >= 0;
+  }
+  function liveFits(v) {
+    var n = liveTake(v), h = liveAudio(v);
+    return !!n && (h ? audioIs(h) : n === activeTake());
   }
   /* 在播第几版音乐: 切 ♪ 的那一刻由胶囊登记(W2176)。带 workId, 换作品不会串。 */
   function activeTake() {
@@ -255,10 +271,10 @@
   }
   /* 有现场版的作品, 此刻该放哪一条画面。 */
   function concertPick(w) {
-    var vers = versionList(w), live = null, normal = null, tk = activeTake(), any = false;
+    var vers = versionList(w), live = null, normal = null, any = false;
     vers.forEach(function (v) {
       var n = liveTake(v);
-      if (n) { any = true; if (n === tk) live = v; }
+      if (n) { any = true; if (liveFits(v)) live = v; }
       else if (v.is_current === true && !normal) normal = v;
     });
     return any ? (live || normal) : null;
@@ -495,7 +511,7 @@
       vers.forEach(function (ver) {
         out.push({
           key: verKey(ver), glyph: "\ud83c\udfa5", label: verLabel(ver),
-          spec: verSpec(ver), avail: true, isVer: true, liveTake: liveTake(ver),
+          spec: verSpec(ver), avail: true, isVer: true, liveTake: liveTake(ver), liveAudio: liveAudio(ver),
         });
       });
     }
@@ -653,7 +669,9 @@
         setPref(f.key);                 // ← 用户手动选过 → 从此以它为准
         setPin(f.key);                  // W2558
         /* W2556 — 现场版只配它对口型的那一版音乐: 正在放别的 ♪ 时点它, 连歌一起切过去。 */
-        if (f.liveTake && f.liveTake !== activeTake()) {
+        if (f.liveAudio) {                // W2579 — bound to one recording, which may be another voice
+          if (!audioIs(f.liveAudio) && typeof globalThis.cssosPlayRecording === "function") globalThis.cssosPlayRecording(f.liveAudio);
+        } else if (f.liveTake && f.liveTake !== activeTake()) {
           var tb = bar.querySelector('.cssos-cell-take[data-take="' + f.liveTake + '"]');
           if (tb) tb.click();
         }

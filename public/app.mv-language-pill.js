@@ -613,6 +613,29 @@
     return !!((v && !v.paused && !v.ended && v.currentTime > 0) ||
               (a && !a.paused && !a.ended && a.currentTime > 0));
   }
+  /* CSSOS_WAVE_2579 20261231 — "auto" in a stored preference is not a choice: every automatic start writes it.
+   * So it only fixes the language, and the work's own default track wins. A real voice choice is kept. */
+  function trackForPref(list, pref) {
+    if (!pref) return undefined;
+    var same = (list || []).filter(function (t) { return t.status === "ready" && t.lang === pref.lang; });
+    var voice = String(pref.voice || "auto");
+    return (voice === "auto" && same.find(function (t) { return t.is_default; }))
+      || same.find(function (t) { return String(t.voice || "auto") === voice; });
+  }
+  /* W2579 — play one exact recording (content hash of the audio file), whatever voice and take it sits under. */
+  globalThis.cssosPlayRecording = function (hash) {
+    for (var i = 0; i < _lastTracks.length; i++) {
+      var t = _lastTracks[i];
+      if (t.status !== "ready" || !globalThis.cssosTakes) continue;
+      var hit = globalThis.cssosTakes.of(t).find(function (k) { return k.url.indexOf("aud-" + hash) >= 0; });
+      if (!hit) continue;
+      tellQueuePicked(hit.take);
+      switchToLanguage(t, hit.take);
+      render(_lastTracks);
+      return true;
+    }
+    return false;
+  };
   function maybeAutoPlayFirstReadyTrack(tracks) {
     if (_autoPlayedFirstReady) return;
     if (isWatchMediaPlaying()) { _autoPlayedFirstReady = true; return; } // already playing → don't fight
@@ -625,9 +648,7 @@
     // Jing 男高音、实际却自动播默认轨 → 不一致。偏好轨存在且就绪就播它, 否则才回落默认/首条。
     var pref = null;
     try { pref = JSON.parse(localStorage.getItem("cssos:vpref:" + _workId) || localStorage.getItem("cssos:vpref:last") || "null"); } catch (_e) { pref = null; }
-    var prefTrack = pref && ready.find(function (t) {
-      return t.lang === pref.lang && String(t.voice || "auto") === String(pref.voice || "auto");
-    });
+    var prefTrack = trackForPref(ready, pref);   // W2579
     var first = prefTrack || ready.filter(function (t) { return t.is_default; })[0] || ready[0];
     _autoPlayedFirstReady = true; // one-shot regardless of outcome
     try { switchToLanguage(first, 1); } catch (_e) {}
@@ -989,15 +1010,14 @@
       // 只要该 (语言, 声线) 在本作品里存在且就绪。否则才用默认轨。
       var pref = null;
       try { pref = JSON.parse(localStorage.getItem("cssos:vpref:" + _workId) || localStorage.getItem("cssos:vpref:last") || "null"); } catch (_e) { pref = null; }
-      var prefTrack = pref && meaningful.find(function (t) {
-        return t.status === "ready" && t.lang === pref.lang && String(t.voice || "auto") === String(pref.voice || "auto");
-      });
+      var prefTrack = trackForPref(meaningful, pref);   // W2579
       if (prefTrack) { _activeLang = prefTrack.lang; _activeVoice = String(prefTrack.voice || "auto"); }
       else {
         var def = meaningful.find(function (t) { return t.is_default; })
           || meaningful.find(function (t) { return t.status === "ready"; })
           || meaningful[0];
         _activeLang = def && def.lang;
+        if (def) _activeVoice = String(def.voice || "auto");   // W2579 — the default track may be another voice
       }
     }
 

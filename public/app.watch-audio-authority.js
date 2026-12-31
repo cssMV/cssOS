@@ -59,11 +59,11 @@
     var pref = null;
     try { pref = JSON.parse(localStorage.getItem("cssos:vpref:" + workId) || "null"); } catch (e) { pref = null; }
     if (pref && pref.lang) {
-      for (var i = 0; i < ready.length; i++) {
-        if (ready[i].lang === pref.lang) {
-          return { track: ready[i], take: (pref.take === 2 && ready[i].alt_audio_url) ? 2 : 1 };
-        }
-      }
+      /* W2579 — same rule as trackForPref() in app.mv-language-pill.js: a stored "auto" only fixes the language. */
+      var same = ready.filter(function (t) { return t.lang === pref.lang; }), voice = String(pref.voice || "auto");
+      var hit = (voice === "auto" && same.find(function (t) { return t.is_default; }))
+        || same.find(function (t) { return String(t.voice || "auto") === voice; }) || same[0];
+      if (hit) return { track: hit, take: (pref.take === 2 && hit.alt_audio_url) ? 2 : 1 };
     }
     var def = null;
     for (var j = 0; j < ready.length; j++) { if (ready[j].is_default) { def = ready[j]; break; } }

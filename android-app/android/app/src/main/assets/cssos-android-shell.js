@@ -40,7 +40,7 @@
   onReady(function () {
     var last = "";
     function paint() {
-      var watch = docEl.classList.contains("cssos-watch-open");
+      var watch = !!document.querySelector("#watch-panel.panel-front:not(.hidden)");
       var c = watch ? "#020302" : getComputedStyle(docEl).getPropertyValue("--bg").trim();
       if (!/^#[0-9a-f]{6}$/i.test(c) || c === last) return;
       var p = plugin("CssosShell");
@@ -48,7 +48,9 @@
       last = c;
       p.setFrameColor({ color: c });
     }
-    new MutationObserver(paint).observe(docEl, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    var ob = new MutationObserver(paint), wp = document.getElementById("watch-panel");
+    ob.observe(docEl, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    if (wp) ob.observe(wp, { attributes: true, attributeFilter: ["class"] });
     paint();
   });
 

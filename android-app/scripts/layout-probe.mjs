@@ -93,7 +93,7 @@ const geometry = (sel) => {
   }
   const body = panel.querySelector(".panel-body"), bs = getComputedStyle(body), top = [...body.children].slice(0, 6).map((e) => [name(e), R(e.getBoundingClientRect()), getComputedStyle(e).margin]);
   const first = panel.querySelector(".panel-body .work-card, .panel-body .market-card");
-  return { panel: R(pr), view: [innerWidth, innerHeight, devicePixelRatio], cards: panel.querySelectorAll(".work-card").length,
+  return { panel: R(pr), view: [innerWidth, innerHeight, devicePixelRatio], cards: panel.querySelectorAll(".work-card").length, cardWidths: [...new Set([...panel.querySelectorAll(".work-card")].map((e) => Math.round(e.getBoundingClientRect().width)))],
     bodyTop: { pad: bs.padding, gap: bs.gap, display: bs.display, top }, theme: document.documentElement.dataset.theme, bg: [document.documentElement, document.body, panel, body].map((e) => getComputedStyle(e).backgroundColor), rootFont: getComputedStyle(document.documentElement).fontSize, wide: wide.slice(0, 20), overlap: overlap.slice(0, 20), clipped: clipped.slice(0, 20),
     firstCard: first && [...first.querySelectorAll("*")].filter(shown).slice(0, 45).map((e) => [name(e), R(e.getBoundingClientRect()), getComputedStyle(e).fontSize]) };
 };
@@ -158,7 +158,10 @@ for (const v of variants.split(",")) {
     await p.js("document.getElementById('watch-exit-cinema')?.click(); 1"); await sleep(1500);
     await p.js("if (!document.getElementById('watch-panel').classList.contains('hidden')) [...document.querySelectorAll('#watch-panel .panel-actions button')].at(-1)?.click(); 1"); await sleep(1500);
     shot("1-closed");
-    await p.js("openPanel(document.getElementById('foryou-panel')); 1"); await sleep(6000);
+    await p.js("openPanel(document.getElementById('foryou-panel')); 1"); await sleep(1500); r.openedIn = await p.js("innerWidth + 'x' + innerHeight"); await sleep(5000);
+    // The case that broke: the list was laid out in landscape first, then the phone turned back.
+    await p.js("Capacitor.Plugins.CssosShell.setOrientation({mode:'landscape'}).then(() => 1)"); await sleep(3000); r.landscapeList = await p.js("innerWidth + 'x' + innerHeight");
+    await p.js("Capacitor.Plugins.CssosShell.setOrientation({mode:'portrait'}).then(() => 1)"); await sleep(3000);
     shot("2-foryou"); r.foryou = await p.js(call(geometry, "#foryou-panel"));
     r.foryouIdle = await p.js(call(smooth, "#foryou-panel", false)); r.foryouScroll = await p.js(call(smooth, "#foryou-panel", true));
     await sleep(1500); shot("3-foryou-scrolled"); r.foryouAfterScroll = (({ overlap, wide, clipped }) => ({ overlap, wide, clipped }))(await p.js(call(geometry, "#foryou-panel")));

@@ -3474,9 +3474,11 @@ html[lang^="zh"] .panel-filter-pills.is-empty::before {
   /* CSSOS_WAVE_639 20260604 — Jing「作品中心也经常崩溃」釜底抽薪: 列表越滚越长(分页累积)、
    * 每张卡封面图都解码常驻 → 内存无上限增长 → OOM。content-visibility:auto 让浏览器【跳过渲染
    * 离屏卡片及其封面解码】, 近屏才渲染 → 内存被钉死上限, 无论多少作品、滚多远都不爆。
-   * contain-intrinsic-size 给离屏卡片占位(用真实高度记忆, 兜底 92px), 防滚动跳动。 */
+   * contain-intrinsic-size 给离屏卡片占位(用真实高度记忆, 兜底 92px), 防滚动跳动。
+   * 只记高度, 宽度占位写 0: 单写 "auto 92px" 会连【宽度】一起记住 —— 横屏时打开列表、再转回竖屏,
+   * 离屏卡片还按横屏宽度占位, 把整列撑到屏幕外, 搜索框和封面都被切掉右半边。 */
   content-visibility: auto;
-  contain-intrinsic-size: auto 92px;
+  contain-intrinsic-size: 0px auto 92px;
 }
 
 .work-cover {

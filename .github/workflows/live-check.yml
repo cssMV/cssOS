@@ -1,0 +1,29 @@
+name: Live check
+
+# Looks at the live site after a release. Never deploys; not meant for main.
+on:
+  push:
+    branches: ["claude/release-check-56"]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ part: http, os: ubuntu-24.04 }, { part: iphone, os: macos-15 }, { part: desktop, os: macos-15 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, sparse-checkout: scripts }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - if: matrix.part == 'http'
+        run: node scripts/live-check-http.mjs
+      - if: matrix.part != 'http'
+        run: |
+          mkdir -p pw && cd pw && npm init -y > /dev/null && npm i --ignore-scripts playwright@1.57.0
+          npx playwright install ${{ matrix.part == 'iphone' && 'webkit' || 'chromium' }} > /dev/null
+          cd .. && node scripts/live-check.mjs ${{ matrix.part }}

@@ -72,6 +72,32 @@ const langs = (w) => (Array.isArray(w.available_langs) ? w.available_langs.lengt
 const pick = works.find(video) || works[0], many = works.filter(video).sort((a, b) => langs(b) - langs(a))[0] || pick;
 console.log("many languages:", many.id, langs(many));
 
+const serve = (page, side) => page.route("**/*", (route) => {
+  const q = route.request(), u = new URL(q.url());
+  if (q.method() !== "GET" || /facebook|google-analytics|googletagmanager|doubleclick/.test(u.hostname)) return route.abort();
+  const f = side === "fixed" && u.hostname === "cssstudio.app" && changed.find((c) => u.pathname === c.replace(/^public/, ""));
+  return f ? route.fulfill({ body: readFileSync(f), contentType: f.endsWith(".css") ? "text/css" : "text/javascript" }) : route.continue();
+});
+if (process.env.ONLY === "starts") {
+  // Does the work start, and keep going? Many short visits: untouched, then one tap. Odd shards begin with the other side.
+  const shard = +(process.env.SHARD || 0);
+  for (let i = 0; i < 12; i++) {
+    const side = (i + (i >> 1) + shard) % 2 ? "live" : "fixed", r = { side, round: i }; report.push(r);
+    const ctx = await browser.newContext({ ...S.ctx, colorScheme: "light", locale: "en-US", serviceWorkers: "block" }), page = await ctx.newPage();
+    const state = () => page.evaluate(async () => {
+      const m = () => [...document.querySelectorAll("video,audio")].filter((e) => e.currentSrc && !e.currentSrc.startsWith("data:")).map((e) => [e.id || e.className || e.tagName, e.currentTime]), a = m(); await new Promise((k) => setTimeout(k, 1500)); const b = m();
+      return { moving: b.filter(([n, t], i) => a[i] && t !== a[i][1]).map(([n, t]) => `${n}@${t.toFixed(1)}`), still: b.filter(([n, t], i) => a[i] && t === a[i][1]).map(([n, t]) => `${n}@${t.toFixed(1)}`), cover: document.querySelector(".watch-screen").classList.contains("watch-screen-audio-fallback"), take: document.querySelector("#watch-language-pill .active")?.textContent?.trim().slice(0, 30), visual: document.getElementById("watch-video").style.visibility };
+    });
+    try {
+      await serve(page, side); await page.addInitScript(why);
+      await page.goto(`https://cssstudio.app/?cssMV=${pick.id}`, { waitUntil: "domcontentloaded", timeout: 60000 }); await sleep(12000);
+      r.untouched = await state(); const z = page.viewportSize(), x = z.width * 0.45, y = z.height * 0.35; await (S.ctx.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)); await sleep(3000); r.tapped = await state(); await sleep(3000); r.later = await state();
+      r.why = await page.evaluate(() => window.__why.slice(-14));
+    } catch (e) { r.error = String(e).slice(0, 300); }
+    await ctx.close();
+  }
+  await browser.close(); writeFileSync(`${out}/report.json`, JSON.stringify({ name, report }, null, 1)); process.exit(0);
+}
 if (process.env.ONLY === "player") {
   // The player alone, eight times, the order swapped halfway so that "ran later" cannot pass for "ran changed".
   for (const [i, side] of ["fixed", "live", "live", "fixed", "fixed", "live", "live", "fixed"].entries()) {

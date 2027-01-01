@@ -29,7 +29,7 @@ Clara 在派工簿与值班簿上）。
 | `prop-day-of-observance-notice` | 第一部 §3 · `earth` §8 | 全国默哀日 |
 | `prop-day-of-observance-DISCONTINUED` | **结局二 §2** | 「因已无可追悼，本年起停办」。全片最恐怖的一张纸 |
 | `prop-1931-contact-sheet` | 第一部 §4 | **要能数出 84 个形状**。七行 × 十二个 |
-| `prop-birth-ledger-1961` | 序章 §4 · 第一部 | 南方那行伪造的出生。第 0413 号，报案人一栏写着 **Self** |
+| `prop-birth-ledger-1971` | 序章 §4 · 第一部 | 南方那行伪造的出生。第 0413 号，报案人一栏写着 **Self** |
 | `prop-docket-book` | `earth` §1/§4 | Norris 的签名，与餐巾纸上那个同一条 path |
 | `prop-norris-diary` | `earth` §4 | 他自己的笔迹。**它不说去了哪儿** |
 | `prop-phone-photo-A` / `-B` | `earth` §3 | 唯一一件**故意会变**的道具。两版只差最后那行脚注 |

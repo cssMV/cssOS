@@ -93,6 +93,13 @@ __pycache__/
 *.gif
 *.ico
 screenshots-appstore/
+
+# 例外 · docs/timeempire-social/ —— Jing 2026-12-14 要求入库。
+# 上面那条挡的是【媒体资产】(封面/缩略/截图, 动辄几十上百 MB);
+# 这里是【已经发出去的对外成品】: 21 张 1080² 角色卡 + 2 张拼图, 合计约 5MB。
+# 它们和 posts.json 是同一份东西的两半 —— 文案在库里而图不在, 下次发帖就又要靠记忆配对。
+# covers/(31MB 封面板)仍然挡在外面, 缺了由 timeempire-social-cards.py 按 cast.txt 的 URL 自动下载。
+!docs/timeempire-social/**/*.jpg
 *-shots/
 # 例外:原生 App 构建必需图标/启动图(visionOS + iOS)→ 保留在 git
 !visionos/**/*.png

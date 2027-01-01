@@ -10788,7 +10788,17 @@ function parsePastedMultiPart(
 // VERBATIM — no LLM in the loop to "improve" them. 手写词绝不让 AI 改。
 app.post("/api/works/create-multipart", express.json({ limit: "1mb" }), async (req, res) => {
   noStore(res);
-  const userId = (req.session as any)?.user_id;
+  /* CSSOS_WAVE_2532 20261215 — admin token 可替代会话, 【逐字照 /api/agent/chat 的既有惯例】
+   * (那条自己写着「照既有惯例, 不另造」, 它的先例又是 /api/works/:id/voice-tracks)。
+   * 为什么需要: 运维侧要把一部已有的三部曲扩成 5 幕 20 场, 而这条端点是唯一能把
+   * outer_count / inner_count【说死】的入口 —— 走 AI 助理就得赌 LLM 肯不肯把数字传下来。
+   * 身份落到 SYSTEM_ADMIN_USER_ID, 与平台「新作品默认归属」一致, 不会多出来历不明的作者。
+   * 不是提权: CSSOS_ADMIN_TOKEN 本来就是全权凭据, 持有它的人本来就能调所有花钱的路。 */
+  const _mpAdminExpected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+  const _mpIsAdminToken = !!_mpAdminExpected
+    && String(req.headers["x-admin-token"] || "").trim() === _mpAdminExpected;
+  const _mpSystemAdminUserId = "ff6d32ab-fc93-4971-9c28-9b9f8c195cbb";
+  const userId = (req.session as any)?.user_id || (_mpIsAdminToken ? _mpSystemAdminUserId : null);
   if (!userId) return res.status(401).json({ ok: false, error: "sign_in_required" });
   const b: any = req.body || {};
   // CSSOS_WAVE_992 — accept ONE pasted blob and auto-split it into parts.
@@ -58985,8 +58995,18 @@ app.get("/api/works/market", async (req, res) => {
            --   以后换默认曲目【只改置顶时间, 不动代码】。
            (CASE WHEN w.admin_pinned_at IS NOT NULL THEN 0 ELSE 1 END) ASC,
            w.admin_pinned_at DESC NULLS LAST,
-           -- CSSOS_WAVE_2534 20261216 — 【新作品新鲜期】(Jing 拍板): 头 30 天的新作与真视频并列同档,
-           --   档内照旧按 活媒体 → created_at DESC 排, 所以最新的自然冒到最前。30 天之外真视频照旧优先。
+           /* CSSOS_WAVE_2534 20261216 — 【新作品新鲜期】。Jing 今天先说「除《白鹤报恩》外全部取消
+            * 置顶, 其他按新到旧」, 清掉那 10 个置顶之后才发现: W1970 的真视频优先【立刻接管了前 10】,
+            * 库里十几部真视频把刚生成的两部五幕歌剧压到 #15 之后 —— 等于"按新到旧"没有生效。
+            * 两条都是 Jing 定的, 他拍板的解法是【让新作品与真视频并列同档】, 档内仍按后面那几条
+            * (活媒体 → created_at DESC)排, 所以最新的自然冒到最前。
+            *
+            * W1970 没有作废: 30 天之外, 真视频照旧压过非真视频, 一个字没改。改的只是
+            * 【新作品在头 30 天里不被真视频压住】—— 它和 W601 给新作的 3 天媒体宽限是同一个思路,
+            * 只是那条宽限装在"活媒体"那一档, 对这一档不起作用(这正是这次没生效的原因)。
+            *
+            * 为什么是 30 天而不是 3 天: W601 的 3 天是等"媒体渲染出来"的工期; 这里要的是
+            * 【让新作有一段时间被人看见】, 按我们的产出节奏一个月一部大作, 30 天刚好一轮。 */
            -- CSSOS_WAVE_2538 20261227 — 整部歌剧长期同档, 不受 30 天限制。
            --   cssTV 首页只取前 48 部, 歌剧栏目就从这 48 部里挑; 库里 600 多部, 一部歌剧只要沉下去
            --   就等于从栏目里消失(《時代を売らない》正是这样没的)。只靠新鲜期, 2027-01-15 会再掉一次。
@@ -68612,7 +68632,10 @@ function buildOgMeta(work: ShareCoverWorkRow, requestUrl: string): string {
     ? `${title} — ${styleHead} · CSS Studio`
     : `${title} — CSS Studio`;
   // W1002 — 永不黑框: 解析不到可抓取封面时退到品牌兜底图(而非完全不输出 og:image)。
-  const cover = pickRandomCover(work) || SHARE_OG_FALLBACK_IMAGE;
+  // W2473 — 必须过 _ogSafeImageUrl: pickRandomCover 只做绝对化, 会把 .webp 原样喂给爬虫,
+  // 而 Facebook/Threads 不渲染 WebP 的 og:image(见本文件 _ogSafeImageUrl 上方注释) →
+  // 分享卡片是空的/色块。全库 2083 个作品封面是 .webp, 少这一层等于对 Meta 系全盘失效。
+  const cover = _ogSafeImageUrl(pickRandomCover(work)) || SHARE_OG_FALLBACK_IMAGE;
   const lines: string[] = [];
   lines.push(`<meta property="og:type" content="video.other" />`);
   lines.push(`<meta property="og:title" content="${escapeHtmlAttr(title)}" />`);
@@ -74018,6 +74041,108 @@ app.post("/api/admin/engine-health/probe", async (req, res) => {
       code: "ENGINE_HEALTH_PROBE_FAILED",
       message: String((err as Error)?.message || err),
     });
+  }
+});
+
+/* CSSOS_WAVE_2535 20261216 — 【只换坏的那一张幻灯帧】。
+ *
+ * Jing:「Act5 Scene4 有两张封面图, 逻辑不对, 犯了尝试错误, 三只手, 单只手(另一只手里是
+ * 空袖子, 本应该有手的)…请再检查一下整部歌剧的所有封面图, 还有没有这种常识错误?重出这些封面图。」
+ *
+ * 【为什么不能用已有的 generateCoverPoolForWork】: 它是【整池连坐】的 —— 池子里 N 张,
+ * 只要一张要换, 另外 N-1 张干净的全部跟着退役重画。W2436 自己的注释就写着
+ * 「W2391d 正是因为这一行不敢调这个端点」。实测这部歌剧 269 张帧里只有 ~8 张有问题(3%),
+ * 用整池端点等于为了 3% 重画 100%, 既烧钱又可能把本来好的画坏。
+ *
+ * 【复用而不是另造】: 提示词一字不差走 deriveVisualBrief → basePrompt → framing 这条
+ * 原链(平台已有的风格绝不另造), 只在末尾追加调用方给的 extra_direction。
+ * 落盘、命名、退役写法也全部照平台既有的来。
+ *
+ * 【extra_direction 为什么由调用方传, 不写死在这里】: 「把手拢进袖子里」只对和服/汉服这类
+ * 宽袖题材成立, 写死进常量就会污染所有文明的画面 —— 这正是「不要推广 Jing 的具体要求」。
+ *
+ * 【旧帧只退役不删】: 照 W2390 / W2391b / W2436 已经用过三次的写法, 只改 asset_type,
+ * url 与字节原样不动, meta 里留 restore_sql 一条就能恢复。 */
+app.post("/api/admin/slides/reframe", express.json({ limit: "8kb" }), async (req, res) => {
+  noStore(res);
+  const adminExpected = String(process.env.CSSOS_ADMIN_TOKEN || "").trim();
+  const byToken = !!adminExpected && String(req.headers["x-admin-token"] || "").trim() === adminExpected;
+  if (!byToken) {
+    const user = await getSessionUser(req).catch(() => null);
+    if (!user || roleForEmail(user.email) !== "admin") {
+      return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    }
+  }
+  const b = (req.body || {}) as Record<string, unknown>;
+  const workId = String(b.work_id || "").trim();
+  const oldUrl = String(b.url || "").trim();
+  const extra = String(b.extra_direction || "").trim().slice(0, 600);
+  const dryRun = !!b.dry_run;
+  if (!/^[0-9a-f-]{36}$/i.test(workId)) return res.status(400).json({ ok: false, code: "INVALID_WORK_ID" });
+  if (!oldUrl) return res.status(400).json({ ok: false, code: "URL_REQUIRED" });
+  try {
+    const found = await withClient((c) => c.query<{
+      id: string; meta: { seed?: string; pool_index?: number; orientation?: string } | null;
+      title: string | null; style: string | null; civilization: string | null; lyrics_preview: string | null;
+    }>(
+      `SELECT wa.id::text, wa.meta, w.title, w.style, w.civilization, w.lyrics_preview
+         FROM work_assets wa JOIN user_works w ON w.id = wa.work_id
+        WHERE wa.work_id = $1::uuid AND wa.url = $2 AND wa.asset_type = 'slideshow_frame'
+        LIMIT 1`, [workId, oldUrl]));
+    const row = found.rows[0];
+    if (!row) return res.status(404).json({ ok: false, code: "FRAME_NOT_FOUND" });
+
+    // 提示词: 与 enqueueSlideshowPoolGeneration 同一条链, 一字不差 —— 只多追加 extra。
+    const sceneLines = String(row.lyrics_preview || "")
+      .split("\n").map((l) => l.trim())
+      .filter((l) => l && !/^[[【]/.test(l) && !l.startsWith("[seed]"))
+      .slice(0, 6).join(" / ").slice(0, 260);
+    const visualBrief = await deriveVisualBrief(row.title, row.style, row.civilization, sceneLines);
+    const seed = String(row.meta?.seed || "");
+    const prompt = [
+      visualBrief || "Cinematic scene",
+      NATURAL_FACE_POSITIVE,
+      CLEAN_FRAME_POSITIVE,
+      extra,                      // ← 构图回避(例如「双手拢在宽袖里, 袖口合拢」)
+      seed,
+      CINEMA_LANDSCAPE.framing,
+    ].filter(Boolean).join(", ");
+    if (dryRun) return res.json({ ok: true, dry_run: true, prompt, asset_id: row.id });
+
+    const img = await callImageGen({
+      prompt, size: CINEMA_LANDSCAPE.size,
+      prefer: ["nanobanana", "fal", "huggingface", "pollinations", "deepinfra", "replicate"],
+    });
+    if (!img.ok) return res.status(502).json({ ok: false, code: "IMAGE_GEN_FAILED", detail: String(img.error || "") });
+    const newUrl = img.image_url
+      ? await persistRemoteImageToStable(img.image_url)
+      : (img.image_b64 ? persistBase64Cover(img.image_b64, "system") : "");
+    if (!newUrl) return res.status(502).json({ ok: false, code: "PERSIST_FAILED" });
+
+    await withClient(async (c) => {
+      await c.query(
+        `UPDATE work_assets
+            SET asset_type = 'retired_slideshow_frame_w2535_' || substr(md5(id::text), 1, 10),
+                meta = COALESCE(meta,'{}'::jsonb) || jsonb_build_object(
+                  'retired_at', now()::text,
+                  'retired_from', 'slideshow_frame',
+                  'retired_w2535', true,
+                  'retired_reason', 'anatomy error found by the W2533 frame check; replaced one frame only',
+                  'replaced_by', $2::text,
+                  'restore_sql', 'UPDATE work_assets SET asset_type=''slideshow_frame'' WHERE id=''' || id::text || ''';')
+          WHERE id = $1::uuid`, [row.id, newUrl]);
+      await c.query(
+        `INSERT INTO work_assets (work_id, asset_type, url, meta)
+           VALUES ($1::uuid, 'slideshow_frame', $2, $3::jsonb) ON CONFLICT DO NOTHING`,
+        [workId, newUrl, JSON.stringify({
+          pool_index: row.meta?.pool_index ?? null, seed, auto: true,
+          provider: img.provider || "unknown", model: img.model || "unknown",
+          orientation: "landscape", reframed_w2535: true, replaces: oldUrl,
+        })]);
+    });
+    return res.json({ ok: true, work_id: workId, old_url: oldUrl, new_url: newUrl, model: img.model || "" });
+  } catch (err) {
+    return res.status(500).json({ ok: false, code: "REFRAME_FAILED", message: String((err as Error)?.message || err) });
   }
 });
 

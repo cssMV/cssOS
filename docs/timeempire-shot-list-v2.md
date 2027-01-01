@@ -156,7 +156,7 @@ Ethan 的父亲、1977 说出那句话的第四个人。
 | ~~`prop-1977-group-photo`~~ | 第一部 §9 | ⚠️ **分类错误，已移出确定性道具。** CSS 画得了文件、画不了人的照片（渲出来是四个白色胶囊）。它属于**不变量**类：生成一次、冻结、记 sha256，与 `INVARIANT-artifact-voyager.png` 同级。✅ **已完成 2026-08-12** —— `INVARIANT-1977-group-photo.png`，sha256 `58e9a48b…`，已冻结 |
 | `prop-day-of-observance-notice` | 第一部 §3 · `earth` §8 · **结局二 §2** | 第三次是「因已无可追悼，本年起停办」 |
 | `prop-1931-contact-sheet` | 第一部 §4 | 要能数出 84 个形状 |
-| `prop-birth-ledger-1961` | 序章 §4 · 第一部 | 同一行，两次出现 |
+| `prop-birth-ledger-1971` | 序章 §4 · 第一部 | 同一行，两次出现 |
 | `prop-docket-book` | `earth` §1/§4 | 签名要能与餐巾纸比对 |
 | `prop-norris-diary` | `earth` §4 | 手写体与派工簿同一只手 |
 | `prop-phone-photo`（两版） | `earth` §3 | 三签名 / 三签名＋脚注，可逐像素比对 |

@@ -11,12 +11,20 @@ permissions:
 
 jobs:
   compare:
-    runs-on: ${{ matrix.name == 'iphone-safari' && 'macos-15' || 'ubuntu-24.04' }}
+    runs-on: ${{ startsWith(matrix.name, 'iphone') && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: 5
-      matrix: { name: [iphone-safari, desktop-chromium, narrow-chromium], shard: [0, 1, 2] }
+      matrix:
+        include:
+          - { name: iphone-safari, shard: 0 }
+          - { name: iphone-safari, shard: 1 }
+          - { name: iphone-safari, shard: 2 }
+          - { name: iphone-app, shard: 0 }
+          - { name: iphone-app, shard: 1 }
+          - { name: narrow-chromium, shard: 0 }
+          - { name: narrow-chromium, shard: 1 }
+          - { name: desktop-chromium, shard: 0 }
     env: { ONLY: starts, SHARD: "${{ matrix.shard }}" }
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +33,7 @@ jobs:
         with: { node-version: "22" }
       - run: |
           mkdir -p pw shots && cd pw && npm init -y > /dev/null && npm i --ignore-scripts playwright@1.57.0
-          npx playwright install ${{ matrix.name != 'iphone-safari' && '--with-deps' || '' }} ${{ endsWith(matrix.name, 'chromium') && 'chromium' || 'webkit' }}
+          npx playwright install ${{ endsWith(matrix.name, 'chromium') && '--with-deps' || '' }} ${{ endsWith(matrix.name, 'chromium') && 'chromium' || 'webkit' }}
       - timeout-minutes: 15
         run: |
           # Exactly the website branch, so what is measured is what would be merged.

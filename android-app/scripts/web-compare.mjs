@@ -90,6 +90,10 @@ if (process.env.ONLY === "starts") {
     });
     try {
       await serve(page, side); await page.addInitScript(why);
+      if (S.app) {
+        await page.exposeFunction("__turn", (w) => page.setViewportSize(w === "landscape" ? { width: full.height, height: full.width } : full));
+        await page.addInitScript(() => { const h = { cssosOrientation: { postMessage: (w) => window.__turn(w) } }; try { Object.defineProperty(window, "webkit", { value: { messageHandlers: h }, configurable: true }); } catch { window.webkit.messageHandlers = h; } });
+      }
       await page.goto(`https://cssstudio.app/?cssMV=${pick.id}`, { waitUntil: "domcontentloaded", timeout: 60000 }); await sleep(12000);
       r.untouched = await state(); const z = page.viewportSize(), x = z.width * 0.45, y = z.height * 0.35; await (S.ctx.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)); await sleep(3000); r.tapped = await state(); await sleep(3000); r.later = await state();
       r.why = await page.evaluate(() => window.__why.slice(-14));

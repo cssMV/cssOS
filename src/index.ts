@@ -16,12 +16,14 @@ import { matchActorName, recognizableActorNames } from "./actor-name-match";
 import { actorShareImageUrl } from "./actor-share-image";
 import { enqueueScoreRender, getScoreRenderJob, startScoreRenderWorker, setScoreImageGen } from "./score-queue";
 import session from "express-session";
+import { banGate, isBanned, refreshBans, setBan } from "./user-ban";
 import connectPgSimple from "connect-pg-simple";
 import type { PoolClient, QueryResult } from "pg";
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
 import sharp from "sharp";
 import Anthropic from "@anthropic-ai/sdk";
 import Stripe from "stripe";
+import { type AppleTransaction, appleReceiptOwner, readAppleJws, readAppleTransaction, sweepLapsedAppleMembers, syncAppleMembership } from "./iap-apple";
 // CSSOS_PERSON_MV_WAVE104 20260508 — Alipay + WeChat Pay scaffolding.
 // CSSOS_DEPRECATED wave 104b: direct Alipay/WeChat adapters superseded by
 // NihaoPay aggregator. Kept behind feature flag for fallback only.
@@ -32,6 +34,7 @@ import dotenv from "dotenv";
 import { WebSocketServer, WebSocket } from "ws";
 import { getDatabaseUrl, getPool, withClient, waitForDatabase, isDbConnectivityError } from "./db";
 import { runMigrations } from "./db/migrate";
+import { isTakenDown, refreshTakedowns, restoreWork, takeDownWork, takedownGate } from "./work-takedown";
 import { rateLimitCheck, rateLimitCleanup } from "./lib/rate-limit";
 import { optimizeAndUploadAsync, uploadOriginalOnlyAsync } from "./storage/image-optimize";
 import { uploadToR2Async, uploadToR2, r2Enabled, uploadBufferToR2, downloadJsonFromR2, r2PublicUrl, isR2Url } from "./storage/r2";
@@ -342,6 +345,11 @@ if (useDatabaseSessionStore) {
 }
 
 app.use(session(sessionConfig));
+app.use(banGate);
+setInterval(() => {
+  if (!DATABASE_URL) return;
+  refreshBans().catch((err) => console.warn("[ban] refresh failed:", (err as Error)?.message || err));
+}, 30_000).unref();
 
 /* CSSOS_PERSON_MV_WAVE41 20260508 — Jing — admin trends dashboard.
  * Touch users.last_active_at on every authenticated request so the DAU
@@ -370,6 +378,12 @@ app.use((req, _res, next) => {
   } catch {}
   next();
 });
+
+app.use(takedownGate((req) => isAdminRequest(req)));
+setInterval(() => {
+  if (!DATABASE_URL) return;
+  refreshTakedowns().catch((err) => console.warn("[takedown] refresh failed:", (err as Error)?.message || err));
+}, 30_000).unref();
 
 /* CSSOS_PHASE_C_MEDIA_SIGNING 20260506 — Jing
  * "Phase C: 签名 URL + 30 秒预览（媒体防爬）".
@@ -17487,11 +17501,13 @@ const APPLE_IAP_BUNDLE_ID = (process.env.APPLE_IAP_BUNDLE_ID || "app.cssstudio.s
 
 /* GET /api/iap/products — public catalog so the iOS app + web UI
  * can render the right buttons & prices. */
-app.get("/api/iap/products", async (_req, res) => {
+app.get("/api/iap/products", async (req, res) => {
   noStore(res);
   return res.json({
     ok: true,
     bundle_id: APPLE_IAP_BUNDLE_ID,
+    // Handed to StoreKit at purchase time, so a purchase stays tied to the account that made it.
+    account_token: (req.session as any)?.user_id || null,
     products: Object.values(IAP_PRODUCT_CATALOG),
   });
 });
@@ -17550,6 +17566,14 @@ function extractAppleTransactions(payload: any): any[] {
   return [];
 }
 
+const iapTierOf = (productId: string) => IAP_PRODUCT_CATALOG[productId]?.tier;
+setInterval(() => {
+  if (!DATABASE_URL) return;
+  sweepLapsedAppleMembers(iapTierOf)
+    .then((n) => { if (n) console.info("[iap] %d lapsed Apple membership(s) ended", n); })
+    .catch((err) => console.warn("[iap] sweep failed:", (err as Error)?.message || err));
+}, 60 * 60 * 1000).unref();
+
 async function grantIapPurchase(opts: {
   userId: string;
   productId: string;
@@ -17580,49 +17604,41 @@ async function grantIapPurchase(opts: {
     return { granted: false, reason: "unknown_product" };
   }
 
-  // Idempotent insert: if the transaction already exists, do nothing.
-  const insertR = await withClient((c) =>
-    c.query<{ id: string }>(
+  const claimedBy = await appleReceiptOwner(opts.transactionId, opts.originalTransactionId || opts.transactionId);
+  if (claimedBy && claimedBy !== opts.userId) return { granted: false, reason: "belongs_to_another_account" };
+
+  // File the receipt first. `granted` turns true only once the goods are delivered, so a failed
+  // delivery can be retried with the same receipt.
+  await withClient((c) =>
+    c.query(
       `INSERT INTO iap_receipts
         (transaction_id, original_transaction_id, user_id, product_id, product_kind, amount_cents, currency, purchased_at, expires_at, environment, app_account_token, raw_payload, granted, granted_at)
-       VALUES ($1,$2,$3::uuid,$4,$5,$6,'USD',$7,$8,$9,$10,$11::jsonb,true,now())
-       ON CONFLICT (transaction_id) DO NOTHING
-       RETURNING transaction_id AS id`,
+       VALUES ($1,$2,$3::uuid,$4,$5,$6,'USD',$7,$8,$9,$10,$11::jsonb,false,NULL)
+       ON CONFLICT (transaction_id) DO UPDATE
+          SET expires_at = GREATEST(iap_receipts.expires_at, EXCLUDED.expires_at), updated_at = now()`,
       [opts.transactionId, opts.originalTransactionId || null, opts.userId,
        opts.productId, def.kind, def.amount_cents,
        opts.purchasedAt, opts.expiresAt || null, opts.environment, opts.appAccountToken || null,
        JSON.stringify(opts.rawPayload)],
     ),
   );
-  if (!insertR.rows[0]) {
-    // Already granted — idempotent re-post.
-    return { granted: false, reason: "already_granted" };
-  }
+  let claimed = false;
   // Grant the actual product.
   try {
+    // A subscription is settled from the receipts every time, so a member who paid before this
+    // worked gets their plan the next time the app posts the same purchase.
+    const membership = def.kind === "subscription" ? await syncAppleMembership(opts.userId, iapTierOf) : null;
+    const claim = await withClient((c) =>
+      c.query(
+        `UPDATE iap_receipts SET granted = true, granted_at = now(), updated_at = now()
+          WHERE transaction_id = $1 AND NOT granted`,
+        [opts.transactionId],
+      ),
+    );
+    claimed = (claim.rowCount || 0) > 0;
+    if (!claimed) return { granted: false, reason: "already_granted" };
     if (def.kind === "subscription" && def.tier) {
-      // Extend the user's membership.tier and membership.expires_at.
-      // This mirrors what the Stripe webhook does. Schema: users has
-      // `tier` + `tier_expires_at`. (Adjust column names if different.)
-      // W1756 — capture the prior tier BEFORE the update so plan_upgrade can
-      // report the transition in its payload.
-      const prevTierRow = await withClient((c) =>
-        c.query<{ tier: string | null }>(
-          `SELECT tier FROM users WHERE id = $1::uuid`,
-          [opts.userId],
-        ),
-      );
-      const previousTier = normalizeMembershipTier(prevTierRow.rows[0]?.tier || "free");
-      const expiry = opts.expiresAt || new Date(opts.purchasedAt.getTime() + ((def.period_days || 30) * 24 * 60 * 60 * 1000));
-      await withClient((c) =>
-        c.query(
-          `UPDATE users
-              SET tier = $2,
-                  tier_expires_at = GREATEST(COALESCE(tier_expires_at, $3), $3)
-            WHERE id = $1::uuid`,
-          [opts.userId, def.tier, expiry],
-        ),
-      );
+      const previousTier = normalizeMembershipTier(membership?.before || "free");
       // W1756 — mirror the Stripe checkout.session.completed personalization
       // dispatch (first_subscriber + plan_upgrade + milestone_*) for the
       // Apple IAP subscription path. Both /api/iap/apple/verify and the
@@ -17762,12 +17778,14 @@ async function grantIapPurchase(opts: {
       // CSSOS_WAVE_139B 20260514 — Jing: previously this branch only
       // logged a usage_events row but never actually incremented the
       // user_credits.balance ledger. Fixed: real credit + audit row.
-      await creditUserBalance(opts.userId, def.credits, "iap_credit_pack", {
+      const credited = await creditUserBalance(opts.userId, def.credits, "iap_credit_pack", {
         product_id: opts.productId,
         transaction_id: opts.transactionId,
         amount_cents: def.amount_cents,
         source: "apple_iap",
       });
+      if (!credited.ok) throw new Error(credited.error || "credit_failed");
+      claimed = false; // the credits are in; nothing below may undo that
       await withClient((c) =>
         c.query(
           `INSERT INTO usage_events (user_id, route, units, cost_cents, meta)
@@ -17780,17 +17798,59 @@ async function grantIapPurchase(opts: {
     return { granted: true };
   } catch (err) {
     console.warn("[iap] grant failed:", (err as Error)?.message || err);
+    if (claimed && def.kind === "credit_pack") {
+      await withClient((c) =>
+        c.query(`UPDATE iap_receipts SET granted = false, granted_at = NULL, updated_at = now() WHERE transaction_id = $1`, [opts.transactionId]),
+      ).catch(() => {});
+    }
     return { granted: false, reason: "grant_failed" };
   }
 }
 
+const grantAppleTransaction = (userId: string, t: AppleTransaction) => grantIapPurchase({
+  userId,
+  productId: t.productId,
+  transactionId: t.transactionId,
+  originalTransactionId: t.originalTransactionId,
+  purchasedAt: t.purchasedAt,
+  expiresAt: t.expiresAt,
+  environment: t.environment,
+  appAccountToken: t.appAccountToken,
+  rawPayload: t.raw,
+});
+
+async function settleAppleTransactions(userId: string, signed: unknown[]) {
+  const transactions: Array<{ product_id?: string; transaction_id?: string; granted: boolean; reason?: string | undefined }> = [];
+  for (const jws of signed) {
+    try {
+      const t = readAppleTransaction(String(jws), APPLE_IAP_BUNDLE_ID);
+      const row = { product_id: t.productId, transaction_id: t.transactionId };
+      if (t.appAccountToken && t.appAccountToken !== userId.toLowerCase()) {
+        transactions.push({ ...row, granted: false, reason: "belongs_to_another_account" });
+      } else if (t.revoked) {
+        transactions.push({ ...row, granted: false, reason: "refunded" });
+      } else {
+        transactions.push({ ...row, ...(await grantAppleTransaction(userId, t)) });
+      }
+    } catch (err) {
+      console.warn("[iap] signed transaction rejected:", (err as Error)?.message || err);
+      transactions.push({ granted: false, reason: "verification_failed" });
+    }
+  }
+  // ok = every purchase is delivered, now or earlier. The app keeps the others and sends them again.
+  const open = transactions.find((t) => !t.granted && t.reason !== "already_granted");
+  return {
+    ok: !open,
+    ...(open ? { error: open.reason } : {}),
+    transactions,
+    granted_count: transactions.filter((t) => t.granted).length,
+  };
+}
+
 /* POST /api/iap/apple/verify
  *   Body: {
- *     receipt_data: string,           // base64 receipt
- *     // OR for StoreKit 2 single-transaction shape:
- *     transaction_id?: string,
- *     product_id?: string,
- *     app_account_token?: string,     // UUID we passed at purchase time
+ *     jws_transactions?: string[],    // StoreKit 2 transactions, signed by Apple. Preferred.
+ *     receipt_data?: string,          // base64 receipt, used when there is no signed transaction
  *   }
  *   Response: { ok, granted, transactions, environment, ... }
  */
@@ -17798,6 +17858,8 @@ app.post("/api/iap/apple/verify", express.json({ limit: "200kb" }), async (req, 
   const userId = (req.session as any)?.user_id;
   if (!userId) return res.status(401).json({ ok: false, error: "sign_in_required" });
   const body = (req.body && typeof req.body === "object") ? req.body : {};
+  const signed = Array.isArray((body as any).jws_transactions) ? (body as any).jws_transactions.slice(0, 50) : [];
+  if (signed.length) return res.json(await settleAppleTransactions(String(userId), signed));
   const receiptB64 = String((body as any).receipt_data || "").trim();
   if (!receiptB64) {
     return res.status(400).json({ ok: false, error: "receipt_data_required" });
@@ -17829,6 +17891,10 @@ app.post("/api/iap/apple/verify", express.json({ limit: "200kb" }), async (req, 
     const purchasedAtMs = Number(t.purchase_date_ms || t.original_purchase_date_ms || Date.now());
     const expiresAtMs = t.expires_date_ms ? Number(t.expires_date_ms) : null;
     const appAccountToken = String(t.app_account_token || "").trim() || null;
+    if (t.cancellation_date_ms) {
+      results.push({ product_id: productId, transaction_id: txnId, granted: false, reason: "refunded" });
+      continue;
+    }
     const grant = await grantIapPurchase({
       userId,
       productId,
@@ -17847,8 +17913,10 @@ app.post("/api/iap/apple/verify", express.json({ limit: "200kb" }), async (req, 
       reason: grant.reason,
     });
   }
+  const open = results.find((r) => !r.granted && r.reason !== "already_granted" && r.reason !== "refunded");
   return res.json({
-    ok: true,
+    ok: !open,
+    ...(open ? { error: open.reason } : {}),
     environment: verification.environment,
     transactions: results,
     granted_count: results.filter((r) => r.granted).length,
@@ -17861,23 +17929,47 @@ app.post("/api/iap/apple/verify", express.json({ limit: "200kb" }), async (req, 
  * Server Notifications → Production Server URL:
  *   https://cssstudio.app/api/iap/apple/notifications
  *
- * Body is a JWS-signed payload — for v1.0 we accept and log; full
- * verification with Apple's certificate chain happens in 118B. */
+ * Body is signed by Apple; src/iap-apple.ts checks the signature before anything is read. */
 app.post("/api/iap/apple/notifications", express.json({ limit: "200kb" }), async (req, res) => {
+  let note: any;
+  let t: AppleTransaction | null = null;
   try {
-    const body = (req.body && typeof req.body === "object") ? req.body : {};
-    const signedPayload = String((body as any).signedPayload || "").trim();
-    // Persist raw signed payload to a side table or log; for v1 just log.
-    console.info("[iap-s2s] received notification, len=%d", signedPayload.length);
-    // TODO 118B: verify Apple JWS, parse notificationType, handle:
-    //   - DID_RENEW → extend tier_expires_at
-    //   - DID_FAIL_TO_RENEW → mark grace period
-    //   - REFUND → set iap_receipts.refunded=true + revoke tier
-    //   - REVOKE → revoke and ban future grants for txn
+    note = readAppleJws(String((req.body as any)?.signedPayload || ""));
+    const signedTxn = note?.data?.signedTransactionInfo;
+    if (signedTxn) t = readAppleTransaction(String(signedTxn), APPLE_IAP_BUNDLE_ID);
+  } catch (err) {
+    console.warn("[iap-s2s] rejected:", (err as Error)?.message || err);
+    return res.status(400).end();
+  }
+  const kind = String(note.notificationType || "");
+  if (!t) return res.status(200).end(); // TEST and other notes without a purchase
+  try {
+    let userId = await appleReceiptOwner(t.transactionId, t.originalTransactionId);
+    if (!userId && t.appAccountToken && /^[0-9a-f-]{36}$/.test(t.appAccountToken)) {
+      const r = await withClient((c) => c.query<{ id: string }>(`SELECT id::text FROM users WHERE id = $1::uuid`, [t!.appAccountToken]));
+      userId = r.rows[0]?.id || null;
+    }
+    console.info("[iap-s2s] %s %s known=%s", kind, t.productId, !!userId);
+    if (!userId) return res.status(200).end(); // bought before the app told us who; the app posts it itself
+    if (kind === "REFUND" || kind === "REVOKE" || kind === "REFUND_REVERSED") {
+      const refunded = kind !== "REFUND_REVERSED";
+      await withClient((c) => c.query(
+        `UPDATE iap_receipts SET refunded = $2, refunded_at = CASE WHEN $2 THEN now() END, updated_at = now() WHERE transaction_id = $1`,
+        [t!.transactionId, refunded]));
+    } else if (kind === "EXPIRED" || kind === "GRACE_PERIOD_EXPIRED") {
+      await withClient((c) => c.query(
+        `UPDATE iap_receipts SET ended_at = now(), updated_at = now()
+          WHERE original_transaction_id = $1 AND ended_at IS NULL AND (expires_at IS NULL OR expires_at <= $2)`,
+        [t!.originalTransactionId, t!.expiresAt || new Date()]));
+    } else if (!t.revoked) {
+      const g = await grantAppleTransaction(userId, t);
+      if (g.reason === "grant_failed") return res.status(500).end();
+    }
+    if (IAP_PRODUCT_CATALOG[t.productId]?.kind === "subscription") await syncAppleMembership(userId, iapTierOf);
     return res.status(200).end();
   } catch (err) {
     console.warn("[iap-s2s] failed:", (err as Error)?.message || err);
-    return res.status(200).end(); // always 200 to Apple
+    return res.status(500).end(); // Apple sends it again
   }
 });
 
@@ -42665,6 +42757,10 @@ function setAuthSession(
   userId: string,
   provider: string,
 ) {
+  if (isBanned(userId)) {
+    console.info("[ban] sign-in refused for %s", userId);
+    return;
+  }
   (req.session as any).user_id = userId;
   (req.session as any).passkey_subject_key = userSubjectKey(userId);
   (req.session as any).auth_provider = provider;
@@ -58376,9 +58472,8 @@ app.get("/api/works/public/:id", async (req, res) => {
       return res.status(404).json({ ok: false, code: "WORK_DELETED" });
     }
     const normalized = normalizeWorkTreeRow(row) as any;
-    // Resolve viewer access tier. getAccessTier-equivalent on server side
-    // is just user.tier (or "guest").
-    const viewerTier = String((viewer as any)?.tier || "guest").toLowerCase();
+    // Resolve viewer access tier from billing_accounts.
+    const viewerTier: string = (await resolveUserAccessProfile(viewer).catch(() => null))?.tier || "guest";
     const proPlus = ["pro", "studio", "enterprise", "vip", "admin"].includes(
       viewerTier,
     );
@@ -58689,7 +58784,7 @@ app.post("/api/works/:id/download/:format", async (req, res) => {
         .status(402)
         .json({ ok: false, code: "PURCHASE_REQUIRED" });
     }
-    const tier = String((viewer as any)?.tier || "guest").toLowerCase();
+    const tier: string = (await resolveUserAccessProfile(viewer).catch(() => null))?.tier || "guest";
     const isProPlus = ["pro", "studio", "enterprise", "vip", "admin"].includes(
       tier,
     );
@@ -68383,7 +68478,7 @@ app.get("/api/person-mv/feed.rss", async (req, res) => {
     const xmlEscape = (s: string): string =>
       String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-    const items = r.rows.map((row) => {
+    const items = r.rows.filter((row) => !isTakenDown(row.work_id)).map((row) => {
       const link = `${SHARE_BASE_URL}/m/${row.mv_id}`;
       const cover = absolutizeCover(row.cover_image) || "";
       const title = xmlEscape(row.title || row.scenario_seed || "MV");
@@ -68534,7 +68629,7 @@ interface ShareCoverWorkRow {
 }
 
 async function fetchShareWork(id: string): Promise<ShareCoverWorkRow | null> {
-  if (!/^[0-9a-fA-F-]{8,64}$/.test(id)) return null;
+  if (!/^[0-9a-fA-F-]{8,64}$/.test(id) || isTakenDown(id)) return null;
   try {
     const q = await withClient((client) =>
       client.query<ShareCoverWorkRow>(
@@ -68983,6 +69078,7 @@ app.get("/sitemap.xml", async (_req, res) => {
           `SELECT shortcode, created_at::text AS created_at FROM mv_shares LIMIT 10000`,
         ),
       );
+      sharesR.rows = sharesR.rows.filter((s) => !isTakenDown(s.shortcode));
       for (const s of sharesR.rows) {
         pushUrl(`${SHARE_BASE_URL}/m/${encodeURIComponent(s.shortcode)}`, s.created_at);
       }
@@ -70786,6 +70882,18 @@ app.get("/api/users/autocomplete", async (req, res) => {
   }
 });
 
+for (const verb of ["ban", "unban"] as const) {
+  app.post(`/api/admin/users/:id/${verb}`, async (req, res) => {
+    noStore(res);
+    if (!(await isAdminRequest(req))) return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    const b = await setBan(String(req.params.id || ""), verb === "ban", (email) => roleForEmail(email) === "admin");
+    if (b.result === "not_found") return res.status(404).json({ ok: false, code: "USER_NOT_FOUND" });
+    if (b.result === "is_admin") return res.status(400).json({ ok: false, code: "CANNOT_BAN_ADMIN" });
+    console.info("[ban] %s %s", verb, b.userId);
+    return res.json({ ok: true, user_id: b.userId, banned: verb === "ban" });
+  });
+}
+
 /* CSSOS_PERSON_MV_WAVE40 — block / report endpoints + admin queue. */
 async function isAdminRequest(req: any): Promise<boolean> {
   try {
@@ -70943,13 +71051,11 @@ async function classifyReportLlm(
     );
 
     // Auto-action obvious violations.
-    if (verdict === "clear_violation" && confidence > 0.8) {
+    // A work is never taken down by the model alone: the report stays open, with the verdict
+    // on it, until an admin decides.
+    if (verdict === "clear_violation" && confidence > 0.8 && targetKind !== "mv") {
       try {
-        if (targetKind === "mv") {
-          await withClient((c) =>
-            c.query(`UPDATE user_works SET status = 'hidden_by_admin' WHERE work_id = $1::uuid`, [targetId]),
-          ).catch(() => {});
-        } else if (targetKind === "comment") {
+        if (targetKind === "comment") {
           await withClient((c) =>
             c.query(`UPDATE person_mv_comments SET deleted_at = now() WHERE id = $1::uuid`, [targetId]),
           ).catch(() => {});
@@ -71042,6 +71148,30 @@ app.get("/api/admin/reports", async (req, res) => {
   }
 });
 
+app.get("/api/admin/takedowns", async (req, res) => {
+  noStore(res);
+  if (!(await isAdminRequest(req))) return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+  const r = await withClient((c) =>
+    c.query(
+      `SELECT t.work_id::text, w.title, w.user_id::text AS owner_user_id, t.report_id::text, t.taken_down_at::text, t.lifted_at::text
+         FROM work_takedowns t JOIN user_works w ON w.id = t.work_id ORDER BY t.taken_down_at DESC LIMIT 200`,
+    ),
+  );
+  return res.json({ ok: true, items: r.rows });
+});
+
+for (const [verb, change] of [["takedown", (id: string, by: string | null) => takeDownWork(id, by, null)], ["restore", restoreWork]] as const) {
+  app.post(`/api/admin/works/:id/${verb}`, async (req, res) => {
+    noStore(res);
+    if (!(await isAdminRequest(req))) return res.status(403).json({ ok: false, code: "FORBIDDEN" });
+    const me = await getSessionUser(req).catch(() => null);
+    const workId = await change(String(req.params.id || ""), me?.id || null);
+    if (!workId) return res.status(404).json({ ok: false, code: "WORK_NOT_FOUND" });
+    console.info("[takedown] %s %s by %s", verb, workId, me?.id || "token");
+    return res.json({ ok: true, work_id: workId, hidden: isTakenDown(workId) });
+  });
+}
+
 app.post("/api/admin/reports/:id/resolve", express.json({ limit: "2kb" }), async (req, res) => {
   noStore(res);
   if (!(await isAdminRequest(req))) {
@@ -71065,25 +71195,22 @@ app.post("/api/admin/reports/:id/resolve", express.json({ limit: "2kb" }), async
     if (!rep) return res.status(404).json({ ok: false, code: "NOT_FOUND" });
 
     if (action === "hide") {
+      if (rep.target_kind === "mv" && !(await takeDownWork(rep.target_id, me.id, id))) {
+        return res.status(404).json({ ok: false, code: "WORK_NOT_FOUND" }); // the report stays open
+      }
       try {
-        if (rep.target_kind === "mv") {
-          await withClient((c) =>
-            c.query(`UPDATE user_works SET status = 'hidden_by_admin' WHERE work_id = $1::uuid`, [rep.target_id]),
-          ).catch(() => {});
-        } else if (rep.target_kind === "comment") {
+        if (rep.target_kind === "comment") {
           await withClient((c) =>
             c.query(`UPDATE person_mv_comments SET deleted_at = now() WHERE id = $1::uuid`, [rep.target_id]),
           ).catch(() => {});
         }
       } catch (_e) { /* best-effort */ }
     } else if (action === "ban") {
-      try {
-        if (rep.target_kind === "user") {
-          await withClient((c) =>
-            c.query(`UPDATE users SET banned_at = now() WHERE id = $1::uuid`, [rep.target_id]),
-          ).catch(() => {});
-        }
-      } catch (_e) { /* best-effort */ }
+      if (rep.target_kind !== "user") return res.status(400).json({ ok: false, code: "NOT_A_USER_REPORT" });
+      const b = await setBan(rep.target_id, true, (email) => roleForEmail(email) === "admin");
+      // Anything but "ok" leaves the report open.
+      if (b.result === "not_found") return res.status(404).json({ ok: false, code: "USER_NOT_FOUND" });
+      if (b.result === "is_admin") return res.status(400).json({ ok: false, code: "CANNOT_BAN_ADMIN" });
     }
 
     const newStatus = action === "dismiss" ? "dismissed" : "resolved";
@@ -71115,6 +71242,7 @@ async function start() {
      * 启动限流阈值; 配套还关掉了限流本身。详见 src/db/index.ts 的 W2467 说明。 */
     try {
       await waitForDatabase();
+      await refreshBans().catch((err) => console.error("[ban] first load failed:", err));
     } catch (err) {
       console.error(
         "[db-boot] 启动期数据库始终连不上 —— 退出, 交给 systemd 重启 (绝不降级裸跑)",
@@ -71124,6 +71252,7 @@ async function start() {
     }
     try {
       await runMigrations();
+      await refreshTakedowns().catch((err) => console.error("[takedown] first load failed:", err));
       // W1703 — 注入图像生成器(单一来源 callImageGen), 让乐谱队列能出忠实 MV, 而 worker 无需 import 本文件。
       setScoreImageGen(async (prompt: string, size: string) => {
         const r = await callImageGen({ prompt, size });
@@ -71911,7 +72040,7 @@ async function start() {
       const fakeRes: any = { on() {}, end() {}, setHeader() {}, getHeader() {}, writeHead() {} };
       sessionMw(req as any, fakeRes, () => {
         const uid = ((req as any).session && (req as any).session.user_id) || null;
-        if (!uid) {
+        if (!uid || isBanned(uid)) {
           socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); socket.destroy(); return;
         }
         wss.handleUpgrade(req, socket as any, head, (ws) => {
@@ -75252,6 +75381,7 @@ function requireApiKey(scope: "read" | "write" | "admin"): express.RequestHandle
       if (!m) { res.status(401).json({ ok: false, code: "API_KEY_REQUIRED" }); return; }
       const row = await lookupApiKey(String(m[1] || ""));
       if (!row) { res.status(401).json({ ok: false, code: "INVALID_API_KEY" }); return; }
+      if (isBanned(row.user_id)) { res.status(403).json({ ok: false, code: "ACCOUNT_BANNED" }); return; }
       if (!row.scopes.includes(scope) && !row.scopes.includes("admin")) {
         res.status(403).json({ ok: false, code: "SCOPE_FORBIDDEN", required: scope });
         return;

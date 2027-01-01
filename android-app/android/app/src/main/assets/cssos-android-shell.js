@@ -38,19 +38,20 @@
 
   /* 1b. The strips around the page follow the page: theme colour, or near-black behind the player. */
   onReady(function () {
-    var last = "";
+    var last = "", due = 0;
+    function soon() { if (!due) due = setTimeout(function () { due = 0; paint(); }, 300); }
     function paint() {
-      var watch = !!document.querySelector("#watch-panel.panel-front:not(.hidden)");
+      var top = document.elementFromPoint(innerWidth / 2, 8), watch = !!(top && top.closest("#watch-panel"));
       var c = watch ? "#020302" : getComputedStyle(docEl).getPropertyValue("--bg").trim();
       if (!/^#[0-9a-f]{6}$/i.test(c) || c === last) return;
       var p = plugin("CssosShell");
-      if (!p || !p.setFrameColor) return void setTimeout(paint, 500);
+      if (!p || !p.setFrameColor) return soon();
       last = c;
       p.setFrameColor({ color: c });
     }
-    var ob = new MutationObserver(paint), wp = document.getElementById("watch-panel");
+    var ob = new MutationObserver(soon);
     ob.observe(docEl, { attributes: true, attributeFilter: ["class", "data-theme"] });
-    if (wp) ob.observe(wp, { attributes: true, attributeFilter: ["class"] });
+    document.querySelectorAll(".panel").forEach(function (p) { ob.observe(p, { attributes: true, attributeFilter: ["class"] }); });
     paint();
   });
 

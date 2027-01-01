@@ -70,7 +70,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: pixel, image: "android-36;google_apis", width: 1080, height: 2400, density: 420 }
+          # Small screen on purpose: at 1080x2400 the whole emulator (adb too) froze on the first rotation, twice.
+          - { name: pixel, image: "android-36;google_apis", width: 720, height: 1600, density: 280 }
           # Redmi 14R size, Android 14, and no Google services at all ("default" image), like phones sold in China.
           - { name: redmi-no-google, image: "android-34;default", width: 720, height: 1640, density: 280 }
     steps:

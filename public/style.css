@@ -3474,9 +3474,11 @@ html[lang^="zh"] .panel-filter-pills.is-empty::before {
   /* CSSOS_WAVE_639 20260604 — Jing「作品中心也经常崩溃」釜底抽薪: 列表越滚越长(分页累积)、
    * 每张卡封面图都解码常驻 → 内存无上限增长 → OOM。content-visibility:auto 让浏览器【跳过渲染
    * 离屏卡片及其封面解码】, 近屏才渲染 → 内存被钉死上限, 无论多少作品、滚多远都不爆。
-   * contain-intrinsic-size 给离屏卡片占位(用真实高度记忆, 兜底 92px), 防滚动跳动。 */
+   * contain-intrinsic-size 给离屏卡片占位(用真实高度记忆, 兜底 92px), 防滚动跳动。
+   * 只记高度, 宽度占位写 0: 单写 "auto 92px" 会连【宽度】一起记住 —— 横屏时打开列表、再转回竖屏,
+   * 离屏卡片还按横屏宽度占位, 把整列撑到屏幕外, 搜索框和封面都被切掉右半边。 */
   content-visibility: auto;
-  contain-intrinsic-size: auto 92px;
+  contain-intrinsic-size: 0px auto 92px;
 }
 
 .work-cover {
@@ -11400,6 +11402,21 @@ body.cssos-cinema-mode #watch-panel.is-cssmv-fullscreen .panel-titlebar {
    去掉"下拉才出现"的隐藏; 同时藏掉"Pull down to search"提示(现在常驻就不需要它了)。 */
 #foryou-panel .foryou-search-shell { display: flex !important; }
 #foryou-panel .foryou-search-shell .panel-search-meta { display: none !important; }
+/* 手机宽度: 上面那条 display:flex 让「搜索行」和「筛选标签」左右并排 → 输入框/下拉框被挤成错开的两列。
+   改成上下排: 搜索、作者各一整行, 四个下拉框两两一行, 标签在最下面。 */
+@media (max-width: 640px) {
+  #foryou-panel .foryou-search-shell { flex-direction: column; align-items: stretch; gap: 10px; }
+  #foryou-panel .panel-search-input { flex: 1 1 100%; }
+  #foryou-panel .panel-search-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
+}
+/* 白天主题: 筛选标签的近白字落在浅绿底上看不见。 */
+html[data-theme="light"] .panel-filter-pill { color: #14241c; }
+html[data-theme="light"] .panel-filter-pills.is-empty::before { color: rgba(20, 36, 28, 0.6); }
+@media (max-width: 640px) {
+  .works-search-shell .panel-filter-bar { margin-top: 8px; }
+  /* 收起的「下拉搜索」仍占着内边距和虚线框, 标题栏下面多空一截。 */
+  .panel:not(.search-revealed) .panel-pull-search { padding-top: 0; padding-bottom: 0; border-width: 0; }
+}
 .works-search-shell .panel-search-meta { display: none !important; }
 
 /* CSSOS_PHASE2_PLAYED_INDICATOR 20260504 — Jing
@@ -14035,6 +14052,14 @@ html[data-theme="light"] .subscription-legal a { color: #0a66c2 !important; }
     border-radius: 0 !important;
     animation: none !important;
     transform: none !important;
+  }
+  /* 手机真横屏(W2539)画面要铺满, 不走上面的 2.39 信箱。铺满原本只靠 app.watch-face-crop.js 的内联 !important,
+   * 而 app.watch-ui.js 在元数据到达/转屏时会写一句普通的 style.height="100%" —— 普通写法会把内联的 !important 抹掉,
+   * 2.39 那条随即生效 → 画面贴顶、下方露出一条后面那张图, 最长 2 秒(等下一次巡检)。在样式表里直接说清楚就没有这个空档。 */
+  html[data-cssos-sys-landscape="1"] #watch-panel.is-cssmv-fullscreen .watch-screen > #watch-video,
+  html[data-cssos-sys-landscape="1"] #watch-panel.is-cssmv-fullscreen .watch-screen > #watch-svg {
+    height: 100% !important;
+    aspect-ratio: auto !important;
   }
   /* CSSOS_WAVE_1031 20260620 — Jing「媒体框底部那条彩色细缝=双媒体」根治: #watch-screen-backdrop
    *   (模糊底层)带 breathe scale 1.02 比 2.39 框略大 → 从黑边露出一条。视频/封面已足够, 此层多余,

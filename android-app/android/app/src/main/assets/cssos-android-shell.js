@@ -77,6 +77,13 @@
       // Opens our own Google Play sheet once billing is on; until then there is nothing to open.
       'html[data-android-native="1"]:not([data-android-billing]) .cssos-agent-overflow-menu [data-act="topup"],' +
       'html[data-android-native="1"]:not([data-android-billing]) [data-cssos-account-row="topup"]{display:none !important}' +
+      // Same rules as in public/style.css on this branch, so the phone shows them before the site has them. Drop them once it does.
+      "@media (max-width:640px){#foryou-panel .foryou-search-shell{flex-direction:column;align-items:stretch;gap:10px}#foryou-panel .panel-search-input{flex:1 1 100%}" +
+      "#foryou-panel .panel-search-select{flex:1 1 calc(50% - 4px);min-width:0}.works-search-shell .panel-filter-bar{margin-top:8px}" +
+      ".panel:not(.search-revealed) .panel-pull-search{padding-top:0;padding-bottom:0;border-width:0}}" +
+      'html[data-theme="light"] .panel-filter-pill{color:#14241c}html[data-theme="light"] .panel-filter-pills.is-empty::before{color:rgba(20,36,28,.6)}' +
+      ".work-card{contain-intrinsic-size:0px auto 92px}" +
+      'html[data-cssos-sys-landscape="1"] #watch-panel.is-cssmv-fullscreen .watch-screen > #watch-video,html[data-cssos-sys-landscape="1"] #watch-panel.is-cssmv-fullscreen .watch-screen > #watch-svg{height:100% !important;aspect-ratio:auto !important}' +
       // The dock is 10% green over whatever scrolls beneath it, and phones get no blur: give it a solid base.
       'html[data-android-native="1"] #dock[data-pill-bar]{--dk:rgb(9,24,18)}html[data-android-native="1"][data-theme="light"] #dock[data-pill-bar]{--dk:rgb(226,243,229)}' +
       'html[data-android-native="1"] #dock[data-pill-bar]{background:radial-gradient(circle 14px at 100% 100%,var(--dk) 14px,transparent 14.5px) 0 14px/14px 14px no-repeat,' +

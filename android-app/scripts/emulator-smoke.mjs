@@ -38,6 +38,8 @@ const focus = () => adb("shell", "dumpsys", "activity", "activities").toString()
 
 adb("install", "-r", apk);
 adb("logcat", "-c");
+// Android's own one-time "Viewing full screen" hint takes the first back press. A person taps it away once.
+adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
 adb("shell", "am", "start", "-W", "-n", `${PKG}/.MainActivity`);
 await sleep(4000); shot("01-start");
 let js = await connect();

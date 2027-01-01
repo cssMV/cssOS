@@ -118,7 +118,7 @@ jobs:
         timeout-minutes: 6
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          mkdir -p shots
+          mkdir -p shots; set -o pipefail
           node android-app/scripts/emulator-smoke.mjs apk/cssOS-android-test.apk shots | tee shots/result.txt
       - if: always()
         run: mkdir -p shots; timeout 20 $ANDROID_HOME/platform-tools/adb logcat -d | grep -E "Capacitor|chromium|AndroidRuntime|cssstudio" | tail -400 > shots/logcat.txt || true

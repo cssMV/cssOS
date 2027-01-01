@@ -34,6 +34,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Keep one debug key between runs so a newer test APK installs over the older one. Not the Play key.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx cap sync android
       - name: Build test APK, and the Play bundle unsigned as a check
@@ -57,6 +62,13 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: pixel, image: "android-36;google_apis", width: 1080, height: 2400, density: 420 }
+          # Redmi 14R size, Android 14, and no Google services at all ("default" image), like phones sold in China.
+          - { name: redmi-no-google, image: "android-34;default", width: 720, height: 1640, density: 280 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,11 +85,19 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
-          IMG="system-images;android-36;google_apis;x86_64"
-          "$SDK/sdkmanager" "emulator" "$IMG" < /dev/null
+          IMG="system-images;${{ matrix.image }};x86_64"
+          time "$SDK/sdkmanager" "emulator" "$IMG" < /dev/null | tail -3
           echo no | "$SDK/avdmanager" create avd -n t -k "$IMG" -d pixel_7
-          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
-          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -accel on -no-snapshot > emu.log 2>&1 &
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          for i in $(seq 1 90); do
+            [ "$(timeout 5 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            [ $((i % 10)) = 0 ] && { echo "waiting $i"; tail -3 emu.log; }
+            sleep 3
+          done
+          "$ADB" devices; "$ADB" shell getprop ro.build.version.release
+          "$ANDROID_HOME/platform-tools/adb" shell wm size ${{ matrix.width }}x${{ matrix.height }}
+          "$ANDROID_HOME/platform-tools/adb" shell wm density ${{ matrix.density }}
       - name: Smoke test
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
@@ -88,8 +108,32 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-check
+          name: emulator-check-${{ matrix.name }}
           path: |
             shots/
             emu.log
           retention-days: 14
+
+  # The machine that reads the results can reach github.com but not GitHub's artifact store, so results come back on a throwaway branch.
+  # They are encrypted: this repo is public and the test app is not released.
+  deliver:
+    needs: [build, emulator]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/r
+      - run: |
+          tar -C /tmp/r -czf /tmp/r.tgz .
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/r.tgz -out /tmp/result.cms android-app/scripts/test-build-recipient.pem
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan out && git rm -rfq .
+          cp /tmp/result.cms . && echo "run ${{ github.run_id }}" > RUN && git add result.cms RUN
+          git commit -qm "Encrypted Android test build output, run ${{ github.run_id }}"
+          git push -f origin HEAD:claude/android-build-output

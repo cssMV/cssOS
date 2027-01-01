@@ -52,6 +52,8 @@ check("not treated as iOS", await js("!(globalThis.cssosIsIosNative && cssosIsIo
 check("no App Store sheet", await js("!document.getElementById('cssos-mobile-app-cta')"));
 check("visible payment buttons", await js(`(() => { const q='.pay-group,.pay-stripe,.pay-wallet,[data-subscription-direct-tier],[data-payment-vendor],[data-market-action="tip"],[data-watch-market-action="buyout"],[data-watch-market-action="listen"]'; return [...document.querySelectorAll(q)].filter(e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).length === 0; })()`));
 check("starting a card payment is refused", await js("fetch('/api/stripe/payment-intent/create',{method:'POST'}).then(r => r.json()).then(j => j.code)") === "ANDROID_PURCHASES_OFF");
+check("no Meta Pixel", await js("![...document.scripts].some(s => s.src.includes('connect.facebook.net')) && !performance.getEntriesByType('resource').some(r => r.name.includes('facebook'))"));
+console.log("memory", adb("shell", "dumpsys", "meminfo", PKG).toString().match(/TOTAL PSS:\s+\d+/)?.[0], "webview", adb("shell", "dumpsys", "webviewupdate").toString().match(/Current WebView package[^\n]*/)?.[0]);
 check("sign-in mode", true, await js("Capacitor.Plugins.CssosShell.getSignInMode()"));
 await js("window.__kept = 1; location.href = '/auth/google'; 1"); await sleep(5000); shot("03-sign-in");
 check("Google sign-in leaves the WebView and shows a code", await js("window.__kept === 1 && /^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(document.querySelector('#cssos-android-signin .code')?.textContent || '')"));

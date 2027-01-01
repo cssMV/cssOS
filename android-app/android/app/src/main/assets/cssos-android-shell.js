@@ -82,6 +82,9 @@
     return realFetch.apply(this, arguments);
   };
 
+  /* No Meta Pixel inside the app: the page's loader stops when fbq already exists. */
+  window.fbq = window.fbq || function () {};
+
   /* 3. Landscape. app.system-landscape.js posts to the iOS message handler; answer under the same name. */
   try {
     window.webkit = window.webkit || {};

@@ -1,0 +1,81 @@
+name: Android layout probe
+
+# Photographs and measures two panels on emulators, with an APK an earlier run built. Read-only towards the site.
+on:
+  push:
+    branches: ["claude/android-**"]
+    paths: ["android-app/scripts/layout-probe.mjs", "android-app/scripts/probe-overrides.js", ".github/workflows/android-layout-probe.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      APK_RUN: "53082111242"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Redmi 14R: 720x1640. Xiaomi's stock density for it is 320, so the page is 360 wide.
+          - { name: redmi, image: "android-34;default", variants: "320:1.0" }
+          - { name: redmi-bigtext, image: "android-34;default", variants: "320:1.15,320:1.3" }
+          - { name: newer-webview, image: "android-36;google_apis", variants: "320:1.0" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/download-artifact@v4
+        with:
+          name: cssOS-android-test
+          path: apk
+          run-id: ${{ env.APK_RUN }}
+          github-token: ${{ github.token }}
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator
+        timeout-minutes: 8
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME"; ADB="$ANDROID_HOME/platform-tools/adb"; IMG="system-images;${{ matrix.image }};x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "$IMG" < /dev/null 2>&1 | tr '\r' '\n' | grep -v '^\[' | tail -5
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "$IMG" -d pixel_7
+          "$ADB" start-server < /dev/null > /dev/null 2>&1
+          setsid nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 > emu.log 2>&1 < /dev/null &
+          for i in $(seq 1 80); do timeout 5 "$ADB" shell getprop sys.boot_completed 2>/dev/null < /dev/null | grep -q 1 && break; sleep 3; done
+          "$ADB" shell getprop sys.boot_completed | grep -q 1 || { cat emu.log; exit 1; }
+          "$ADB" shell wm size 720x1640
+      - name: Probe
+        timeout-minutes: 8
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"; mkdir -p shots
+          node android-app/scripts/layout-probe.mjs apk/cssOS-android-test.apk shots "${{ matrix.variants }}" $(ls android-app/scripts/probe-overrides.js 2>/dev/null)
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "probe-${{ matrix.name }}", path: shots/, retention-days: 7 }
+
+  deliver:
+    needs: probe
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/r }
+      - run: |
+          tar -C /tmp/r -czf /tmp/r.tgz .
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/r.tgz -out /tmp/result.cms android-app/scripts/test-build-recipient.pem
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan out && git rm -rfq .
+          cp /tmp/result.cms . && echo "run ${{ github.run_id }}" > RUN && git add result.cms RUN
+          git commit -qm "Encrypted Android probe output, run ${{ github.run_id }}"
+          git push -f origin HEAD:claude/android-probe-output

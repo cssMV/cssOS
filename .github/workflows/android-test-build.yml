@@ -4,7 +4,7 @@ name: Android test build
 on:
   push:
     branches: ["claude/android-**"]
-    paths: ["android-app/**", "src/iap-google.ts", "tests/iap-google.test.mjs", ".github/workflows/android-test-build.yml"]
+    paths: ["android-app/**", "!android-app/scripts/layout-probe.mjs", "!android-app/scripts/probe-overrides.js", "src/iap-google.ts", "tests/iap-google.test.mjs", ".github/workflows/android-test-build.yml"]
   workflow_dispatch: {}
 
 permissions:

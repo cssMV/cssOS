@@ -76,25 +76,34 @@ jobs:
         with:
           name: cssOS-android-test
           path: apk
-      - name: Start an emulator
+      - name: Allow hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          ls -l /dev/kvm; df -h / | tail -1
+      - name: Get the emulator
+        timeout-minutes: 4
+        run: |
           IMG="system-images;${{ matrix.image }};x86_64"
-          time "$SDK/sdkmanager" "emulator" "$IMG" < /dev/null | tail -3
-          echo no | "$SDK/avdmanager" create avd -n t -k "$IMG" -d pixel_7
-          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -accel on -no-snapshot > emu.log 2>&1 &
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "$IMG" < /dev/null 2>&1 | tr '\r' '\n' | grep -v '^\[' | tail -20
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "$IMG" -d pixel_7
+      - name: Start the emulator
+        timeout-minutes: 5
+        run: |
           ADB="$ANDROID_HOME/platform-tools/adb"
-          for i in $(seq 1 90); do
-            [ "$(timeout 5 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+          "$ADB" start-server < /dev/null > /dev/null 2>&1
+          setsid nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 > emu.log 2>&1 < /dev/null &
+          for i in $(seq 1 80); do
+            timeout 5 "$ADB" shell getprop sys.boot_completed > boot.txt 2>/dev/null < /dev/null || true
+            grep -q 1 boot.txt && break
             [ $((i % 10)) = 0 ] && { echo "waiting $i"; tail -3 emu.log; }
             sleep 3
           done
-          "$ADB" devices; "$ADB" shell getprop ro.build.version.release
-          "$ANDROID_HOME/platform-tools/adb" shell wm size ${{ matrix.width }}x${{ matrix.height }}
-          "$ANDROID_HOME/platform-tools/adb" shell wm density ${{ matrix.density }}
+          "$ADB" shell getprop ro.build.version.release
+          "$ADB" shell wm size ${{ matrix.width }}x${{ matrix.height }}
+          "$ADB" shell wm density ${{ matrix.density }}
       - name: Smoke test
+        timeout-minutes: 6
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           mkdir -p shots
@@ -114,7 +123,7 @@ jobs:
   # They are encrypted: this repo is public and the test app is not released.
   deliver:
     needs: [build, emulator]
-    if: always() && needs.build.result == 'success'
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

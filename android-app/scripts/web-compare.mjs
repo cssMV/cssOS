@@ -47,8 +47,11 @@ const filters = () => {
 const report = [];
 const browser = await S.b.launch();
 console.log(name, browser.version(), changed);
-const list = await (await fetch("https://cssstudio.app/api/works/market?limit=24")).json(), works = list.works || list.items || list.data || [];
-const pick = works.find((w) => w.video_url || w.preview_video_url || w.has_video) || works[0];
+const list = await (await fetch("https://cssstudio.app/api/works/market?limit=24")).json();
+const lists = []; (function dig(x, d) { if (!x || typeof x !== "object" || d > 4) return; if (Array.isArray(x) && x[0]?.id) lists.push(x); Object.values(x).forEach((y) => dig(y, d + 1)); })(list, 0);
+const works = lists.sort((a, b) => b.length - a.length)[0] || [], video = (w) => Object.entries(w).some(([k, v]) => /video/i.test(k) && typeof v === "string" && v);
+console.log(Object.keys(list), works.length, Object.keys(works[0] || {}).join(" "));
+const pick = works.find(video) || works[0];
 for (const side of ["live", "fixed", "live", "fixed"]) {
   const r = { side, round: report.length >> 1, swapped: [], dropped: 0, errors: [] }; report.push(r);
   const tag = `${side}${r.round}`, ctx = await browser.newContext({ ...S.ctx, colorScheme: "light", locale: "en-US", serviceWorkers: "block" }), page = await ctx.newPage();

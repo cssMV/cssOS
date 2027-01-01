@@ -4,7 +4,7 @@ name: Android test build
 on:
   push:
     branches: ["claude/android-**"]
-    paths: ["android-app/**", ".github/workflows/android-test-build.yml"]
+    paths: ["android-app/**", "src/iap-google.ts", "tests/iap-google.test.mjs", ".github/workflows/android-test-build.yml"]
   workflow_dispatch: {}
 
 permissions:
@@ -35,6 +35,11 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
+      - name: Google Play purchase checks (fake Google, fake store)
+        working-directory: .
+        run: |
+          node --experimental-strip-types --test tests/iap-google.test.mjs
+          node android-app/scripts/billing-sheet-check.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx cap sync android
       - name: Build test APK, and the Play bundle unsigned as a check

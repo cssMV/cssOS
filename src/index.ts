@@ -5,6 +5,7 @@ import "./observability-init";
 import express from "express";
 import path from "path";
 import crypto from "node:crypto";
+import { type GooglePurchase, finishGooglePurchase, googleAccountToken, googleFamilyId, googlePlayConfigured, googleRtdnAuthorized, readGoogleProduct, readGoogleSubscription } from "./iap-google";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -17844,6 +17845,152 @@ app.post("/api/iap/apple/notifications", express.json({ limit: "200kb" }), async
   } catch (err) {
     console.warn("[iap-s2s] failed:", (err as Error)?.message || err);
     return res.status(200).end(); // always 200 to Apple
+  }
+});
+
+/* ── Google Play Billing (Android app) ─────────────────────────────────
+ * Same product ids, prices and grant path as Apple. See src/iap-google.ts. */
+async function settleGooglePurchase(
+  userId: string,
+  kind: "subscription" | "credit_pack",
+  productId: string,
+  purchaseToken: string,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const p = kind === "subscription"
+    ? await readGoogleSubscription(purchaseToken)
+    : await readGoogleProduct(productId, purchaseToken);
+  if (p.state === "pending") return { status: 202, body: { ok: false, error: "purchase_pending" } };
+  if (p.state !== "active") return { status: 400, body: { ok: false, error: "purchase_not_active" } };
+  if (p.productId !== productId || !p.orderId) return { status: 400, body: { ok: false, error: "product_mismatch" } };
+  if (p.accountToken !== googleAccountToken(userId)) return { status: 403, body: { ok: false, error: "purchase_belongs_to_another_account" } };
+
+  const transactionId = `gp:${p.orderId}`;
+  const environment = p.test ? "GooglePlayTest" : "GooglePlay";
+  let granted = false;
+  let reason: string | undefined;
+  if (kind === "subscription") {
+    granted = await grantGoogleSubscription(userId, productId, transactionId, environment, p);
+    if (!granted) reason = "already_granted";
+  } else {
+    const grant = await grantIapPurchase({
+      userId, productId, transactionId, originalTransactionId: p.familyId, purchasedAt: p.purchasedAt,
+      expiresAt: null, environment, appAccountToken: p.accountToken, rawPayload: p.raw,
+    });
+    granted = grant.granted;
+    reason = grant.reason;
+    if (reason === "grant_failed") {
+      // The receipt row exists but the credits may not. Mark it and leave the purchase unfinished:
+      // Google then refunds the buyer by itself.
+      await withClient((c) => c.query(`UPDATE iap_receipts SET granted = false, updated_at = now() WHERE transaction_id = $1`, [transactionId]));
+    }
+  }
+  if (!granted) {
+    const row = (await withClient((c) => c.query<{ granted: boolean; user_id: string }>(
+      `SELECT granted, user_id FROM iap_receipts WHERE transaction_id = $1`, [transactionId]))).rows[0];
+    if (!row?.granted || row.user_id !== userId) return { status: 500, body: { ok: false, error: reason || "grant_failed" } };
+  }
+  if (!p.finished) await finishGooglePurchase(kind, productId, purchaseToken);
+  return { status: 200, body: { ok: true, granted, reason, product_id: productId } };
+}
+
+/* Access is decided by billing_accounts.membership_tier (resolveUserAccessProfile), so that is what a
+ * Google subscription sets. Receipt and tier change together or not at all. */
+const GOOGLE_TIER_ORDER = ["guest", "free", "starter", "pro", "studio", "enterprise"];
+async function grantGoogleSubscription(
+  userId: string, productId: string, transactionId: string, environment: string, p: GooglePurchase,
+): Promise<boolean> {
+  const def = IAP_PRODUCT_CATALOG[productId];
+  if (!def?.tier) throw new Error("not_a_subscription");
+  const tier = def.tier;
+  await ensureBillingAccount(userId);
+  return withClient(async (c) => {
+    await c.query("BEGIN");
+    try {
+      const ins = await c.query(
+        `INSERT INTO iap_receipts
+           (transaction_id, original_transaction_id, user_id, product_id, product_kind, amount_cents, currency, purchased_at, expires_at, environment, app_account_token, raw_payload, granted, granted_at)
+         VALUES ($1,$2,$3::uuid,$4,'subscription',$5,'USD',$6,$7,$8,$9,$10::jsonb,true,now())
+         ON CONFLICT (transaction_id) DO NOTHING RETURNING transaction_id`,
+        [transactionId, p.familyId, userId, productId, def.amount_cents, p.purchasedAt, p.expiresAt, environment, p.accountToken, JSON.stringify(p.raw)]);
+      const cur = (await c.query<{ membership_tier: string; membership_source: string | null }>(
+        `SELECT membership_tier, membership_source FROM billing_accounts WHERE user_id = $1::uuid FOR UPDATE`, [userId])).rows[0];
+      // Never pull down a higher plan that was paid for elsewhere.
+      const from = GOOGLE_TIER_ORDER.indexOf(String(cur?.membership_tier || "free"));
+      if (cur?.membership_source === "google_play" || from <= GOOGLE_TIER_ORDER.indexOf(tier)) {
+        await c.query(
+          `UPDATE billing_accounts SET membership_tier = $2, membership_source = 'google_play', membership_updated_at = now(), updated_at = now()
+            WHERE user_id = $1::uuid`, [userId, tier]);
+      }
+      await c.query("COMMIT");
+      return (ins.rowCount || 0) > 0;
+    } catch (err) {
+      await c.query("ROLLBACK").catch(() => {});
+      throw err;
+    }
+  });
+}
+
+/* The subscription behind this token no longer pays for access. */
+async function endGoogleSubscription(userId: string, familyId: string): Promise<void> {
+  await withClient((c) => c.query(
+    `UPDATE billing_accounts SET membership_tier = 'free', membership_updated_at = now(), updated_at = now()
+      WHERE user_id = $1::uuid AND membership_source = 'google_play' AND NOT EXISTS (
+        SELECT 1 FROM iap_receipts WHERE user_id = $1::uuid AND product_kind = 'subscription' AND environment LIKE 'GooglePlay%'
+           AND granted AND NOT refunded AND expires_at > now() AND original_transaction_id <> $2)`, [userId, familyId]));
+}
+
+app.get("/api/iap/google/account", async (req, res) => {
+  noStore(res);
+  const userId = (req.session as any)?.user_id;
+  if (!userId) return res.status(401).json({ ok: false, error: "sign_in_required" });
+  return res.json({ ok: true, enabled: googlePlayConfigured(), account_token: googleAccountToken(String(userId)) });
+});
+
+app.post("/api/iap/google/verify", express.json({ limit: "16kb" }), async (req, res) => {
+  noStore(res);
+  const userId = (req.session as any)?.user_id;
+  if (!userId) return res.status(401).json({ ok: false, error: "sign_in_required" });
+  if (!googlePlayConfigured()) return res.status(503).json({ ok: false, error: "iap_not_configured" });
+  const productId = String((req.body as any)?.product_id || "").trim();
+  const purchaseToken = String((req.body as any)?.purchase_token || "").trim();
+  const def = Object.prototype.hasOwnProperty.call(IAP_PRODUCT_CATALOG, productId) ? IAP_PRODUCT_CATALOG[productId] : undefined;
+  if (!def || !purchaseToken || purchaseToken.length > 2000) return res.status(400).json({ ok: false, error: "bad_request" });
+  try {
+    const r = await settleGooglePurchase(String(userId), def.kind === "subscription" ? "subscription" : "credit_pack", productId, purchaseToken);
+    return res.status(r.status).json(r.body);
+  } catch (err) {
+    console.warn("[iap-google] verify failed:", (err as Error)?.message || err);
+    return res.status(502).json({ ok: false, error: "verification_failed" });
+  }
+});
+
+/* Renewals, refunds and revocations. Pub/Sub push to
+ * https://cssstudio.app/api/iap/google/notifications?token=<GOOGLE_PLAY_RTDN_TOKEN>.
+ * The message is only a hint: the purchase is always read back from Google. */
+app.post("/api/iap/google/notifications", express.json({ limit: "64kb" }), async (req, res) => {
+  if (!googleRtdnAuthorized(String(req.query.token || ""))) return res.status(403).end();
+  try {
+    const msg = JSON.parse(Buffer.from(String((req.body as any)?.message?.data || ""), "base64").toString("utf8") || "{}");
+    const token = String(msg.subscriptionNotification?.purchaseToken || msg.voidedPurchaseNotification?.purchaseToken || "");
+    if (!token) return res.status(204).end();
+    const family = googleFamilyId(token);
+    const known = await withClient((c) => c.query<{ user_id: string; product_kind: string }>(
+      `SELECT user_id, product_kind FROM iap_receipts WHERE original_transaction_id = $1 ORDER BY created_at DESC LIMIT 1`, [family]));
+    const owner = known.rows[0];
+    if (!owner) return res.status(204).end(); // The app has not posted it yet; /verify will settle it.
+    if (msg.voidedPurchaseNotification) {
+      await withClient((c) => c.query(
+        `UPDATE iap_receipts SET refunded = true, refunded_at = now(), updated_at = now() WHERE original_transaction_id = $1 AND refunded = false`, [family]));
+      if (owner.product_kind === "subscription") await endGoogleSubscription(owner.user_id, family);
+      return res.status(204).end();
+    }
+    const sub = await readGoogleSubscription(token);
+    if (sub.state === "active") await settleGooglePurchase(owner.user_id, "subscription", sub.productId, token);
+    else if (sub.state === "inactive") await endGoogleSubscription(owner.user_id, family);
+    return res.status(204).end();
+  } catch (err) {
+    console.warn("[iap-google] notification failed:", (err as Error)?.message || err);
+    return res.status(500).end(); // Pub/Sub retries.
   }
 });
 

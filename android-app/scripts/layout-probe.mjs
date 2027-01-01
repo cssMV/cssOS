@@ -104,7 +104,7 @@ for (const v of variants.split(",")) {
     r.playing = await p.js(call(smooth, "", false));
     r.playingProfile = await profile(p, "player", 4000);
     await p.js("document.getElementById('watch-exit-cinema')?.click(); 1"); await sleep(1500);
-    await p.js("if (!document.getElementById('watch-panel').classList.contains('hidden')) document.querySelector('#watch-panel .panel-actions [data-i18n-aria="action.close"]')?.click(); 1"); await sleep(1500);
+    await p.js("if (!document.getElementById('watch-panel').classList.contains('hidden')) [...document.querySelectorAll('#watch-panel .panel-actions button')].at(-1)?.click(); 1"); await sleep(1500);
     shot("1-closed");
     await p.js("document.querySelector('#dock [data-action=foryou]').click(); 1"); await sleep(6000);
     shot("2-foryou"); r.foryou = await p.js(call(geometry, "#foryou-panel"));

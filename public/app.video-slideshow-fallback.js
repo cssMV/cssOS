@@ -317,7 +317,13 @@
           if (p && typeof p.catch === "function") {
             p.catch(function (err) {
               var n = String((err && err.name) || "");
-              if (n === "NotAllowedError" || n === "NotSupportedError" || n === "AbortError") reveal("play-rejected:" + n);
+              if (n === "NotAllowedError" || n === "NotSupportedError") reveal("play-rejected:" + n);
+              // AbortError = 这次 play() 被换片源或 pause() 打断, 不是「浏览器不许播」。开场要换两三次片源,
+              // 一打断就藏画面 → 歌在唱、屏上只剩封面, 没人还回来(W2556 修过切换画面那一处, 开场这处还在)。
+              // 等 3 秒再看: 仍然停在片头没动过, 才当作放不出来。播过又停的不算, 与下面 ③ 同一条规矩。
+              else if (n === "AbortError") setTimeout(function () {
+                if (hasRealVideoSrc(v) && v.paused && !((Number(v.currentTime) || 0) > 0.05)) reveal("play-rejected:" + n);
+              }, 3000);
             });
           }
           return p;

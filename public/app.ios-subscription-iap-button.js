@@ -116,6 +116,11 @@
       var err = String((result && result.error) || "unknown");
       if (err === "user_cancelled") {
         // Silent — user closed the dialog.
+      } else if (err === "web_plan_active") {
+        if (typeof globalThis.showToast === "function") {
+          globalThis.showToast(tr("You already pay for a plan on the web. Stop its renewal on this page first, so you are not billed twice.",
+            "你在网页上还有一份会员在续费。先在这一页停掉它的续费，免得重复扣款。"));
+        }
       } else if (err === "iap_plugin_missing") {
         // CSSOS_WAVE_125_FIX 20260513 — Jing: the raw "registerPlugin=...
         // available=[...]" diagnostic was being shown as a sticky toast

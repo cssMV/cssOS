@@ -82,13 +82,13 @@ export async function restoreWork(id: string, by: string | null): Promise<string
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const GUARDED = /^\/(api|cssapi|m|embed)\//;
+const GUARDED = /^\/(api|cssapi|m|embed)\//i;
 /** Replies that are records, not listings: an order or a chat message must not vanish with the work. */
-const RECORDS = /^\/api\/(admin|cssmv|orders|billing|credits|wallet|dm|rooms|reports|user\/blocks)(\/|$)/;
+const RECORDS = /^\/api\/(admin|cssmv|orders|billing|credits|wallet|dm|rooms|reports|user\/blocks)(\/|$)/i;
 
 function namedIds(req: express.Request): unknown[] {
   const ids: unknown[] = req.path.match(UUID) || [];
-  const code = /^\/(?:m|embed)\/([0-9a-zA-Z]+)/.exec(req.path);
+  const code = /^\/(?:m|embed)\/([0-9a-zA-Z]+)/i.exec(req.path);
   if (code) ids.push(code[1]);
   ids.push(...Object.values(req.query));
   const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
@@ -102,11 +102,11 @@ function withoutHidden(value: unknown, blocked: (v: unknown) => boolean): unknow
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === "object" && blocked(v) ? null : withoutHidden(v, blocked)]));
 }
 
-/** Mount after the session and body parsers, before the routes. */
+/** Mount after the session and body parsers, before the routes (and after the API key on /api/v1). */
 export function takedownGate(isAdmin: (req: express.Request) => Promise<boolean>): express.RequestHandler {
   return async (req, res, next) => {
     if (!hidden.size || !GUARDED.test(req.path) || req.path.startsWith("/api/admin/")) return next();
-    const viewer = String((req.session as any)?.user_id || "");
+    const viewer = String((req as any).cssosApiUser?.id || (req.session as any)?.user_id || "");
     if (viewer && (await isAdmin(req).catch(() => false))) return next();
     const closed = (id: unknown): boolean => {
       const h = typeof id === "string" ? lookup(id) : undefined;
@@ -114,7 +114,7 @@ export function takedownGate(isAdmin: (req: express.Request) => Promise<boolean>
     };
     if (namedIds(req).some(closed)) {
       res.setHeader("Cache-Control", "no-store");
-      if (/^\/(m|embed)\//.test(req.path)) {
+      if (/^\/(m|embed)\//i.test(req.path)) {
         return void res.status(404).type("html").send("<!doctype html><meta charset=utf-8><title>Not found</title><p>This work is not available.</p>");
       }
       return void res.status(404).json({ ok: false, code: "WORK_NOT_FOUND" });

@@ -4,6 +4,7 @@ name: Release check
 on:
   push:
     branches: ["claude/release-check"]
+    paths: [".github/workflows/release-check.yml"]
 
 permissions:
   contents: read

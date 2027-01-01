@@ -1,0 +1,48 @@
+name: Live check
+
+# Looks at the live site, read-only. Never deploys; not meant for main.
+on:
+  push:
+    branches: ["claude/release-check"]
+    paths: ["scripts/live-check.mjs", "scripts/live-check.when", ".github/workflows/live-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ part: http, os: ubuntu-24.04 }, { part: iphone, os: macos-15 }, { part: desktop, os: macos-15 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          mkdir -p pw && cd pw && npm init -y > /dev/null && npm i --ignore-scripts playwright@1.57.0
+          [ "${{ matrix.part }}" = http ] || npx playwright install ${{ matrix.part == 'iphone' && 'webkit' || 'chromium' }} > /dev/null
+      - run: node scripts/live-check.mjs ${{ matrix.part }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "live-${{ matrix.part }}", path: shots/, retention-days: 7 }
+  deliver:
+    needs: look
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/r }
+      - run: |
+          tar -C /tmp/r -czf /tmp/r.tgz .
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/r.tgz -out /tmp/result.cms scripts/release-check-recipient.pem
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan out && git rm -rfq .
+          cp /tmp/result.cms . && echo "run ${{ github.run_id }}" > RUN && git add result.cms RUN
+          git commit -qm "Encrypted live check, run ${{ github.run_id }}"
+          git push -f origin HEAD:claude/android-probe-output

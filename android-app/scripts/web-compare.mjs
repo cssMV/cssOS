@@ -44,6 +44,23 @@ const filters = () => {
     pills: [...document.querySelectorAll("#foryou-panel .panel-filter-pill")].slice(0, 4).map((e) => { const s = getComputedStyle(e), g = ground(e), a = lum(s.color), b = lum(g); return { text: e.textContent.trim().slice(0, 24), color: s.color, ground: g, contrast: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2), box: box(e) }; }) };
 };
 
+/* Every 300 ms: is the picture running, is the right-hand rail showing, and where the language row sits. */
+const watch = async (ms) => {
+  const line = [], t0 = performance.now(), v = document.getElementById("watch-video");
+  const o = (id) => { const e = document.getElementById(id); return e ? +(+getComputedStyle(e).opacity).toFixed(1) : null; };
+  while (performance.now() - t0 < ms) {
+    line.push([Math.round((performance.now() - t0) / 100) / 10, +(v.currentTime || 0).toFixed(1), v.paused ? "paused" : "runs", o("cssos-watch-social-rail"), o("cssos-watch-backbtn"), o("cssos-lang-fold")]);
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return line;
+};
+const why = () => {
+  if (window !== top) return; const log = (window.__why = []), at = () => Math.round(performance.now());
+  for (const n of ["error", "stalled", "abort", "waiting", "emptied", "playing", "pause"]) document.addEventListener(n, (e) => { if (e.target.id === "watch-video") log.push(`${at()} ${n} ready${e.target.readyState} err${e.target.error?.code || 0} t${e.target.currentTime.toFixed(1)}`); }, true);
+  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const p = play.apply(this, arguments); p?.catch?.((e) => { if (this.id === "watch-video") log.push(`${at()} play refused ${e.name}`); }); return p; };
+  const add = DOMTokenList.prototype.add; DOMTokenList.prototype.add = function (...a) { if (a.includes("watch-screen-audio-fallback") && !this.contains("watch-screen-audio-fallback")) log.push(`${at()} PICTURE HIDDEN by ${(new Error().stack || "").split("\n").map((l) => l.match(/([\w.-]+\.js)[^:]*:(\d+)/)).filter(Boolean).slice(1, 5).map((m) => m[1] + ":" + m[2]).join(" < ")}`); return add.apply(this, a); };
+};
+
 const report = [];
 const browser = await S.b.launch();
 console.log(name, browser.version(), changed);
@@ -51,7 +68,41 @@ const list = await (await fetch("https://cssstudio.app/api/works/market?limit=24
 const lists = []; (function dig(x, d) { if (!x || typeof x !== "object" || d > 4) return; if (Array.isArray(x) && x[0]?.id) lists.push(x); Object.values(x).forEach((y) => dig(y, d + 1)); })(list, 0);
 const works = lists.sort((a, b) => b.length - a.length)[0] || [], video = (w) => Object.entries(w).some(([k, v]) => /video/i.test(k) && typeof v === "string" && v);
 console.log(Object.keys(list), works.length, Object.keys(works[0] || {}).join(" "));
-const pick = works.find(video) || works[0];
+const langs = (w) => (Array.isArray(w.available_langs) ? w.available_langs.length : 0);
+const pick = works.find(video) || works[0], many = works.filter(video).sort((a, b) => langs(b) - langs(a))[0] || pick;
+console.log("many languages:", many.id, langs(many));
+
+if (process.env.ONLY === "player") {
+  // The player alone, eight times, the order swapped halfway so that "ran later" cannot pass for "ran changed".
+  for (const [i, side] of ["fixed", "live", "live", "fixed", "fixed", "live", "live", "fixed"].entries()) {
+    const r = { side, round: i, work: (i % 4 < 2 ? many : pick).id, media: [] }; report.push(r);
+    const ctx = await browser.newContext({ ...S.ctx, colorScheme: "light", locale: "en-US", serviceWorkers: "block" }), page = await ctx.newPage(), t0 = Date.now();
+    const shot = (n) => page.screenshot({ path: `${out}/${i}-${side}-${n}.jpg`, type: "jpeg", quality: 70, timeout: 20000 }).catch(() => {});
+    try {
+      await page.route("**/*", (route) => {
+        const q = route.request(), u = new URL(q.url());
+        if (q.method() !== "GET" || /facebook|google-analytics|googletagmanager|doubleclick/.test(u.hostname)) return route.abort();
+        const f = side === "fixed" && u.hostname === "cssstudio.app" && changed.find((c) => u.pathname === c.replace(/^public/, ""));
+        return f ? route.fulfill({ body: readFileSync(f), contentType: f.endsWith(".css") ? "text/css" : "text/javascript" }) : route.continue();
+      });
+      page.on("response", (x) => { if (/\.mp4|\.webm/.test(x.url()) && r.media.length < 12) r.media.push(`${Date.now() - t0} ${x.status()} ${x.url().split("/").pop().slice(0, 50)}`); });
+      page.on("requestfailed", (x) => { if (/\.mp4|\.webm/.test(x.url()) && r.media.length < 12) r.media.push(`${Date.now() - t0} FAILED ${x.failure()?.errorText} ${x.url().split("/").pop().slice(0, 50)}`); });
+      if (S.app) {
+        await page.exposeFunction("__turn", (w) => page.setViewportSize(w === "landscape" ? { width: full.height, height: full.width } : full));
+        await page.addInitScript(() => { const h = { cssosOrientation: { postMessage: (w) => window.__turn(w) } }; try { Object.defineProperty(window, "webkit", { value: { messageHandlers: h }, configurable: true }); } catch { window.webkit.messageHandlers = h; } });
+      }
+      await page.addInitScript(why);
+      await page.goto(`https://cssstudio.app/?cssMV=${r.work}`, { waitUntil: "domcontentloaded", timeout: 60000 }); await sleep(7000);
+      // As a person would: put the download card away, then tap the picture once.
+      const go = page.getByText("Continue", { exact: true }).first(); if (await go.isVisible().catch(() => false)) await go.click({ timeout: 4000 }).catch(() => {}); await sleep(600);
+      const tap = async () => { const z = page.viewportSize(), x = z.width * 0.45, y = z.height * 0.5; await (S.ctx.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)); };
+      await tap(); r.untouched = await page.evaluate(watch, 15000); await shot("idle"); r.player = await page.evaluate(player);
+      await tap(); r.tapped = await page.evaluate(watch, 2500); await shot("tapped"); r.why = await page.evaluate(() => window.__why.slice(0, 40));
+    } catch (e) { r.error = String(e).slice(0, 400); }
+    console.log(i, side, r.error || "ok"); await ctx.close();
+  }
+  await browser.close(); writeFileSync(`${out}/report.json`, JSON.stringify({ name, report }, null, 1)); process.exit(0);
+}
 for (const side of ["live", "fixed", "live", "fixed"]) {
   const r = { side, round: report.length >> 1, swapped: [], dropped: 0, errors: [] }; report.push(r);
   const tag = `${side}${r.round}`, ctx = await browser.newContext({ ...S.ctx, colorScheme: "light", locale: "en-US", serviceWorkers: "block" }), page = await ctx.newPage();

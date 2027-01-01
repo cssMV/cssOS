@@ -68830,35 +68830,28 @@ app.get("/embed/clip/:sid", async (req, res) => {
   }
 });
 
-app.get("/a/:id", async (req, res) => {
-  noStore(res); res.type("html");
-  const id = String(req.params.id || "").trim();
-  const spaUrl = `/?actor=${encodeURIComponent(id)}`;
-  const acceptsHtml = (req.header("accept") || "").includes("text/html");
-  if (!isCrawler(req) && acceptsHtml && String(req.query.spa || "") !== "1") return res.redirect(302, spaUrl);
-  try {
-    await seedDigitalActorsOnce();
-    const r = await withClient((c) => c.query<any>(
-      `SELECT name_en, name_zh, persona, role_range, style_descriptor, cover_image, reference_images, is_real_person, verification_status, visibility
-         FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
-    const a = r.rows[0];
-    // 未核验真人绝不公开(法律铁律); 私有/不存在 → 退到品牌页。
-    const hidden = !a || (a.is_real_person && a.verification_status !== "verified") || (a.visibility && a.visibility !== "public");
-    if (hidden) return res.redirect(302, "/?actors");
-    const name = String(a.name_en || a.name_zh || "Digital Actor").trim();
-    let img = _ogSafeImageUrl(a.cover_image) || _ogSafeImageUrl(Array.isArray(a.reference_images) ? a.reference_images.find(Boolean) : "") || SHARE_OG_FALLBACK_IMAGE;
-    const pitch = cleanStyleForShare(String(a.persona || a.role_range || a.style_descriptor || "")).slice(0, 140);
-    const desc = (pitch ? `${pitch} · ` : "") + "A digital actor on CSS Studio — cast them in your next music video. 🎭";
-    // og:title 带上自荐钩子 — Facebook 大图卡只显示标题+域名(不显示 description), 把自荐塞进标题才带得过去。
-    const titleSlogan = (pitch.split(/[·—–,，。;；:：]/)[0] || "").trim().slice(0, 64);
-    const ogTitle = (titleSlogan ? `${name} — ${titleSlogan}` : `${name} — Digital Actor`) + " · CSS Studio";
-    const url = `${SHARE_BASE_URL}/a/${encodeURIComponent(id)}`;
-    const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8" />
-<title>${escapeHtmlAttr(name)} · Digital Actor · CSS Studio</title>
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="${escapeHtmlAttr(desc)}" />
-<meta property="og:type" content="profile" />
+/* CSSOS_WAVE_2587 — 演员页可被搜索引擎收录。
+ * 搜索引擎在 /a/:id 走和真人完全相同的 302 → /?actor=<id>, 那一页带演员自己的标题/简介/canonical。
+ * 社交平台的抓取器不在此列, 照旧拿分享卡片页。 */
+const SEARCH_ENGINE_UA_RE = /(googlebot|google-inspectiontool|bingbot|duckduckbot|baiduspider|yandexbot|applebot)/i;
+/** 公开演员的分享/收录文案; 未核验真人、私有、不存在 → null。/a/:id 与 /?actor= 共用。 */
+async function loadPublicActorMeta(id: string) {
+  const r = await withClient((c) => c.query<any>(
+    `SELECT name_en, name_zh, persona, role_range, style_descriptor, cover_image, reference_images, is_real_person, verification_status, visibility
+       FROM digital_actors WHERE actor_id=$1 LIMIT 1`, [id]));
+  const a = r.rows[0];
+  // 未核验真人绝不公开(法律铁律); 私有/不存在 → 退到品牌页。
+  const hidden = !a || (a.is_real_person && a.verification_status !== "verified") || (a.visibility && a.visibility !== "public");
+  if (hidden) return null;
+  const name = String(a.name_en || a.name_zh || "Digital Actor").trim();
+  const img = _ogSafeImageUrl(a.cover_image) || _ogSafeImageUrl(Array.isArray(a.reference_images) ? a.reference_images.find(Boolean) : "") || SHARE_OG_FALLBACK_IMAGE;
+  const pitch = cleanStyleForShare(String(a.persona || a.role_range || a.style_descriptor || "")).slice(0, 140);
+  const desc = (pitch ? `${pitch} · ` : "") + "A digital actor on CSS Studio — cast them in your next music video. 🎭";
+  // og:title 带上自荐钩子 — Facebook 大图卡只显示标题+域名(不显示 description), 把自荐塞进标题才带得过去。
+  const titleSlogan = (pitch.split(/[·—–,，。;；:：]/)[0] || "").trim().slice(0, 64);
+  const ogTitle = (titleSlogan ? `${name} — ${titleSlogan}` : `${name} — Digital Actor`) + " · CSS Studio";
+  const url = `${SHARE_BASE_URL}/a/${encodeURIComponent(id)}`;
+  const socialMeta = `<meta property="og:type" content="profile" />
 <meta property="og:title" content="${escapeHtmlAttr(ogTitle)}" />
 <meta property="og:description" content="${escapeHtmlAttr(desc)}" />
 <meta property="og:image" content="${escapeHtmlAttr(actorShareImageUrl(a.cover_image) || img)}" />
@@ -68867,7 +68860,28 @@ app.get("/a/:id", async (req, res) => {
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${escapeHtmlAttr(ogTitle)}" />
 <meta name="twitter:description" content="${escapeHtmlAttr(desc)}" />
-<meta name="twitter:image" content="${escapeHtmlAttr(img)}" />
+<meta name="twitter:image" content="${escapeHtmlAttr(img)}" />`;
+  return { title: `${name} · Digital Actor · CSS Studio`, name, desc, url, socialMeta };
+}
+
+app.get("/a/:id", async (req, res) => {
+  noStore(res); res.type("html");
+  const id = String(req.params.id || "").trim();
+  const spaUrl = `/?actor=${encodeURIComponent(id)}`;
+  const acceptsHtml = (req.header("accept") || "").includes("text/html");
+  if (!isCrawler(req) && acceptsHtml && String(req.query.spa || "") !== "1") return res.redirect(302, spaUrl);
+  if (SEARCH_ENGINE_UA_RE.test(String(req.header("user-agent") || ""))) return res.redirect(302, spaUrl);   // W2587
+  try {
+    await seedDigitalActorsOnce();
+    const a = await loadPublicActorMeta(id);
+    if (!a) return res.redirect(302, "/?actors");
+    const { title, name, desc, url, socialMeta } = a;
+    const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8" />
+<title>${escapeHtmlAttr(title)}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="${escapeHtmlAttr(desc)}" />
+${socialMeta}
 <link rel="canonical" href="${escapeHtmlAttr(url)}" /></head>
 <body><script>location.replace(${JSON.stringify(spaUrl)});</script>
 <noscript><h1>${escapeHtmlAttr(name)}</h1><p>${escapeHtmlAttr(desc)}</p><p><a href="${escapeHtmlAttr(spaUrl)}">Meet this digital actor on CSS Studio →</a></p></noscript>
@@ -68972,6 +68986,27 @@ app.get("/sitemap.xml", async (_req, res) => {
       for (const s of sharesR.rows) {
         pushUrl(`${SHARE_BASE_URL}/m/${encodeURIComponent(s.shortcode)}`, s.created_at);
       }
+      // W2587 — 只列平台自己的公开演员(口径同 /api/actors: 公开 + 真人须已核验); 已并入别人的重复演员不列。
+      // 用户自建的演员一创建就是 public, 本人没选过"要被搜索引擎搜到", 所以不主动提交。单独兜错, 不拖垮整份 sitemap。
+      try {
+        const actorsR = await withClient((c) =>
+          c.query<{ actor_id: string; created_at: string | null }>(
+            `SELECT actor_id, created_at::text AS created_at
+               FROM digital_actors
+              WHERE visibility = 'public'
+                AND (is_real_person = false OR verification_status = 'verified')
+                AND owner_user_id IS NULL
+                AND canonical_actor_id IS NULL
+              ORDER BY created_at DESC
+              LIMIT 20000`,
+          ),
+        );
+        for (const a of actorsR.rows) {
+          pushUrl(`${SHARE_BASE_URL}/?actor=${encodeURIComponent(a.actor_id)}`, a.created_at);
+        }
+      } catch (err) {
+        console.warn("[sitemap] actors skipped:", (err as Error)?.message || err);
+      }
     }
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n` +
       `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -69025,6 +69060,17 @@ function stripStaticShareMeta(html: string): string {
   );
 }
 
+/** W2587 — 把 index.html 的首页标题/简介/canonical/分享信息换成某位公开演员的。替换一律用函数, 免得文案里的 $ 被当成替换符。 */
+function applyActorMeta(html: string, id: string, a: { title: string; name: string; desc: string; socialMeta: string }): string {
+  const canonical = `${SHARE_BASE_URL}/?actor=${encodeURIComponent(id)}`;
+  const out = stripStaticShareMeta(html)
+    .replace(/<title>[^<]*<\/title>/i, () => `<title>${escapeHtmlAttr(a.title)}</title>`)
+    .replace(/<meta name="description"[^>]*>/i, () => `<meta name="description" content="${escapeHtmlAttr(a.desc)}" />`)
+    .replace(/<link rel="canonical"[^>]*>/i, () => `<link rel="canonical" href="${escapeHtmlAttr(canonical)}" />`)
+    .replace(/<body[^>]*>/i, (m) => `${m}\n<noscript><h1>${escapeHtmlAttr(a.name)}</h1><p>${escapeHtmlAttr(a.desc)}</p></noscript>`);
+  return injectIntoHead(out, a.socialMeta + "\n");
+}
+
 app.get("/", async (req, res) => {
   noStore(res);
   res.type("html");
@@ -69066,6 +69112,19 @@ app.get("/", async (req, res) => {
     }
   };
   if (!cssMV) {
+    // W2587 — /?actor=<id>: 页面不变, 只把标题/简介/canonical/分享信息换成这位演员的; 查不到、出错或 1.5 秒内没查完 → 原样首页, 绝不让人等。
+    const actorId = typeof req.query.actor === "string" ? req.query.actor.trim() : "";
+    if (actorId && DATABASE_URL) {
+      try {
+        const a = await Promise.race([
+          loadPublicActorMeta(actorId),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
+        if (a) return res.send(injectIntoHead(applyActorMeta(readIndexHtml().toString("utf8"), actorId, a), dsnBlock));
+      } catch (err) {
+        console.warn("[actor-meta] failed, serving plain home:", (err as Error)?.message || err);
+      }
+    }
     return sendWithDsn();
   }
   try {

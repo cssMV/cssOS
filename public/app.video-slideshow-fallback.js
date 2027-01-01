@@ -317,7 +317,10 @@
           if (p && typeof p.catch === "function") {
             p.catch(function (err) {
               var n = String((err && err.name) || "");
-              if (n === "NotAllowedError" || n === "NotSupportedError" || n === "AbortError") reveal("play-rejected:" + n);
+              if (n === "NotAllowedError" || n === "NotSupportedError") reveal("play-rejected:" + n);
+              // AbortError 不算: 那是这次 play() 被换片源或 pause() 打断, 不是「浏览器不许播」。开场要换两三次片源,
+              // 一打断就藏画面 → 歌在唱、屏上只剩封面, 没人还回来(W2556 修过切换画面那一处, 开场这处还在)。
+              // 真放不出来的, 下面 poll 的「没数据」和「画面不走」两条会接住。
             });
           }
           return p;

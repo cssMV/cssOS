@@ -311,7 +311,7 @@
     // 再插一次(胶囊重建时 playlistPill 必在), 调用头像模块暴露的 __mountIntoPill。双保险确保头像真进 pill。
     try {
       if (avatar && playlistPill && typeof avatar.__mountIntoPill === "function") {
-        if (avatar.parentNode !== playlistPill) playlistPill.insertBefore(avatar, playlistPill.firstChild);
+        // W907 起 __mountIntoPill 把头像放回 .watch-screen。这里若先塞进 pill, 两边就来回搬(每秒十次), 每搬一次全场重算。
         avatar.__mountIntoPill();
       } else if (avatar && playlistPill && avatar.parentNode !== playlistPill) {
         playlistPill.insertBefore(avatar, playlistPill.firstChild);

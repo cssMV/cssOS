@@ -79,7 +79,7 @@ const serve = (page, side) => page.route("**/*", (route) => {
   return f ? route.fulfill({ body: readFileSync(f), contentType: f.endsWith(".css") ? "text/css" : "text/javascript" }) : route.continue();
 });
 if (process.env.ONLY === "starts") {
-  // Does the work start, and keep going? Many short visits: untouched, then one tap. Odd shards begin with the other side.
+  // Does the work start, and does it keep going? Many short visits: untouched, then one tap. Odd shards begin with the other side.
   const shard = +(process.env.SHARD || 0);
   for (let i = 0; i < 12; i++) {
     const side = (i + (i >> 1) + shard) % 2 ? "live" : "fixed", r = { side, round: i }; report.push(r);

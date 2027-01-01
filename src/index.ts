@@ -3811,6 +3811,40 @@ async function directIFilm(graph: IFilmGraph, currentBeatId: string, interaction
   }
 }
 
+/* CSSOS_WAVE_2586 20261231 — 互动电影请求限额(与 /say、/ask 同一套判据)。
+ * 未登录的爬虫 UA、Meta 网段、AWS·GCP 机房网段不放行; 其余按 IP 每小时限量。
+ * 一部片 5–8 拍, 每小时 40 拍, 电视端和 Vision Pro 正常观看不受影响。
+ * /beat-video 是客户端每 4 秒一次的轮询, 按【不同的提示词】个数算, 不按请求次数算。 */
+const IFILM_CALL_CAP_PER_HOUR = 40;
+const IFILM_VIDEO_CAP_PER_HOUR = 40;
+const _ifilmRate = new Map<string, { t: number; n: number; prompts: Set<string> }>();
+app.use("/api/ifilm", express.json({ limit: "8kb" }), (req, res, next) => {
+  if (req.method !== "POST") return next();
+  const ip = rateLimitClientIp(req);
+  const sess: any = (req as any).session;
+  const loggedIn = !!(sess && (String(sess.user_id || "").trim() || String(sess.email || "").trim()));
+  const isMetaNet = /^(::ffff:)?(31\.13\.|66\.220\.|69\.63\.|69\.171\.|173\.252\.|157\.240\.|129\.134\.)|^2a03:2880:/i.test(ip);
+  if (!loggedIn && (knownCrawlerToken(String(req.get("user-agent") || "")) || isMetaNet || isCloudDatacenterIp(ip))) {
+    console.log("[ifilm-block]", JSON.stringify({ ip, path: req.path }));
+    return res.status(403).json({ ok: false, error: "sign_in_required" });
+  }
+  const now = Date.now();
+  let rec = _ifilmRate.get(ip);
+  if (!rec || now - rec.t > 3600000) {
+    rec = { t: now, n: 0, prompts: new Set() };
+    _ifilmRate.set(ip, rec);
+    if (_ifilmRate.size > 20000) for (const [k, v] of _ifilmRate) if (now - v.t > 3600000) _ifilmRate.delete(k);
+  }
+  if (/\/beat-video\/?$/i.test(req.path)) {
+    const key = crypto.createHash("sha1").update(String((req.body as any)?.video_prompt || "").trim()).digest("hex");
+    if (!rec.prompts.has(key) && rec.prompts.size >= IFILM_VIDEO_CAP_PER_HOUR) return res.status(429).json({ ok: false, error: "rate_limit" });
+    rec.prompts.add(key);
+  } else if (++rec.n > IFILM_CALL_CAP_PER_HOUR) {
+    return res.status(429).json({ ok: false, error: "rate_limit" });
+  }
+  return next();
+});
+
 // visionOS 拉整张图(占位摆 N 块银幕 + 知道铁轨/结局集)。
 app.get("/api/ifilm/:id/graph", async (req, res) => {
   const id = String(req.params.id || "").trim();

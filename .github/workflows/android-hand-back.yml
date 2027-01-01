@@ -1,0 +1,33 @@
+name: Android hand back last build
+
+# One-off: returns the APK of an earlier run, encrypted, without building again.
+on:
+  push:
+    branches: ["claude/android-**"]
+    paths: [".github/workflows/android-hand-back.yml"]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  deliver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cssOS-android-test
+          path: /tmp/r/cssOS-android-test
+          run-id: 53079276536
+          github-token: ${{ github.token }}
+      - run: |
+          tar -C /tmp/r -czf /tmp/r.tgz .
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/r.tgz -out /tmp/result.cms android-app/scripts/test-build-recipient.pem
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan out && git rm -rfq .
+          cp /tmp/result.cms . && echo "run 53079276536" > RUN && git add result.cms RUN
+          git commit -qm "Encrypted Android test build output, run 53079276536"
+          git push -f origin HEAD:claude/android-build-output

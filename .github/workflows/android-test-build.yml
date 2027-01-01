@@ -119,16 +119,15 @@ jobs:
             emu.log
           retention-days: 14
 
-  # The machine that reads the results can reach github.com but not GitHub's artifact store, so results come back on a throwaway branch.
-  # They are encrypted: this repo is public and the test app is not released.
-  deliver:
-    needs: [build, emulator]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+  # The machine that reads the results can reach github.com but not GitHub's artifact store, so they come back
+  # on a throwaway branch. They are encrypted: this repo is public and the test app is not released.
+  deliver-apk:
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
-    steps:
+    steps: &deliver
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
@@ -142,3 +141,12 @@ jobs:
           cp /tmp/result.cms . && echo "run ${{ github.run_id }}" > RUN && git add result.cms RUN
           git commit -qm "Encrypted Android test build output, run ${{ github.run_id }}"
           git push -f origin HEAD:claude/android-build-output
+
+  deliver-checks:
+    needs: [deliver-apk, emulator]
+    if: ${{ !cancelled() && needs.deliver-apk.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps: *deliver

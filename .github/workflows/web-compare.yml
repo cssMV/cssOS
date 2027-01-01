@@ -1,0 +1,57 @@
+name: Web compare
+
+# The live site against this branch's changed public/ files, in real browsers. Read-only towards the site.
+on:
+  push:
+    branches: ["claude/android-**"]
+    paths: ["android-app/scripts/web-compare.mjs", ".github/workflows/web-compare.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: macos-15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { name: [iphone-app, iphone-safari, desktop-webkit, desktop-chromium, narrow-chromium] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          mkdir -p pw shots && cd pw && npm init -y > /dev/null && npm i --ignore-scripts playwright@1.57.0
+          npx playwright install ${{ endsWith(matrix.name, 'chromium') && 'chromium' || 'webkit' }}
+      - timeout-minutes: 15
+        run: |
+          # Exactly the website branch, so what is measured is what would be merged.
+          git fetch -q origin claude/android-web-fixes
+          export CHANGED="$(git diff --name-only origin/main...origin/claude/android-web-fixes -- public | tr '\n' ' ')"
+          git checkout origin/claude/android-web-fixes -- $CHANGED
+          node android-app/scripts/web-compare.mjs ${{ matrix.name }} shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "web-${{ matrix.name }}", path: shots/, retention-days: 7 }
+
+  deliver:
+    needs: compare
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/r }
+      - run: |
+          tar -C /tmp/r -czf /tmp/r.tgz .
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in /tmp/r.tgz -out /tmp/result.cms android-app/scripts/test-build-recipient.pem
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan out && git rm -rfq .
+          cp /tmp/result.cms . && echo "run ${{ github.run_id }}" > RUN && git add result.cms RUN
+          git commit -qm "Encrypted web comparison output, run ${{ github.run_id }}"
+          git push -f origin HEAD:claude/android-probe-output

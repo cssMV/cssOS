@@ -19,6 +19,8 @@ jobs:
         working-directory: android-app
     env:
       CSSOS_VERSION_CODE: ${{ github.run_number }}
+      # Gradle follows XDG_CONFIG_HOME on the runner, so the debug key landed outside the cached path and every build got a new one.
+      ANDROID_USER_HOME: /home/runner/.android
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +36,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
+          key: android-debug-keystore-v2
       - name: Google Play purchase checks (fake Google, fake store)
         working-directory: .
         run: |
@@ -52,6 +54,7 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/36.0.0)
           "$BT/aapt2" dump badging out/cssOS-android-test.apk | tee out/badging.txt | head -40
           ls -l out android/app/build/outputs/bundle/release
+          ls -l /home/runner/.android/debug.keystore
           sha256sum out/cssOS-android-test.apk | tee out/sha256.txt
       - uses: actions/upload-artifact@v4
         with:

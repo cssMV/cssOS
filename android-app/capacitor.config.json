@@ -1,0 +1,23 @@
+{
+  "appId": "app.cssstudio.studio",
+  "appName": "cssOS",
+  "webDir": "www",
+  "server": {
+    "url": "https://cssstudio.app",
+    "cleartext": false,
+    "allowNavigation": ["cssstudio.app", "*.cssstudio.app"]
+  },
+  "android": {
+    "backgroundColor": "#0b0d12",
+    "appendUserAgent": "cssos-android/1.0",
+    "allowMixedContent": false,
+    "minWebViewVersion": 90
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}

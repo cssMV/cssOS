@@ -372,7 +372,10 @@
     var _isAppOrd = false;
     try { _isAppOrd = document.documentElement.classList.contains("cssos-app") || (window.innerWidth || 9999) < 640; } catch (_e) {}
     var order = _isAppOrd
-      ? ["#cssos-watch-priceline", "#cssos-watch-subline", "#cssos-lang-fold", "#cssos-up-next-strip", "#cssos-create-cta"]
+      // 顺序必须和下面 W1262「语言条紧跟价格行」一致。原来字幕排在语言条前面: 这里按名单重排一次,
+      // 下面又把语言条挪回价格行后面 → 每帧都判「顺序不对」、每帧重建底部栈(App 与手机网页, 面板关着也跑)。
+      // 改的是名单, 不是画面: 每帧跑完的最终顺序本来就是 价格行 → 语言条 → 字幕。
+      ? ["#cssos-watch-priceline", "#cssos-lang-fold", "#cssos-watch-subline", "#cssos-up-next-strip", "#cssos-create-cta"]
       : ORDER;
     var els = [];
     for (var i = 0; i < order.length; i++) {
@@ -402,7 +405,7 @@
           else f.appendChild(_lf);
         }
         sp(_lf, "position", "static", "important");
-        sp(_lf, "align-self", "flex-start", "important");
+        // align-self 只在下面按横竖屏写一次。先写 flex-start 再写 center = 每轮两次真实变更, 又把观察器喂活。
         ["left", "right", "top", "bottom"].forEach(function (p) { sp(_lf, p, "auto", "important"); });
         sp(_lf, "transform", "none", "important");
         sp(_lf, "margin", "0", "important");

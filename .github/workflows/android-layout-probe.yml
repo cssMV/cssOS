@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 18
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
-      APK_RUN: "53082111242"
+      APK_RUN: "53084602148"
     strategy:
       fail-fast: false
       matrix:

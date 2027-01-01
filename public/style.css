@@ -11410,6 +11410,11 @@ body.cssos-cinema-mode #watch-panel.is-cssmv-fullscreen .panel-titlebar {
 /* 白天主题: 筛选标签的近白字落在浅绿底上看不见。 */
 html[data-theme="light"] .panel-filter-pill { color: #14241c; }
 html[data-theme="light"] .panel-filter-pills.is-empty::before { color: rgba(20, 36, 28, 0.6); }
+@media (max-width: 640px) {
+  .works-search-shell .panel-filter-bar { margin-top: 8px; }
+  /* 收起的「下拉搜索」仍占着内边距和虚线框, 标题栏下面多空一截。 */
+  .panel:not(.search-revealed) .panel-pull-search { padding-top: 0; padding-bottom: 0; border-width: 0; }
+}
 .works-search-shell .panel-search-meta { display: none !important; }
 
 /* CSSOS_PHASE2_PLAYED_INDICATOR 20260504 — Jing
@@ -14045,6 +14050,14 @@ html[data-theme="light"] .subscription-legal a { color: #0a66c2 !important; }
     border-radius: 0 !important;
     animation: none !important;
     transform: none !important;
+  }
+  /* 手机真横屏(W2539)画面要铺满, 不走上面的 2.39 信箱。铺满原本只靠 app.watch-face-crop.js 的内联 !important,
+   * 而 app.watch-ui.js 在元数据到达/转屏时会写一句普通的 style.height="100%" —— 普通写法会把内联的 !important 抹掉,
+   * 2.39 那条随即生效 → 画面贴顶、下方露出一条后面那张图, 最长 2 秒(等下一次巡检)。在样式表里直接说清楚就没有这个空档。 */
+  html[data-cssos-sys-landscape="1"] #watch-panel.is-cssmv-fullscreen .watch-screen > #watch-video,
+  html[data-cssos-sys-landscape="1"] #watch-panel.is-cssmv-fullscreen .watch-screen > #watch-svg {
+    height: 100% !important;
+    aspect-ratio: auto !important;
   }
   /* CSSOS_WAVE_1031 20260620 — Jing「媒体框底部那条彩色细缝=双媒体」根治: #watch-screen-backdrop
    *   (模糊底层)带 breathe scale 1.02 比 2.39 框略大 → 从黑边露出一条。视频/封面已足够, 此层多余,

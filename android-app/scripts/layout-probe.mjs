@@ -150,7 +150,9 @@ for (const v of variants.split(",")) {
     }
     await p.send("Page.reload"); await sleep(16000);
     shot("0-home");
-    r.stage = await p.js(call(stage)); r.playingSpend = await p.js("__spend(5000)"); shot("0-home-later");
+    r.stage = await p.js(call(stage)); r.seam = await p.js(`(() => { const v = document.getElementById("watch-video"), h = () => v.offsetHeight + " of " + innerHeight + ", landscape " + document.documentElement.getAttribute("data-cssos-sys-landscape"); const a = h(); v.style.height = "100%"; return [a, h()]; })()`);
+    r.effects = await p.js("[...document.querySelectorAll('[id^=cssfx],[class*=cssfx],[class*=cssmv-anim-glyph]')].length"); r.webview = adb("shell", "dumpsys", "webviewupdate").toString().match(/Current WebView package[^\n]*/)?.[0];
+    r.playingSpend = await p.js("__spend(5000)"); shot("0-home-later");
     r.playing = await p.js(call(smooth, "", false));
     r.playingProfile = await profile(p, "player", 4000);
     await p.js("document.getElementById('watch-exit-cinema')?.click(); 1"); await sleep(1500);

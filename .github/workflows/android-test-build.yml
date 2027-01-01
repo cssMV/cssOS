@@ -57,7 +57,10 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
+    env:
+      # avdmanager follows XDG_CONFIG_HOME on the runner, the emulator does not; give both one place.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     strategy:
       fail-fast: false
       matrix:
@@ -84,6 +87,7 @@ jobs:
       - name: Get the emulator
         timeout-minutes: 4
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           IMG="system-images;${{ matrix.image }};x86_64"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "$IMG" < /dev/null 2>&1 | tr '\r' '\n' | grep -v '^\[' | tail -20
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "$IMG" -d pixel_7
@@ -93,12 +97,14 @@ jobs:
           ADB="$ANDROID_HOME/platform-tools/adb"
           "$ADB" start-server < /dev/null > /dev/null 2>&1
           setsid nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 > emu.log 2>&1 < /dev/null &
+          sleep 5; pgrep -f "qemu-system|emulator" > /dev/null || { cat emu.log; exit 1; }
           for i in $(seq 1 80); do
             timeout 5 "$ADB" shell getprop sys.boot_completed > boot.txt 2>/dev/null < /dev/null || true
             grep -q 1 boot.txt && break
             [ $((i % 10)) = 0 ] && { echo "waiting $i"; tail -3 emu.log; }
             sleep 3
           done
+          grep -q 1 boot.txt || { cat emu.log; exit 1; }
           "$ADB" shell getprop ro.build.version.release
           "$ADB" shell wm size ${{ matrix.width }}x${{ matrix.height }}
           "$ADB" shell wm density ${{ matrix.density }}
@@ -109,7 +115,7 @@ jobs:
           mkdir -p shots
           node android-app/scripts/emulator-smoke.mjs apk/cssOS-android-test.apk shots | tee shots/result.txt
       - if: always()
-        run: $ANDROID_HOME/platform-tools/adb logcat -d | grep -E "Capacitor|chromium|AndroidRuntime|cssstudio" | tail -400 > shots/logcat.txt || true
+        run: mkdir -p shots; timeout 20 $ANDROID_HOME/platform-tools/adb logcat -d | grep -E "Capacitor|chromium|AndroidRuntime|cssstudio" | tail -400 > shots/logcat.txt || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:

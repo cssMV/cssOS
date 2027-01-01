@@ -98,6 +98,60 @@
     } catch (_e) { return {}; }
   }
 
+  /* Signed purchases wait here until the server has delivered them, so a dropped
+   * connection right after Apple took the money loses nothing. */
+  var PENDING_KEY = "cssos_iap_pending_v1";
+  var KEEP = { grant_failed: 1, belongs_to_another_account: 1 };
+  function readPending() {
+    try { var a = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+  }
+  function writePending(list) {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-50))); } catch (_) {}
+  }
+  function addPending(jws) {
+    if (jws && readPending().indexOf(jws) < 0) writePending(readPending().concat([jws]));
+  }
+  async function postSigned(list) {
+    var r = await fetch("/api/iap/apple/verify", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jws_transactions: list }),
+    });
+    var j = await r.json().catch(function () { return null; });
+    if (!r.ok || !j || !Array.isArray(j.transactions)) return { ok: false, error: (j && j.error) || "verify_failed", detail: j };
+    // Same order as sent. Only what may work on a later try stays in the list.
+    var settled = list.filter(function (_, i) { return !(j.transactions[i] && KEEP[j.transactions[i].reason]); });
+    writePending(readPending().filter(function (x) { return settled.indexOf(x) < 0; }));
+    return j;
+  }
+
+  /* Send the server every purchase this Apple ID holds: renewals, purchases made on another
+   * device, and anything still waiting. Shows no Apple dialog. */
+  async function syncEntitlements() {
+    if (!isIosNative()) return { ok: false, error: "not_ios_native" };
+    var list = readPending();
+    try {
+      var got = await getPlugin().getPurchases({ onlyCurrentEntitlements: true });
+      ((got && got.purchases) || []).forEach(function (t) {
+        if (t && t.jwsRepresentation && list.indexOf(t.jwsRepresentation) < 0) list.push(t.jwsRepresentation);
+      });
+    } catch (err) { console.warn("[iap-native] getPurchases failed:", err); }
+    if (!list.length) return { ok: true, transactions: [], granted_count: 0 };
+    var j = await postSigned(list);
+    if (j.granted_count && typeof globalThis.fetchBillingStatus === "function") {
+      try { await globalThis.fetchBillingStatus(); } catch (_) {}
+    }
+    return j;
+  }
+
+  async function accountToken() {
+    try {
+      var j = await (await fetch("/api/iap/products", { credentials: "include" })).json();
+      return (j && j.account_token) || "";
+    } catch (_) { return ""; }
+  }
+
   /* Purchase a product by App Store Connect product_id. Returns
    *   { ok: true, receipt: <verify response> } on success
    *   { ok: false, error: "..." } on failure */
@@ -135,11 +189,14 @@
         // named like `pro.monthly` / `pro.annual` in our App Store
         // Connect catalog.
         var _productType = /\.(monthly|annual|weekly|yearly)$/.test(productId) ? "subs" : "inapp";
-        txnResult = await plugin.purchaseProduct({
+        var _purchase = {
           productIdentifier: productId,
           productType: _productType,
           planType: _productType,  // legacy field for older plugin builds
-        });
+        };
+        var _token = await accountToken();
+        if (_token) _purchase.appAccountToken = _token;
+        txnResult = await plugin.purchaseProduct(_purchase);
       } catch (errA) {
         var msgA = String((errA && errA.message) || errA || "");
         console.warn("[iap-native] purchaseProduct threw:", msgA);
@@ -157,6 +214,11 @@
         }
       }
       if (!txnResult) return { ok: false, error: "iap_no_result" };
+      if (txnResult.jwsRepresentation) {
+        addPending(txnResult.jwsRepresentation);
+        var signedJ = await postSigned([txnResult.jwsRepresentation]);
+        return signedJ.ok ? { ok: true, receipt: signedJ } : { ok: false, error: signedJ.error, detail: signedJ };
+      }
       // Extract receipt — different plugins call it different things.
       var receiptB64 = String(
         txnResult.receipt ||
@@ -216,37 +278,20 @@
     var plugin = getPlugin();
     if (!plugin) return { ok: false, error: "iap_plugin_missing" };
     try {
-      var result;
       if (typeof plugin.restorePurchases === "function") {
-        result = await plugin.restorePurchases();
+        await plugin.restorePurchases();
       } else if (typeof plugin.restore === "function") {
-        result = await plugin.restore();
+        await plugin.restore();
       } else {
         return { ok: false, error: "iap_plugin_api_unknown" };
       }
-      // CSSOS_WAVE_1514 20260701 — Jing 真机: 「Restore did not complete: undefined is
-      //   not an object (evaluating 'result.receipt')」。真凶: @capgo/native-purchases 的
-      //   restorePurchases() 返回【交易数组】或 undefined, 不是带 .receipt 的对象; 旧代码
-      //   直接 result.receipt → 崩。防御式取 receipt: 兼容 对象 / 数组 / {transactions:[]},
-      //   且【没有 receipt 也算成功】(StoreKit 已在设备端重新恢复权益, 无需服务端校验)。
-      var r = result || {};
-      var txns = Array.isArray(r)
-        ? r
-        : (Array.isArray(r.transactions) ? r.transactions : []);
-      var first = txns[0] || {};
-      var receiptB64 = String(
-        r.receipt || r.receiptData || r.transactionReceipt ||
-        first.receipt || first.receiptData || first.transactionReceipt || ""
-      ).trim();
-      if (!receiptB64) return { ok: true, transactions: txns, restored: txns.length };
-      var verifyR = await fetch("/api/iap/apple/verify", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ receipt_data: receiptB64 }),
-      });
-      var verifyJ = await verifyR.json();
-      return verifyR.ok && verifyJ.ok ? { ok: true, receipt: verifyJ } : { ok: false, error: verifyJ.error };
+      // The plugin answers restorePurchases() with nothing, so read the purchases back and let the
+      // server settle them.
+      var j = await syncEntitlements();
+      var txns = j.transactions || [];
+      var mine = txns.filter(function (t) { return t.granted || t.reason === "already_granted"; }).length;
+      if (j.ok || mine) return { ok: true, receipt: j, transactions: txns, restored: mine };
+      return { ok: false, error: j.error };
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : String(err) };
     }
@@ -260,6 +305,7 @@
     purchaseSubscriptionTier: purchaseSubscriptionTier,
     purchaseCreditPack: purchaseCreditPack,
     restorePurchases: restorePurchases,
+    syncEntitlements: syncEntitlements,
   });
 
   /* When running native, set a body attr so CSS / payment picker
@@ -269,5 +315,14 @@
     try {
       document.documentElement.setAttribute("data-ios-native", "1");
     } catch (_) {}
+    try {
+      // Renewals and approvals that arrive while the app is open.
+      getPlugin().addListener("transactionUpdated", function (t) {
+        if (!t || !t.jwsRepresentation) return;
+        addPending(t.jwsRepresentation);
+        syncEntitlements().catch(function () {});
+      });
+    } catch (_) {}
+    setTimeout(function () { syncEntitlements().catch(function () {}); }, 5000);
   }
 })();

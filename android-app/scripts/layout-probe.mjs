@@ -1,9 +1,11 @@
 // Opens For You and Works on an emulator, photographs them, and measures overlap, overflow and smoothness.
 // Signed out: Works is filled with public works inside this page only. Nothing is sent or saved.
-// Run: node layout-probe.mjs <apk> <outDir> <density:fontScale,...> [overrides.js]
+// Run: node layout-probe.mjs <apk> <outDir> <density:fontScale[:fixed],...>
+// ":fixed" serves this checkout's changed public/ files in place of the live ones, inside this emulator only.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-const [apk, out, variants, overrides] = process.argv.slice(2);
+const [apk, out, variants] = process.argv.slice(2);
+const changed = (process.env.CHANGED || "").split(/\s+/).filter(Boolean); // repo paths under public/
 const PKG = "app.cssstudio.studio";
 const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, timeout: 60000 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,8 +21,8 @@ async function connect() {
         const ws = new WebSocket(p.webSocketDebuggerUrl);
         await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
         let id = 0; const wait = new Map();
-        ws.onmessage = (m) => { const d = JSON.parse(m.data); wait.get(d.id)?.(d); wait.delete(d.id); };
-        const send = (method, params = {}) => new Promise((ok, no) => {
+        ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method) return on[d.method]?.(d.params); wait.get(d.id)?.(d); wait.delete(d.id); };
+        const on = {}; const send = (method, params = {}) => new Promise((ok, no) => {
           const n = ++id; wait.set(n, (d) => (d.error ? no(new Error(JSON.stringify(d.error))) : ok(d.result)));
           setTimeout(() => no(new Error(`timeout ${method}`)), 45000);
           ws.send(JSON.stringify({ id: n, method, params }));
@@ -30,7 +32,7 @@ async function connect() {
           if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails));
           return r.result.value;
         };
-        return { send, js };
+        return { send, js, on };
       }
     } catch {}
     await sleep(1000);
@@ -38,6 +40,37 @@ async function connect() {
   throw new Error("page never opened");
 }
 
+/* Runs before any page script: who spends the main thread, and who keeps changing the page. */
+const instrument = () => {
+  if (window !== top) return;
+  const cost = (window.__cost = {}), site = () => ((new Error().stack || "").split("\n").slice(2).map((l) => l.match(/\/([\w.-]+\.js)[^:]*:(\d+)/)).filter((m) => m && !/memory-probe|bundle\.min/.test(m[1]))[0] || ["", "?", ""]).slice(1).join(":");
+  const wrap = (kind, f) => { if (typeof f !== "function") return f; const k = kind + " " + site(); return function () { const t = performance.now(); try { return f.apply(this, arguments); } finally { const c = (cost[k] ||= [0, 0]); c[0] += performance.now() - t; c[1]++; } }; };
+  for (const n of ["setTimeout", "setInterval", "requestAnimationFrame"]) { const o = window[n]; window[n] = (f, ...a) => o.call(window, wrap(n, f), ...a); }
+  const MO = window.MutationObserver; window.MutationObserver = class extends MO { constructor(f) { super(wrap("observer", f)); } };
+  window.__spend = async (ms) => {
+    for (const k in cost) delete cost[k];
+    const muts = {}; const o = new MO((l) => l.forEach((m) => { const e = m.target, k = (m.attributeName || m.type) + " @ " + (e.id ? "#" + e.id : (e.nodeName || "").toLowerCase() + "." + String(e.className?.baseVal ?? e.className ?? "").split(" ")[0]); muts[k] = (muts[k] || 0) + 1; }));
+    o.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    await new Promise((r) => setTimeout(r, ms)); o.disconnect();
+    const top = (x, f) => Object.entries(x).sort((a, b) => f(b[1]) - f(a[1]));
+    return { callbacksMs: top(cost, (v) => v[0]).slice(0, 30).map(([k, v]) => `${Math.round(v[0])}ms x${v[1]} ${k}`), mutations: top(muts, (v) => v).slice(0, 30).map(([k, v]) => `${v} ${k}`) };
+  };
+};
+/* What the player shows over 14 s: any picture layer that does not fill its frame. */
+const stage = async () => {
+  const seen = {}, box = () => document.querySelector("#watch-panel .watch-screen");
+  for (let t = 0; t < 70; t++) {
+    const b = box()?.getBoundingClientRect(); if (!b) break;
+    for (const e of document.querySelectorAll("#watch-panel .watch-video, #watch-panel .watch-svg, #watch-panel .cssmv-cover-slide, #watch-panel .watch-screen-backdrop")) {
+      const s = getComputedStyle(e), r = [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight];
+      const k = `${e.id || e.className.split(" ").slice(0, 2).join(".")} ${s.display} op${(+s.opacity).toFixed(1)} ${r} of ${Math.round(b.width)}x${Math.round(b.height)} fit=${s.objectFit} inline=[${e.getAttribute("style")?.slice(0, 260)}]`;
+      seen[k] = (seen[k] || 0) + 1;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const p = document.getElementById("watch-panel");
+  return { view: [innerWidth, innerHeight], sys: document.documentElement.getAttribute("data-cssos-sys-landscape"), panel: p?.className, rotated: p?.dataset.mediaRotated, seen: Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 30) };
+};
 /* Runs in the page. */
 const geometry = (sel) => {
   const panel = document.querySelector(sel), pr = panel.getBoundingClientRect(), R = (r) => [r.left, r.top, r.width, r.height].map(Math.round);
@@ -58,9 +91,10 @@ const geometry = (sel) => {
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (w > 3 && h > 3) overlap.push([name(a), a.textContent.trim().slice(0, 20), name(b), b.textContent.trim().slice(0, 20), Math.round(w), Math.round(h)]);
   }
+  const body = panel.querySelector(".panel-body"), bs = getComputedStyle(body), top = [...body.children].slice(0, 6).map((e) => [name(e), R(e.getBoundingClientRect()), getComputedStyle(e).margin]);
   const first = panel.querySelector(".panel-body .work-card, .panel-body .market-card");
   return { panel: R(pr), view: [innerWidth, innerHeight, devicePixelRatio], cards: panel.querySelectorAll(".work-card").length,
-    rootFont: getComputedStyle(document.documentElement).fontSize, wide: wide.slice(0, 20), overlap: overlap.slice(0, 20), clipped: clipped.slice(0, 20),
+    bodyTop: { pad: bs.padding, gap: bs.gap, display: bs.display, top }, theme: document.documentElement.dataset.theme, bg: [document.documentElement, document.body, panel, body].map((e) => getComputedStyle(e).backgroundColor), rootFont: getComputedStyle(document.documentElement).fontSize, wide: wide.slice(0, 20), overlap: overlap.slice(0, 20), clipped: clipped.slice(0, 20),
     firstCard: first && [...first.querySelectorAll("*")].filter(shown).slice(0, 45).map((e) => [name(e), R(e.getBoundingClientRect()), getComputedStyle(e).fontSize]) };
 };
 const smooth = async (sel, scroll) => {
@@ -91,25 +125,42 @@ async function profile(p, label, ms) {
 }
 
 adb("install", "-r", apk);
+// Same as the phone in hand: gesture bar, and a camera cutout at the top.
+for (const o of ["com.android.internal.systemui.navbar.gestural", "com.android.internal.display.cutout.emulation.double", "com.android.internal.display.cutout.emulation.tall"]) { try { adb("shell", "cmd", "overlay", "enable", o); } catch (e) { console.log("no overlay", o); } }
 for (const v of variants.split(",")) {
-  const [density, font] = v.split(":"), tag = `d${density}-f${font}`, r = (report[tag] = {});
+  const [density, font, fixed] = v.split(":"), tag = `d${density}-f${font}${fixed ? "-fixed" : ""}`, r = (report[tag] = {});
   const shot = (n) => writeFileSync(`${out}/${tag}-${n}.png`, adb("exec-out", "screencap", "-p"));
   try {
     adb("shell", "am", "force-stop", PKG);
     adb("shell", "wm", "density", density); adb("shell", "settings", "put", "system", "font_scale", font); await sleep(2500);
     adb("shell", "am", "start", "-W", "-n", `${PKG}/.MainActivity`); await sleep(5000);
-    const p = await connect(); await sleep(14000);
-    if (overrides) await p.js(readFileSync(overrides, "utf8") + ";1");
+    const p = await connect();
+    await p.send("Page.enable"); await p.send("Page.addScriptToEvaluateOnNewDocument", { source: call(instrument) });
+    if (fixed && changed.length) {
+      const swapped = (r.swapped = new Set());
+      p.on["Fetch.requestPaused"] = (e) => {
+        const f = changed.find((c) => new URL(e.request.url).pathname === "/" + c.replace(/^public\//, ""));
+        if (!f) return p.send("Fetch.continueRequest", { requestId: e.requestId }).catch(() => {});
+        swapped.add(f);
+        p.send("Fetch.fulfillRequest", { requestId: e.requestId, responseCode: 200, body: readFileSync(f).toString("base64"),
+          responseHeaders: [{ name: "content-type", value: f.endsWith(".css") ? "text/css" : "text/javascript" }] }).catch(() => {});
+      };
+      await p.send("Fetch.enable", { patterns: changed.map((c) => ({ urlPattern: "*" + c.replace(/^public\//, "/") + "*" })) });
+      await p.send("Network.enable"); await p.send("Network.setCacheDisabled", { cacheDisabled: true }); await p.send("Network.setBypassServiceWorker", { bypass: true });
+    }
+    await p.send("Page.reload"); await sleep(16000);
     shot("0-home");
+    r.stage = await p.js(call(stage)); r.playingSpend = await p.js("__spend(5000)"); shot("0-home-later");
     r.playing = await p.js(call(smooth, "", false));
     r.playingProfile = await profile(p, "player", 4000);
     await p.js("document.getElementById('watch-exit-cinema')?.click(); 1"); await sleep(1500);
     await p.js("if (!document.getElementById('watch-panel').classList.contains('hidden')) [...document.querySelectorAll('#watch-panel .panel-actions button')].at(-1)?.click(); 1"); await sleep(1500);
     shot("1-closed");
-    await p.js("document.querySelector('#dock [data-action=foryou]').click(); 1"); await sleep(6000);
+    await p.js("openPanel(document.getElementById('foryou-panel')); 1"); await sleep(6000);
     shot("2-foryou"); r.foryou = await p.js(call(geometry, "#foryou-panel"));
     r.foryouIdle = await p.js(call(smooth, "#foryou-panel", false)); r.foryouScroll = await p.js(call(smooth, "#foryou-panel", true));
     await sleep(1500); shot("3-foryou-scrolled"); r.foryouAfterScroll = (({ overlap, wide, clipped }) => ({ overlap, wide, clipped }))(await p.js(call(geometry, "#foryou-panel")));
+    r.foryouSpend = await p.js("__spend(5000)");
     r.foryouProfile = await profile(p, "For You idle", 4000);
     // A signed-in look without an account: the page believes there is a user, and "my works" answers with public ones.
     await p.js(`(() => { const f = window.fetch; window.fetch = async function (u, o) {
@@ -122,4 +173,4 @@ for (const v of variants.split(",")) {
   } catch (e) { r.error = String(e.stack || e); try { shot("error"); } catch {} }
   console.log(tag, r.error || "ok");
 }
-writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
+writeFileSync(`${out}/report.json`, JSON.stringify(report, (k, v) => (v instanceof Set ? [...v] : v), 1));

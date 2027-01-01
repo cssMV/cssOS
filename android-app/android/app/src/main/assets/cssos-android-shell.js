@@ -36,6 +36,22 @@
     el.setAttribute("data-android-native", "1");
   });
 
+  /* 1b. The strips around the page follow the page: theme colour, or near-black behind the player. */
+  onReady(function () {
+    var last = "";
+    function paint() {
+      var watch = docEl.classList.contains("cssos-watch-open");
+      var c = watch ? "#020302" : getComputedStyle(docEl).getPropertyValue("--bg").trim();
+      if (!/^#[0-9a-f]{6}$/i.test(c) || c === last) return;
+      var p = plugin("CssosShell");
+      if (!p || !p.setFrameColor) return void setTimeout(paint, 500);
+      last = c;
+      p.setFrameColor({ color: c });
+    }
+    new MutationObserver(paint).observe(docEl, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    paint();
+  });
+
   /* 2. Payment gate. Same surfaces as app.ios-native-gate.js: inside a Google Play app, digital goods
    *    may not be sold through cards, WeChat or Alipay. */
   var HIDE = [
@@ -59,6 +75,11 @@
       // Opens our own Google Play sheet once billing is on; until then there is nothing to open.
       'html[data-android-native="1"]:not([data-android-billing]) .cssos-agent-overflow-menu [data-act="topup"],' +
       'html[data-android-native="1"]:not([data-android-billing]) [data-cssos-account-row="topup"]{display:none !important}' +
+      // The dock is 10% green over whatever scrolls beneath it, and phones get no blur: give it a solid base.
+      'html[data-android-native="1"] #dock[data-pill-bar]{--dk:rgb(9,24,18)}html[data-android-native="1"][data-theme="light"] #dock[data-pill-bar]{--dk:rgb(226,243,229)}' +
+      'html[data-android-native="1"] #dock[data-pill-bar]{background:radial-gradient(circle 14px at 100% 100%,var(--dk) 14px,transparent 14.5px) 0 14px/14px 14px no-repeat,' +
+      "radial-gradient(circle 14px at 0% 100%,var(--dk) 14px,transparent 14.5px) 100% 14px/14px 14px no-repeat," +
+      "linear-gradient(var(--dk),var(--dk)) 14px 14px/calc(100% - 28px) 14px no-repeat,linear-gradient(var(--dk),var(--dk)) 0 28px/100% calc(100% - 28px) no-repeat !important}" +
       '#cssos-android-buy{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.72)}' +
       "#cssos-android-buy .box{max-width:420px;width:100%;max-height:86vh;overflow:auto;box-sizing:border-box;padding:20px;border-radius:18px;background:#0e1a16;color:#e8fdf4;border:1px solid rgba(0,245,160,.3);font:15px/1.5 system-ui,sans-serif}" +
       "#cssos-android-buy h2{margin:0 0 4px;font-size:20px}#cssos-android-buy h3{margin:16px 0 6px;font-size:14px;opacity:.75}#cssos-android-buy p{margin:12px 0 0;font-size:12px;opacity:.7}" +

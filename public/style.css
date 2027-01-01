@@ -11400,6 +11400,16 @@ body.cssos-cinema-mode #watch-panel.is-cssmv-fullscreen .panel-titlebar {
    去掉"下拉才出现"的隐藏; 同时藏掉"Pull down to search"提示(现在常驻就不需要它了)。 */
 #foryou-panel .foryou-search-shell { display: flex !important; }
 #foryou-panel .foryou-search-shell .panel-search-meta { display: none !important; }
+/* 手机宽度: 上面那条 display:flex 让「搜索行」和「筛选标签」左右并排 → 输入框/下拉框被挤成错开的两列。
+   改成上下排: 搜索、作者各一整行, 四个下拉框两两一行, 标签在最下面。 */
+@media (max-width: 640px) {
+  #foryou-panel .foryou-search-shell { flex-direction: column; align-items: stretch; gap: 10px; }
+  #foryou-panel .panel-search-input { flex: 1 1 100%; }
+  #foryou-panel .panel-search-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
+}
+/* 白天主题: 筛选标签的近白字落在浅绿底上看不见。 */
+html[data-theme="light"] .panel-filter-pill { color: #14241c; }
+html[data-theme="light"] .panel-filter-pills.is-empty::before { color: rgba(20, 36, 28, 0.6); }
 .works-search-shell .panel-search-meta { display: none !important; }
 
 /* CSSOS_PHASE2_PLAYED_INDICATOR 20260504 — Jing

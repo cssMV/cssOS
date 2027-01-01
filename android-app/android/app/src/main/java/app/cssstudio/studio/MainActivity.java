@@ -1,9 +1,15 @@
 package app.cssstudio.studio;
 
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -38,9 +44,56 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CssosShellPlugin.class);
         super.onCreate(savedInstanceState);
         if (isPhone()) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        getWindow().getAttributes().layoutInDisplayCutoutMode =
-            android.os.Build.VERSION.SDK_INT >= 28 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES : 0;
-        hideStatusBar();
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams attrs = getWindow().getAttributes();
+            attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(attrs);
+        }
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), this::fitPage);
+        hideBars();
+    }
+
+    /**
+     * Capacitor's own handling (off in capacitor.config.json) always keeps the page clear of the camera cutout
+     * and the gesture bar on WebViews before 140. In landscape that left black strips beside and under the video,
+     * so there the page gets the whole screen, as on iPhone. Portrait keeps clear of both.
+     */
+    private WindowInsetsCompat fitPage(View v, WindowInsetsCompat insets) {
+        int around = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+        Insets bars = insets.getInsets(around);
+        boolean typing = insets.isVisible(WindowInsetsCompat.Type.ime());
+        int keyboard = typing ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+        boolean pageKnowsInsets = webViewMajor() >= 140; // env(safe-area-inset-*) is wrong before that.
+        if (pageKnowsInsets) {
+            v.setPadding(0, 0, 0, keyboard);
+            if (typing) bars = Insets.of(bars.left, bars.top, bars.right, 0);
+        } else {
+            if (isFullScreenLandscape()) v.setPadding(0, 0, 0, keyboard);
+            else v.setPadding(bars.left, bars.top, bars.right, typing ? keyboard : bars.bottom);
+            bars = Insets.NONE;
+        }
+        return new WindowInsetsCompat.Builder(insets).setInsets(around, bars).build();
+    }
+
+    private boolean isFullScreenLandscape() {
+        return isPhone() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    private int webViewMajor() {
+        PackageInfo info = WebViewCompat.getCurrentWebViewPackage(this);
+        try {
+            return info == null ? 0 : Integer.parseInt(info.versionName.split("\\.")[0]);
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        hideBars();
+        ViewCompat.requestApplyInsets(getWindow().getDecorView());
     }
 
     /** Called by BridgeActivity right before the bridge creates its page load. */
@@ -72,18 +125,20 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideStatusBar();
+        if (hasFocus) hideBars();
     }
 
     boolean isPhone() {
         return getResources().getConfiguration().smallestScreenWidthDp < 600;
     }
 
-    /** Same as iPhone: no clock/battery strip over the video. A swipe from the top brings it back for a moment. */
-    private void hideStatusBar() {
+    /** Same as iPhone: no clock/battery strip over the video, and nothing at all in landscape. A swipe brings them back for a moment. */
+    private void hideBars() {
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         bars.hide(WindowInsetsCompat.Type.statusBars());
+        if (isFullScreenLandscape()) bars.hide(WindowInsetsCompat.Type.navigationBars());
+        else bars.show(WindowInsetsCompat.Type.navigationBars());
     }
 
     private String readAsset(String name) {

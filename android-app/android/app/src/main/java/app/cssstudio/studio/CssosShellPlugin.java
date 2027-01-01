@@ -3,8 +3,12 @@ package app.cssstudio.studio;
 import android.content.pm.ActivityInfo;
 import android.content.pm.verify.domain.DomainVerificationManager;
 import android.content.pm.verify.domain.DomainVerificationUserState;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.view.View;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.WindowCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -51,6 +55,26 @@ public class CssosShellPlugin extends Plugin {
                     landscape ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 );
             }
+            call.resolve();
+        });
+    }
+
+    /** Colour of the strips above and below the page in portrait, so they match its theme instead of staying black. */
+    @PluginMethod
+    public void setFrameColor(PluginCall call) {
+        int color;
+        try {
+            color = Color.parseColor(call.getString("color", ""));
+        } catch (IllegalArgumentException e) {
+            call.reject("bad color");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            View decor = getActivity().getWindow().getDecorView();
+            decor.setBackgroundColor(color);
+            boolean light = ColorUtils.calculateLuminance(color) > 0.5;
+            WindowCompat.getInsetsController(getActivity().getWindow(), decor).setAppearanceLightNavigationBars(light);
+            WindowCompat.getInsetsController(getActivity().getWindow(), decor).setAppearanceLightStatusBars(light);
             call.resolve();
         });
     }

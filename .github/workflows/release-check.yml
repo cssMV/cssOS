@@ -1,0 +1,64 @@
+name: Release check
+
+# Full build and tests of a candidate next to main, then a boot on an empty database. Never deploys; not meant for main.
+on:
+  push:
+    branches: ["claude/release-check"]
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE: claude/release-phone-and-actor-pages
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { side: [main, candidate] }
+    services:
+      db:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: local, POSTGRES_DB: cssos }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.side == 'main' && 'main' || env.CANDIDATE }}", persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: npm }
+      - run: git log --oneline -1; npm ci
+      - name: Build
+        run: npm run build
+      - name: Tests
+        if: always()
+        run: |
+          set +e
+          node --test dist/cssmv/__tests__/*.test.js > /tmp/t1.txt 2>&1; echo "cssmv exit $?"
+          node --test tests/*.test.js > /tmp/t2.txt 2>&1; echo "tests exit $?"
+          node scripts/test-take-chain.mjs > /tmp/t3.txt 2>&1; echo "take-chain exit $?"
+          for f in /tmp/t1.txt /tmp/t2.txt; do echo "== $f"; grep -E "^# (tests|pass|fail)|^ℹ (tests|pass|fail)" $f; grep -E "^not ok|^✖" $f | sort | uniq | head -40; done; tail -2 /tmp/t3.txt
+      - name: Boot and ask
+        if: always()
+        env:
+          DATABASE_URL: postgres://postgres:local@localhost:5432/cssos
+          SESSION_SECRET: only-for-this-check
+          CSSOS_SESSION_SECRET: only-for-this-check
+        run: |
+          set +e
+          for f in migrations/*.sql; do psql "$DATABASE_URL" -q -f "$f" > /dev/null 2>> /tmp/mig.txt; done; echo "migration complaints: $(grep -c ERROR /tmp/mig.txt)"
+          node dist/index.js > /tmp/server.txt 2>&1 &
+          for i in $(seq 40); do curl -s -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          curl -s "http://localhost:3000/api/actors?limit=3" | head -c 200; echo
+          Q() { psql "$DATABASE_URL" -Atc "$1"; }
+          Q "select count(*), count(*) filter (where visibility='public') from digital_actors"
+          ID=$(Q "select actor_id from digital_actors where visibility='public' and not is_real_person limit 1")
+          HID=$(Q "select actor_id from digital_actors where visibility='public' and not is_real_person offset 1 limit 1"); Q "update digital_actors set visibility='private' where actor_id='$HID'"
+          echo "public=$ID private=$HID"
+          ask() { echo "--- $1 | $2"; curl -s -o /tmp/b.html -w "%{http_code} -> %{redirect_url}\n" -A "$2" -H "accept: text/html" "http://localhost:3000$1"; grep -oE "<title>[^<]*|<link rel=\"canonical\"[^>]*|property=\"og:title\"[^>]*" /tmp/b.html | head -4; }
+          B="Mozilla/5.0 (iPhone) Safari/604.1"; G="Mozilla/5.0 (compatible; Googlebot/2.1)"; F="facebookexternalhit/1.1"
+          for i in "$ID" "$HID" no-such-actor; do for u in "$B" "$G" "$F"; do ask "/a/$i" "$u"; done; ask "/?actor=$i" "$G"; done; ask "/" "$B"
+          curl -s http://localhost:3000/sitemap.xml > /tmp/s.xml; echo "sitemap urls $(grep -c "<loc>" /tmp/s.xml), actors $(grep -c "actor=" /tmp/s.xml), public one $(grep -c "actor=$ID<" /tmp/s.xml), private one $(grep -c "actor=$HID<" /tmp/s.xml)"
+          grep -iE "sitemap|actor-meta|unhandled|TypeError|ReferenceError|SyntaxError" /tmp/server.txt | sort | uniq -c | head -20

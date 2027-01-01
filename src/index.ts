@@ -23,6 +23,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
 import sharp from "sharp";
 import Anthropic from "@anthropic-ai/sdk";
 import Stripe from "stripe";
+import { type PaidTier, afterPlanPurchase, choosePlan, listWebSubscriptions, periodEnd, setRenewal, stopRenewals, sweepStripeMembers, syncStripeMembership } from "./stripe-membership";
 import { type AppleTransaction, appleReceiptOwner, readAppleJws, readAppleTransaction, sweepLapsedAppleMembers, syncAppleMembership } from "./iap-apple";
 // CSSOS_PERSON_MV_WAVE104 20260508 — Alipay + WeChat Pay scaffolding.
 // CSSOS_DEPRECATED wave 104b: direct Alipay/WeChat adapters superseded by
@@ -379,7 +380,9 @@ app.use((req, _res, next) => {
   next();
 });
 
-app.use(takedownGate((req) => isAdminRequest(req)));
+const worksGate = takedownGate((req) => isAdminRequest(req));
+// /api/v1 knows its caller only after the API key is read, so its routes run the gate themselves.
+app.use((req, res, next) => (/^\/api\/v1\//i.test(req.path) ? next() : worksGate(req, res, next)));
 setInterval(() => {
   if (!DATABASE_URL) return;
   refreshTakedowns().catch((err) => console.warn("[takedown] refresh failed:", (err as Error)?.message || err));
@@ -11413,6 +11416,7 @@ app.post("/api/account/delete", express.json({ limit: "1kb" }), async (req, res)
         [userId],
       ),
     );
+    await stopWebRenewals(userId);
     // Best-effort: log a credit_events row so the audit trail shows
     // the user-initiated deletion + the 30-day purge window.
     try {
@@ -17609,19 +17613,22 @@ async function grantIapPurchase(opts: {
 
   // File the receipt first. `granted` turns true only once the goods are delivered, so a failed
   // delivery can be retried with the same receipt.
-  await withClient((c) =>
-    c.query(
+  const filed = await withClient((c) =>
+    c.query<{ user_id: string }>(
       `INSERT INTO iap_receipts
         (transaction_id, original_transaction_id, user_id, product_id, product_kind, amount_cents, currency, purchased_at, expires_at, environment, app_account_token, raw_payload, granted, granted_at)
        VALUES ($1,$2,$3::uuid,$4,$5,$6,'USD',$7,$8,$9,$10,$11::jsonb,false,NULL)
        ON CONFLICT (transaction_id) DO UPDATE
-          SET expires_at = GREATEST(iap_receipts.expires_at, EXCLUDED.expires_at), updated_at = now()`,
+          SET expires_at = GREATEST(iap_receipts.expires_at, EXCLUDED.expires_at), updated_at = now()
+       RETURNING user_id::text`,
       [opts.transactionId, opts.originalTransactionId || null, opts.userId,
        opts.productId, def.kind, def.amount_cents,
        opts.purchasedAt, opts.expiresAt || null, opts.environment, opts.appAccountToken || null,
        JSON.stringify(opts.rawPayload)],
     ),
   );
+  // Two accounts can post the same purchase at once; the one on file keeps it.
+  if (filed.rows[0]?.user_id !== opts.userId) return { granted: false, reason: "belongs_to_another_account" };
   let claimed = false;
   // Grant the actual product.
   try {
@@ -17959,8 +17966,9 @@ app.post("/api/iap/apple/notifications", express.json({ limit: "200kb" }), async
     } else if (kind === "EXPIRED" || kind === "GRACE_PERIOD_EXPIRED") {
       await withClient((c) => c.query(
         `UPDATE iap_receipts SET ended_at = now(), updated_at = now()
-          WHERE original_transaction_id = $1 AND ended_at IS NULL AND (expires_at IS NULL OR expires_at <= $2)`,
-        [t!.originalTransactionId, t!.expiresAt || new Date()]));
+          WHERE original_transaction_id = $1 AND ended_at IS NULL
+            AND (expires_at IS NULL OR expires_at <= $2 OR purchased_at <= $3)`, // a plan left behind by an upgrade can show a later expiry
+        [t!.originalTransactionId, t!.expiresAt || new Date(), t!.purchasedAt]));
     } else if (!t.revoked) {
       const g = await grantAppleTransaction(userId, t);
       if (g.reason === "grant_failed") return res.status(500).end();
@@ -40898,6 +40906,19 @@ function getStripeClient() {
   return stripeClientCache;
 }
 
+const planName = (tier: PaidTier) => `cssstudio ${tier.charAt(0).toUpperCase()}${tier.slice(1)} — Monthly`;
+const syncAppleTier = (userId: string) => syncAppleMembership(userId, iapTierOf);
+/** Deleted or banned accounts are not charged again. The daily sweep tries again if Stripe cannot be reached. */
+async function stopWebRenewals(userId: string): Promise<void> {
+  const stripe = getStripeClient();
+  if (!stripe) return;
+  await stopRenewals(stripe, userId).catch((err) => console.warn("[stripe-membership] stop failed:", (err as Error)?.message || err));
+}
+setInterval(() => {
+  const stripe = DATABASE_URL ? getStripeClient() : null;
+  if (stripe) sweepStripeMembers(stripe, syncAppleTier).catch((err) => console.warn("[stripe-membership] sweep failed:", (err as Error)?.message || err));
+}, 24 * 60 * 60 * 1000).unref();
+
 function stripeStep1Configured() {
   return Boolean(getStripeClient());
 }
@@ -40969,8 +40990,10 @@ async function ensureStripeCustomer(args: {
         }
         return current;
       }
-    } catch {
-      // Recreate below if Stripe side no longer has this customer.
+    } catch (err: any) {
+      // Recreate below only if Stripe no longer has this customer. After a passing error a second
+      // customer would hide the member's subscriptions.
+      if (err?.code !== "resource_missing") throw err;
     }
   }
   const created = await stripe.customers.create({
@@ -41944,18 +41967,7 @@ async function processStripeWebhookEvent(event: Stripe.Event) {
         membershipTier === "studio" ||
         membershipTier === "enterprise")
     ) {
-      await ensureBillingAccount(membershipUserId);
-      await withClient((client) =>
-        client.query(
-          `UPDATE billing_accounts
-           SET membership_tier = $2,
-               membership_source = 'stripe_checkout',
-               membership_updated_at = now(),
-               updated_at = now()
-           WHERE user_id = $1`,
-          [membershipUserId, membershipTier],
-        ),
-      );
+      await afterPlanPurchase(getStripeClient()!, membershipUserId, planName, syncAppleTier);
       // CSSOS_PHASE2_PERSONALIZATION_STAGE_C 20260503 — Jing
       // First paying subscriber on the platform → drop a personal gift
       // MV in their inbox via the personalization engine. Per-user
@@ -42243,29 +42255,23 @@ async function processStripeWebhookEvent(event: Stripe.Event) {
     }
   }
 
-  // P2-25b: if a subscription is canceled/deleted, drop the user back to free.
-  if (event.type === "customer.subscription.deleted") {
-    const subscription = event.data.object as Stripe.Subscription;
-    const userId =
-      String(subscription.metadata?.buyer_user_id || "").trim() || null;
-    if (userId) {
-      await withClient((client) =>
-        client.query(
-          `UPDATE billing_accounts
-           SET membership_tier = 'free',
-               membership_source = 'stripe_subscription_deleted',
-               membership_updated_at = now(),
-               updated_at = now()
-           WHERE user_id = $1`,
-          [userId],
-        ),
-      );
-      // CSSOS_PERSON_MV_WAVE76 — also clear premium_until on cancel.
-      await applyPremiumSubscriptionEvent(event, "cancelled").catch((e) =>
-        console.warn("[premium] sub.deleted apply failed:", e),
-      );
+  // A plan started, changed, renewed or ended: read the member's plans back from Stripe.
+  if (event.type.startsWith("customer.subscription.")) {
+    const sub = event.data.object as Stripe.Subscription;
+    const userId = String(sub.metadata?.buyer_user_id || "").trim();
+    if (userId && sub.metadata?.plan_kind !== "premium_monthly") {
+      await syncStripeMembership(getStripeClient()!, userId, syncAppleTier);
+      return;
     }
-    return;
+    if (event.type === "customer.subscription.deleted") {
+      // CSSOS_PERSON_MV_WAVE76 — clear premium_until on cancel. Premium is apart from the plans.
+      if (userId) {
+        await applyPremiumSubscriptionEvent(event, "cancelled").catch((e) =>
+          console.warn("[premium] sub.deleted apply failed:", e),
+        );
+      }
+      return;
+    }
   }
 
   // CSSOS_PERSON_MV_WAVE76 — premium subscription lifecycle.
@@ -42311,7 +42317,7 @@ async function ensurePremiumColumns(): Promise<void> {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_id UUID;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_at TIMESTAMPTZ;
       /* CSSOS_WAVE_2255 — 「人工下架」标记。镜像 migrations/127_manual_takedown.sql,
-       * 放这里是因为本仓没有独立迁移运行器: 表结构靠开机这一段自愈, migrations/*.sql 是存档。
+       * 放这里是因为本仓没有独立迁移运行器: 表结构靠开机这一段自愈, migrations 目录里的 .sql 是存档。
        * 非空 = 人主动下的架, foryou-reconcile 必须跳过(否则下架活不过 10 分钟)。 */
       ALTER TABLE work_market_profiles ADD COLUMN IF NOT EXISTS manual_takedown_at TIMESTAMPTZ;
       CREATE INDEX IF NOT EXISTS idx_wmp_manual_takedown
@@ -42375,7 +42381,7 @@ async function applyPremiumSubscriptionEvent(
   let until: Date | null = null;
   const status = String(sub.status || "");
   if (status === "active" || status === "trialing") {
-    const cpe = Number((sub as any).current_period_end || 0);
+    const cpe = periodEnd(sub);
     if (cpe > 0) until = new Date(cpe * 1000);
   }
   if (kind === "cancelled" || kind === "expired") {
@@ -62586,15 +62592,6 @@ app.post("/api/billing/membership/change", async (req, res) => {
       );
     }
     const currentTier = access.tier;
-    if (currentTier === targetTier) {
-      return res.json(
-        okData({
-          tier: targetTier,
-          previous_tier: currentTier,
-          change_kind: "noop",
-        }),
-      );
-    }
     // CSSOS_WAVE_219 20260517 — Jing: Stripe prices now MIRROR Apple IAP
     // (the canonical source) so web ≡ iOS at every tier. Previously this
     // table was 2-3x higher than Apple, which created cross-platform
@@ -62617,7 +62614,40 @@ app.post("/api/billing/membership/change", async (req, res) => {
     };
     const targetPriceCents = tierPriceCents[targetTier] ?? 0;
     const currentPriceCents = tierPriceCents[currentTier] ?? 0;
-    // Downgrade: no payment needed — flip tier immediately.
+    const source = String(access.billingAccount?.membership_source || "");
+    if (source === "admin_freeze") {
+      return res.status(403).json({ ok: false, code: "ACCOUNT_FROZEN" });
+    }
+    if (currentTier !== targetTier && currentTier !== "free" && (source === "apple_iap" || source === "google_play")) {
+      // The store bills this plan, so only the store can change it. A web plan on top would be a second bill.
+      return res.status(409).json({ ok: false, code: "MANAGED_BY_STORE", store: source === "apple_iap" ? "apple" : "google" });
+    }
+    const stripe = getStripeClient();
+    const change = stripe
+      ? await choosePlan(stripe, user.id, targetTier, planName, (t) => tierPriceCents[t] ?? 0, syncAppleTier)
+      : ({ kind: "none" } as const);
+    if (change.kind !== "none" && change.kind !== "checkout") {
+      return res.json(
+        okData({
+          tier: change.plan,
+          previous_tier: currentTier,
+          next_tier: change.next || null,
+          next_price_cents: change.next ? tierPriceCents[change.next] : null,
+          change_kind: change.kind,
+          period_end: change.at,
+        }),
+      );
+    }
+    if (currentTier === targetTier) {
+      return res.json(
+        okData({
+          tier: targetTier,
+          previous_tier: currentTier,
+          change_kind: "noop",
+        }),
+      );
+    }
+    // Lower plan with no web subscription behind it (given by an admin, or paid once): change it at once.
     if (targetPriceCents < currentPriceCents || targetTier === "free") {
       await ensureBillingAccount(user.id);
       await withClient((client) =>
@@ -62652,8 +62682,7 @@ app.post("/api/billing/membership/change", async (req, res) => {
         }),
       );
     }
-    // Upgrade path → Stripe Checkout (subscription mode).
-    const stripe = getStripeClient();
+    // Upgrade path → Stripe Checkout (subscription mode). The plan it replaces stops once this one is paid.
     if (!stripe) {
       return res.status(503).json({ ok: false, code: "STRIPE_NOT_CONFIGURED" });
     }
@@ -62701,6 +62730,11 @@ app.post("/api/billing/membership/change", async (req, res) => {
         buyer_user_id: user.id,
         change_kind: "subscription_upgrade",
       },
+      ...(change.kind === "checkout" && change.replaces
+        ? { custom_text: { submit: { message:
+            `This replaces your ${tierDisplayName[change.replaces]} plan, which stops today. Its unused days come off your next bill. ` +
+            `付款后，原来的 ${tierDisplayName[change.replaces]} 会员今天停止，没用完的天数抵扣下一期账单。` } } }
+        : {}),
       line_items: [
         {
           quantity: 1,
@@ -62734,6 +62768,39 @@ app.post("/api/billing/membership/change", async (req, res) => {
       code: "MEMBERSHIP_CHANGE_FAILED",
       message: String(err),
     });
+  }
+});
+
+/* What the member is billed for on the web, and the switch that stops or keeps each renewal. */
+app.get("/api/billing/membership/subscriptions", async (req, res) => {
+  noStore(res);
+  try {
+    const user = await getSessionUser(req);
+    if (!user) return res.status(401).json({ ok: false, code: "AUTH_REQUIRED" });
+    const stripe = getStripeClient();
+    return res.json(okData({ subscriptions: stripe ? await listWebSubscriptions(stripe, user.id) : [] }));
+  } catch (err) {
+    console.warn("[stripe-membership] list failed:", (err as Error)?.message || err);
+    return res.status(502).json({ ok: false, code: "SUBSCRIPTIONS_UNAVAILABLE" });
+  }
+});
+
+app.post("/api/billing/membership/renewal", async (req, res) => {
+  noStore(res);
+  try {
+    const user = await getSessionUser(req);
+    if (!user) return res.status(401).json({ ok: false, code: "AUTH_REQUIRED" });
+    const id = String(req.body?.subscription_id || "");
+    if (!id || typeof req.body?.renew !== "boolean") return res.status(400).json({ ok: false, code: "BAD_REQUEST" });
+    const stripe = getStripeClient();
+    if (!stripe) return res.status(503).json({ ok: false, code: "STRIPE_NOT_CONFIGURED" });
+    if (!(await setRenewal(stripe, user.id, id, req.body.renew, planName, syncAppleTier))) {
+      return res.status(404).json({ ok: false, code: "SUBSCRIPTION_NOT_FOUND" });
+    }
+    return res.json(okData({ subscriptions: await listWebSubscriptions(stripe, user.id) }));
+  } catch (err) {
+    console.warn("[stripe-membership] renewal change failed:", (err as Error)?.message || err);
+    return res.status(502).json({ ok: false, code: "RENEWAL_CHANGE_FAILED" });
   }
 });
 
@@ -70890,6 +70957,7 @@ for (const verb of ["ban", "unban"] as const) {
     if (b.result === "not_found") return res.status(404).json({ ok: false, code: "USER_NOT_FOUND" });
     if (b.result === "is_admin") return res.status(400).json({ ok: false, code: "CANNOT_BAN_ADMIN" });
     console.info("[ban] %s %s", verb, b.userId);
+    if (verb === "ban") await stopWebRenewals(b.userId!);
     return res.json({ ok: true, user_id: b.userId, banned: verb === "ban" });
   });
 }
@@ -71211,6 +71279,7 @@ app.post("/api/admin/reports/:id/resolve", express.json({ limit: "2kb" }), async
       // Anything but "ok" leaves the report open.
       if (b.result === "not_found") return res.status(404).json({ ok: false, code: "USER_NOT_FOUND" });
       if (b.result === "is_admin") return res.status(400).json({ ok: false, code: "CANNOT_BAN_ADMIN" });
+      await stopWebRenewals(b.userId!);
     }
 
     const newStatus = action === "dismiss" ? "dismissed" : "resolved";
@@ -74949,19 +75018,13 @@ app.post("/api/premium/cancel", async (req, res) => {
     await ensurePremiumColumns();
     const stripe = getStripeClient();
     if (!stripe) return res.status(503).json({ ok: false, code: "STRIPE_NOT_CONFIGURED" });
-    const r = await withClient((c) =>
-      c.query<{ stripe_subscription_id: string | null }>(
-        `SELECT stripe_subscription_id FROM users WHERE id = $1::uuid LIMIT 1`,
-        [user.id],
-      ),
-    );
-    const subId = r.rows[0]?.stripe_subscription_id;
-    if (!subId) return res.status(404).json({ ok: false, code: "NO_ACTIVE_SUBSCRIPTION" });
-    const updated = await stripe.subscriptions.update(subId, { cancel_at_period_end: true });
+    const premium = (await listWebSubscriptions(stripe, user.id)).filter((x) => x.kind === "premium");
+    if (!premium[0]) return res.status(404).json({ ok: false, code: "NO_ACTIVE_SUBSCRIPTION" });
+    for (const x of premium) await setRenewal(stripe, user.id, x.id, false, planName, syncAppleTier);
     return res.json(okData({
-      stripe_subscription_id: subId,
+      stripe_subscription_id: premium[0].id,
       cancel_at_period_end: true,
-      current_period_end: (updated as any).current_period_end || null,
+      current_period_end: premium[0].period_end || null,
     }));
   } catch (err) {
     return res.status(500).json({ ok: false, code: "PREMIUM_CANCEL_FAILED", message: String(err) });
@@ -75466,7 +75529,9 @@ app.delete("/api/dev/keys/:id", async (req, res) => {
     return res.status(500).json({ ok: false, code: "DEV_KEY_DELETE_FAILED", message: String(err) });
   }
 });
-const apiV1Read = requireApiKey("read");
+const readKey = requireApiKey("read");
+const apiV1Read: express.RequestHandler = (req, res, next) =>
+  readKey(req, res, (err?: unknown) => (err ? next(err) : worksGate(req, res, next)));
 app.get("/api/v1/persons", apiV1Read, async (req, res) => {
   try {
     const limit = Math.max(1, Math.min(100, Number(req.query.limit || 20) || 20));

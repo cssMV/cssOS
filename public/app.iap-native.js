@@ -260,7 +260,18 @@
   /* Open a native picker for a given product category. Convenience
    * wrapper that's called from web UI buttons; the underlying purchase
    * is handled by StoreKit's own UI. */
+  /* A plan that still renews on the web would be billed next to the store's. When the answer does not
+   * come, the purchase goes ahead. */
+  async function webPlanRenews() {
+    try {
+      var r = await fetch("/api/billing/membership/subscriptions", { credentials: "include" });
+      var j = await r.json();
+      return ((j.data && j.data.subscriptions) || []).some(function (s) { return s.kind === "plan" && !s.ends; });
+    } catch (_) { return false; }
+  }
+
   async function purchaseSubscriptionTier(tier, period) {
+    if (await webPlanRenews()) return { ok: false, error: "web_plan_active" };
     // tier ∈ "starter"|"pro"|"studio"; period ∈ "monthly"|"annual"
     var productId = "app.cssstudio.studio." + tier + "." + period;
     return purchase(productId);

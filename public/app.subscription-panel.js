@@ -153,6 +153,7 @@ function buildSubscriptionPanelMarkupModule() {
              (domestic: Alipay / WeChat Pay / UnionPay) paths are surfaced side-by-side. -->
       </div>
     </div>
+    <div class="works-section" data-subscription-web-billing hidden></div>
     <div class="subscription-plans-grid" style="display:grid; gap:16px; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));">
       <div class="works-section">
         <div class="section-title">${escapeHtml(tr("Plans"))}</div>
@@ -160,6 +161,7 @@ function buildSubscriptionPanelMarkupModule() {
           ${plans.map((plan) => {
             const isCurrent = plan.tier === tier;
             const isPaid = Number(plan.price) > 0;
+            const isLower = plans.indexOf(plan) < plans.findIndex((p) => p.tier === tier);
             const priceCents = Math.round(Number(plan.price) * 100);
             return `
             <article class="work-card">
@@ -185,7 +187,7 @@ function buildSubscriptionPanelMarkupModule() {
                       <span>${escapeHtml(tr("International · Stripe"))}</span>
                     </div>
                     <div class="pay-group-body">
-                      <button class="mini-btn pay-stripe" type="button" data-subscription-direct-tier="${escapeHtml(plan.tier)}">${escapeHtml(tr("Pay with card"))}</button>
+                      <button class="mini-btn pay-stripe" type="button" data-subscription-direct-tier="${escapeHtml(plan.tier)}">${escapeHtml(isLower ? tr("Switch to this plan") : tr("Pay with card"))}</button>
                     </div>
                   </div>
                   <div class="pay-group" data-subscription-panel-nihaopay-row="${escapeHtml(plan.tier)}">
@@ -376,6 +378,7 @@ function renderSubscriptionPlanModalModule(targetTier = "") {
     .map((plan) => {
       const isCurrent = plan.tier === currentTier;
       const isTarget = targetTier && plan.tier === targetTier;
+      const isLower = plans.indexOf(plan) < plans.findIndex((p) => p.tier === currentTier);
       return `
         <article class="workspace-card subscription-plan-card${isCurrent ? " is-current" : ""}${isTarget ? " is-target" : ""}">
           <div class="workspace-card-head">
@@ -399,7 +402,7 @@ function renderSubscriptionPlanModalModule(targetTier = "") {
                   <span>${escapeHtml(tr("International · Stripe"))}</span>
                 </div>
                 <div class="pay-group-body">
-                  <button class="mini-btn pay-stripe" type="button" data-subscription-select-tier="${escapeHtml(plan.tier)}">${escapeHtml(tr("Pay with card"))}</button>
+                  <button class="mini-btn pay-stripe" type="button" data-subscription-select-tier="${escapeHtml(plan.tier)}">${escapeHtml(isLower ? tr("Switch to this plan") : tr("Pay with card"))}</button>
                 </div>
               </div>
               <div class="pay-group" data-subscription-nihaopay-row="${escapeHtml(plan.tier)}">
@@ -454,6 +457,75 @@ function renderSubscriptionPlanModalModule(targetTier = "") {
   return true;
 }
 
+// Plans billed on the web: what each one charges, until when, and the switch that stops or keeps it.
+const subscriptionDay = (seconds) => new Date(Number(seconds) * 1000).toLocaleDateString();
+const subscriptionPlanLabel = (tier) => subscriptionPlansCatalogModule().find((p) => p.tier === tier)?.label || String(tier || "");
+const subscriptionMoney = (cents) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
+
+function planChangeMessageModule(data) {
+  const plan = subscriptionPlanLabel(data?.tier);
+  const date = subscriptionDay(data?.period_end);
+  if (data?.change_kind === "cancel_scheduled") {
+    return tr("You keep {plan} until {date}. You will not be charged again.", { plan, date });
+  }
+  if (data?.change_kind === "downgrade_scheduled") {
+    return tr("You keep {plan} until {date}. After that it is {next} at {price} a month.", {
+      plan, date, next: subscriptionPlanLabel(data.next_tier), price: subscriptionMoney(data.next_price_cents)
+    });
+  }
+  if (data?.change_kind === "resumed") {
+    return tr("Your {plan} plan goes on as before. Nothing was charged today.", { plan });
+  }
+  return "";
+}
+
+async function renderWebBillingModule(content, known = null) {
+  const host = content.querySelector("[data-subscription-web-billing]");
+  if (!(host instanceof HTMLElement) || !authState.user) return;
+  let list = known;
+  if (!list) {
+    const res = await fetch("/api/billing/membership/subscriptions", { credentials: "include" }).catch(() => null);
+    const payload = res?.ok ? await res.json().catch(() => null) : null;
+    list = payload?.data?.subscriptions || [];
+  }
+  host.hidden = !list.length;
+  host.innerHTML = list.length ? `
+    <div class="section-title">${escapeHtml(tr("Billed on the web"))}</div>
+    ${list.map((s) => {
+      const name = s.kind === "premium" ? tr("Premium") : subscriptionPlanLabel(s.tier);
+      const date = subscriptionDay(s.period_end);
+      const price = subscriptionMoney(s.amount_cents);
+      const line = s.ends ? tr("Ends on {date}. No more charges.", { date })
+        : s.past_due ? tr("The last payment of {price} did not go through.", { price })
+        : s.next_tier ? tr("Changes to {next} on {date}, {price} a month.", { next: subscriptionPlanLabel(s.next_tier), date, price })
+        : tr("Next charge {price} on {date}.", { price, date });
+      const keep = s.ends || s.next_tier;
+      return `<div class="comment-card">
+        <div class="comment-meta"><span>${escapeHtml(name)}</span></div>
+        <div class="comment-text">${escapeHtml(line)}</div>
+        <div class="work-actions">
+          ${keep ? `<button class="mini-btn" type="button" data-web-sub="${escapeHtml(s.id)}" data-renew="1">${escapeHtml(tr("Keep {plan}", { plan: name }))}</button>` : ""}
+          ${s.ends ? "" : `<button class="mini-btn ghost" type="button" data-web-sub="${escapeHtml(s.id)}" data-renew="">${escapeHtml(tr("Stop renewal"))}</button>`}
+        </div>
+      </div>`;
+    }).join("")}` : "";
+  host.querySelectorAll("[data-web-sub]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      setButtonBusy(button, true);
+      const res = await fetch("/api/billing/membership/renewal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ subscription_id: button.getAttribute("data-web-sub"), renew: !!button.getAttribute("data-renew") })
+      }).catch(() => null);
+      const payload = res?.ok ? await res.json().catch(() => null) : null;
+      if (payload?.data?.subscriptions) return renderWebBillingModule(content, payload.data.subscriptions);
+      setButtonBusy(button, false);
+      if (typeof showToast === "function") showToast(tr("That did not go through. Nothing was changed. Please try again."));
+    });
+  });
+}
+
 async function requestMembershipPlanChangeModule(targetTier, trigger = null, statusNode = null) {
   const nextTier = String(targetTier || "").trim().toLowerCase();
   if (!nextTier) return false;
@@ -505,6 +577,8 @@ async function requestMembershipPlanChangeModule(targetTier, trigger = null, sta
       const err = String(result?.error || "");
       if (err === "user_cancelled") {
         updateStatus(tr("Cancelled."));
+      } else if (err === "web_plan_active") {
+        updateStatus(tr("You already pay for a plan on the web. Stop its renewal below first, so you are not billed twice."));
       } else {
         updateStatus(tr("Could not complete the purchase: ") + err);
       }
@@ -538,7 +612,9 @@ async function requestMembershipPlanChangeModule(targetTier, trigger = null, sta
         await fetchBillingStatus().catch(() => null);
       }
       await renderSubscriptionPanelModule();
-      if (Number(data.refunded_cents || 0) > 0) {
+      if (planChangeMessageModule(data)) {
+        updateStatus(planChangeMessageModule(data));
+      } else if (Number(data.refunded_cents || 0) > 0) {
         const refundAmount = `$${(Number(data.refunded_cents || 0) / 100).toFixed(2)}`;
         const holdDate = data.hold_release_at
           ? new Date(String(data.hold_release_at)).toLocaleDateString()
@@ -566,6 +642,10 @@ async function requestMembershipPlanChangeModule(targetTier, trigger = null, sta
     const fallbackCode = String(_error?.message || "");
     if (fallbackCode === "INSUFFICIENT_BALANCE") {
       await handleMembershipInsufficientBalanceModule(nextTier, trigger, updateStatus);
+      return false;
+    }
+    if (fallbackCode === "MANAGED_BY_STORE") {
+      updateStatus(tr("This plan is billed by the app store on your phone. Change or cancel it there."));
       return false;
     }
     updateStatus(tr("Plan change is not available on this billing backend yet. Please try again or contact support."));
@@ -732,6 +812,7 @@ async function renderSubscriptionPanelModule() {
       });
     }
   } catch (_dzErr) { /* non-fatal */ }
+  void renderWebBillingModule(content);
   content.querySelectorAll("[data-subscription-open-plan-modal]").forEach((button) => {
     button.addEventListener("click", () => {
       renderSubscriptionPlanModalModule(String(button.getAttribute("data-target-tier") || "").trim());

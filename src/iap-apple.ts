@@ -94,16 +94,27 @@ const ACTIVE_RECEIPT_SQL = `
   AND COALESCE(expires_at, purchased_at + interval '30 days')
       + (CASE WHEN environment = 'Production' THEN interval '16 days' ELSE interval '1 day' END) > now()`;
 
+/* Migration 135 adds these two. The start-up runner skips a file that fails, and a membership must
+ * not hang on that, so make sure once per start, before the first use. */
+let columns: Promise<unknown> | null = null;
+export function ensureOtherPlanColumns(): Promise<unknown> {
+  columns ??= withClient((c) => c.query(
+    `ALTER TABLE billing_accounts ADD COLUMN IF NOT EXISTS other_tier TEXT, ADD COLUMN IF NOT EXISTS other_source TEXT`,
+  )).catch((err) => { columns = null; throw err; });
+  return columns;
+}
+
 /** Make the member's tier match their Apple receipts. Safe to call any number of times. */
 export async function syncAppleMembership(
   userId: string, tierOf: (productId: string) => string | undefined,
 ): Promise<{ before: string; after: string }> {
+  await ensureOtherPlanColumns();
   return withClient(async (c) => {
     await c.query("BEGIN");
     try {
       await c.query(`INSERT INTO billing_accounts (user_id) VALUES ($1::uuid) ON CONFLICT (user_id) DO NOTHING`, [userId]);
-      const acc = (await c.query<{ membership_tier: string; membership_source: string }>(
-        `SELECT membership_tier, membership_source FROM billing_accounts WHERE user_id = $1::uuid FOR UPDATE`, [userId])).rows[0];
+      const acc = (await c.query<{ membership_tier: string; membership_source: string; other_tier: string | null; other_source: string | null }>(
+        `SELECT membership_tier, membership_source, other_tier, other_source FROM billing_accounts WHERE user_id = $1::uuid FOR UPDATE`, [userId])).rows[0];
       const before = String(acc?.membership_tier || "free");
       const source = String(acc?.membership_source || "");
       // Newest purchase wins: on an upgrade Apple starts the new plan at once and the old one still shows a later expiry.
@@ -111,17 +122,21 @@ export async function syncAppleMembership(
         `SELECT product_id FROM iap_receipts WHERE user_id = $1::uuid AND ${ACTIVE_RECEIPT_SQL}
           ORDER BY purchased_at DESC LIMIT 1`, [userId])).rows[0];
       const paid = live ? tierOf(live.product_id) : undefined;
+      // What the member has apart from Apple. The higher of the two counts, and the other one waits.
+      const other = source === "apple_iap"
+        ? { tier: acc?.other_tier || "free", source: acc?.other_source || "apple_iap_ended" }
+        : { tier: before, source };
       let after = before;
       if (source !== "admin_freeze") {
-        // Never pull down a higher plan that came from somewhere else.
-        if (paid && (source === "apple_iap" || rank(before) < rank(paid))) after = paid;
-        else if (!paid && source === "apple_iap") after = "free";
-      }
-      if (after !== before) {
-        await c.query(
-          `UPDATE billing_accounts SET membership_tier = $2, membership_source = $3,
-                  membership_updated_at = now(), updated_at = now() WHERE user_id = $1::uuid`,
-          [userId, after, paid ? "apple_iap" : "apple_iap_ended"]);
+        const apple = !!paid && rank(other.tier) < rank(paid);
+        after = apple ? paid! : other.tier;
+        const keep = apple && rank(other.tier) > rank("free") ? other : null;
+        if (after !== before || (source === "apple_iap") !== apple) {
+          await c.query(
+            `UPDATE billing_accounts SET membership_tier = $2, membership_source = $3, other_tier = $4, other_source = $5,
+                    membership_updated_at = now(), updated_at = now() WHERE user_id = $1::uuid`,
+            [userId, after, apple ? "apple_iap" : other.source, keep?.tier || null, keep?.source || null]);
+        }
       }
       await c.query("COMMIT");
       return { before, after };
